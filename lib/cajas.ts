@@ -52,6 +52,7 @@ export interface FuentePago {
  */
 export const CAJAS_AREQUIPA: FuentePago[] = [
   { nombre: "CAJA GENERAL", etiqueta: "CAJA GENERAL (TRANSFERENCIAS)", tipo: "INTERBANK", descripcion: "Transferencias · Interbank Negocios (soles y dólares)", cuentas: CUENTAS_INTERBANK },
+  { nombre: "BCP - CUENTA PRINCIPAL AQP", etiqueta: "BCP - CUENTA PRINCIPAL AQP", tipo: "BCP", descripcion: "Transferencias · BCP cuenta principal Arequipa", cuentas: [] },
   { nombre: "CAJA CHICA", etiqueta: "CAJA CHICA (EFECTIVO)", tipo: "EFECTIVO", descripcion: "Solo efectivo", cuentas: [] },
   { nombre: "FONDO DE RESERVA", etiqueta: "FONDO DE RESERVA", tipo: "EFECTIVO", descripcion: "Efectivo e inyección de accionistas", cuentas: [] },
   {
@@ -137,8 +138,8 @@ export const textoCuenta = (c: CuentaBancaria) => `${c.banco} ${c.monedaNombre} 
 /** Una caja en efectivo (Caja Chica, Fondo de Reserva): el pago no pasa por banco. */
 export const esCajaEfectivo = (nombre?: string | null) => datosCaja(nombre)?.tipo === "EFECTIVO";
 
-/** Caja General: transferencias por Interbank. */
-export const esCajaBanco = (nombre?: string | null) => datosCaja(nombre)?.tipo === "INTERBANK";
+/** Caja General (Interbank) y BCP cuenta principal: pagos por transferencia bancaria. */
+export const esCajaBanco = (nombre?: string | null) => ["INTERBANK", "BCP"].includes(datosCaja(nombre)?.tipo ?? "");
 
 let cache: Promise<Caja[]> | null = null;
 
