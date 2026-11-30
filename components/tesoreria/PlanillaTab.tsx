@@ -293,6 +293,8 @@ export default function PlanillaTab() {
   const [diasDe, setDiasDe] = useState<string | null>(null); // "Ver días" de la asistencia importada (N° trabajador)
   const [soloAsistencia, setSoloAsistencia] = useState(true);
   const [editarLista, setEditarLista] = useState(false);
+  // Reloj con dos tipos de pago: MENSUAL va a su planilla del mes y el resto a la del periodo elegido
+  const [avisoMixto, setAvisoMixto] = useState<{ semana: string; mes: string; nSemana: number; nMes: number } | null>(null);
   // Huellas del reloj sin trabajador seguro (se vinculan a mano) y el último Excel, para reprocesarlo al vincular
   const [noEncontrados, setNoEncontrados] = useState<NoEncontrado[]>([]);
   const [ultimasFilas, setUltimasFilas] = useState<Record<string, unknown>[] | null>(null);
@@ -471,12 +473,16 @@ export default function PlanillaTab() {
     const mesesTxt = [...porMes.keys()];
     // Si en el Excel solo vienen trabajadores de pago mensual, se abre directo la planilla del mes
     const soloMensual = !semanales.length && mesesTxt.length > 0;
-    if (soloMensual) {
+    // Con los dos tipos: se abre la planilla del mes y un aviso permite ver la de la semana (y viceversa)
+    const mixto = semanales.length > 0 && mesesTxt.length > 0;
+    const nMes = new Set([...porMes.values()].flat().map((f) => f.trabajador)).size;
+    setAvisoMixto(mixto ? { semana: per, mes: mesesTxt[mesesTxt.length - 1], nSemana: semanales.length, nMes } : null);
+    if (soloMensual || mixto) {
       setPeriodoEstado(mesesTxt[mesesTxt.length - 1]);
       setFiltro("TODOS");
     }
     setExcel({ asistencia: mapa, desde, hasta });
-    setRango(soloMensual ? rangoPeriodoMensual(mesesTxt[mesesTxt.length - 1]) ?? { desde, hasta } : { desde, hasta });
+    setRango(soloMensual || mixto ? rangoPeriodoMensual(mesesTxt[mesesTxt.length - 1]) ?? { desde, hasta } : { desde, hasta });
     setTab("planilla");
     const unidos = emp.porNombre.length ? ` · ${emp.porNombre.length} unido(s) por nombre (${emp.porNombre.map((x) => `${x.nombre} → N° ${x.id}`).join(", ")})` : "";
     toast(
@@ -704,6 +710,44 @@ export default function PlanillaTab() {
       {/* ================= PLANILLA DEL PERIODO ================= */}
       {tab === "planilla" && (
         <>
+          {avisoMixto && (
+            <div className="rounded-xl border border-plomo-200 border-l-4 border-l-azul-700 bg-surface p-3 text-sm shadow-sm" data-aviso-mixto>
+              <p className="font-semibold text-fg">El reloj trajo trabajadores de pago mensual y de pago semanal/diario.</p>
+              <p className="mt-1 text-xs text-plomo-600">
+                {avisoMixto.nMes} de pago MENSUAL están en «{avisoMixto.mes}». {avisoMixto.nSemana} de pago semanal o diario están en «{avisoMixto.semana}».
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-ver-mes
+                  className="rounded-lg bg-azul-700 px-3 py-1.5 text-xs font-semibold text-white"
+                  onClick={() => {
+                    setPeriodo(avisoMixto.mes);
+                    setFiltro("TODOS");
+                    const r = rangoPeriodoMensual(avisoMixto.mes);
+                    if (r) setRango(r);
+                  }}
+                >
+                  Ver planilla del mes ({avisoMixto.nMes})
+                </button>
+                <button
+                  type="button"
+                  data-ver-semana
+                  className="rounded-lg border border-plomo-200 px-3 py-1.5 text-xs font-semibold text-azul-700"
+                  onClick={() => {
+                    setPeriodo(avisoMixto.semana);
+                    setFiltro("TODOS");
+                    if (excel) setRango({ desde: excel.desde, hasta: excel.hasta });
+                  }}
+                >
+                  Ver planilla de la semana ({avisoMixto.nSemana})
+                </button>
+                <button type="button" className="px-2 py-1.5 text-xs text-plomo-500 underline" onClick={() => setAvisoMixto(null)}>
+                  Entendido
+                </button>
+              </div>
+            </div>
+          )}
           <div className="grid gap-3 lg:grid-cols-4">
             <label className="block rounded-xl border border-plomo-200 bg-surface p-3 shadow-sm">
               <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-plomo-500">Periodo</span>
