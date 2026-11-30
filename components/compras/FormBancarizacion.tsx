@@ -2,11 +2,11 @@
 
 import { SelectorCaja } from "@/components/SelectorCaja";
 import { Field, Input, Select } from "@/components/ui";
-import { CAJA_POR_DEFECTO, datosCaja, esCajaBanco, esCajaEfectivo } from "@/lib/cajas";
+import { CAJA_POR_DEFECTO, esCajaBanco, esCajaEfectivo } from "@/lib/cajas";
 import { TIPOS_BANCARIZACION_ACTUALES, hoy } from "@/lib/storage";
 import type { Bancarizacion, TipoBancarizacion } from "@/lib/types";
 
-export const bancarizacionVacia = (): Bancarizacion => ({ tipo: "INTERBANK", nroOperacion: "", fecha: hoy(), caja: CAJA_POR_DEFECTO });
+export const bancarizacionVacia = (): Bancarizacion => ({ tipo: "TRANSFERENCIA", nroOperacion: "", fecha: hoy(), caja: CAJA_POR_DEFECTO });
 
 /**
  * BANCARIZACIÓN: tipo, N° de operación, fecha de pago y cuenta de origen (mismo selector de todos los pagos).
@@ -24,7 +24,7 @@ export function FormBancarizacion({
   encabezado?: boolean;
 }) {
   const set = <K extends keyof Bancarizacion>(k: K, v: Bancarizacion[K]) => onChange({ ...value, [k]: v });
-  // Caja Chica / Fondo de Reserva -> EFECTIVO; Caja General (Interbank) -> INTERBANK; BCP AQP -> TRANSFERENCIA BCP; Préstamo, Crédito, Otros: el tipo lo elige el usuario
+  // Caja Chica / Fondo de Reserva -> EFECTIVO; Caja General y BCP cuenta principal AQP -> TRANSFERENCIA (el usuario puede elegir DEPÓSITO A CUENTA); Préstamo, Crédito, Otros: el tipo lo elige el usuario
   const cambiarCaja = (caja: string) =>
     onChange({
       ...value,
@@ -32,7 +32,7 @@ export function FormBancarizacion({
       ...(esCajaEfectivo(caja)
         ? { tipo: "EFECTIVO" as const }
         : esCajaBanco(caja) && value.tipo === "EFECTIVO"
-          ? { tipo: (datosCaja(caja)?.tipo === "BCP" ? "TRANSFERENCIA BCP" : "INTERBANK") as TipoBancarizacion }
+          ? { tipo: "TRANSFERENCIA" as TipoBancarizacion }
           : {}),
     });
   const tipos = TIPOS_BANCARIZACION_ACTUALES.includes(value.tipo) ? TIPOS_BANCARIZACION_ACTUALES : [...TIPOS_BANCARIZACION_ACTUALES, value.tipo];

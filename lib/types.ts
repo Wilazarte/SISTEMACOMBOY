@@ -137,7 +137,7 @@ export type FormaPago = "CONTADO" | "CREDITO 15 DIAS" | "CREDITO 30 DIAS" | "CRE
  */
 export type EstadoOC = "EMITIDA" | "BANCARIZADA" | "FACTURADA" | "EN_GUIA" | "FINALIZADA" | "APROBADA";
 
-export type TipoBancarizacion = "EFECTIVO" | "TRANSFERENCIA BCP" | "YAPE" | "BBVA" | "INTERBANK" | "DETRACCIÓN";
+export type TipoBancarizacion = "EFECTIVO" | "DEPÓSITO A CUENTA" | "TRANSFERENCIA" | "DETRACCIÓN" | "TRANSFERENCIA BCP" | "YAPE" | "BBVA" | "INTERBANK";
 
 /** Pago de la OC o del gasto por el sistema financiero (bancarización). */
 export interface Bancarizacion {
