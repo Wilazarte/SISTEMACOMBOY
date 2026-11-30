@@ -276,3 +276,24 @@ export async function historialPagosTrabajador(trabajadorId: string): Promise<Pa
     }))
     .sort((a, b) => b.fecha_cierre.localeCompare(a.fecha_cierre));
 }
+
+/**
+ * Trabajadores que ya cobraron el periodo: cualquier cierre guardado con ese periodo ("X") o con sufijo ("X · ...").
+ * El estado de pago se mira POR TRABAJADOR, no por periodo: así un cierre parcial no marca a todos como pagados.
+ */
+export async function trabajadoresPagadosPeriodo(periodo: string): Promise<Set<string>> {
+  const p = normalizarPeriodo(periodo);
+  const sb = createClient();
+  const cab = await sb.from("planilla_historial").select("id, periodo");
+  if (cab.error) throw errorHistorial(cab.error);
+  const ids = (cab.data ?? [])
+    .filter((h) => {
+      const x = String(h.periodo);
+      return x === p || x.startsWith(`${p} · `);
+    })
+    .map((h) => String(h.id));
+  if (!ids.length) return new Set();
+  const det = await sb.from("planilla_historial_detalle").select("trabajador_id").in("historial_id", ids);
+  if (det.error) throw errorHistorial(det.error);
+  return new Set((det.data ?? []).map((d) => String(d.trabajador_id)));
+}

@@ -57,7 +57,7 @@ import { LiquidacionCelda } from "@/components/planilla/LiquidacionCelda";
 import { useHistorialPlanilla } from "@/components/planilla/useHistorialPlanilla";
 import { useAdelantosPendientes } from "@/components/planilla/useAdelantosPendientes";
 import { adelantosADescontar, pendientesDe, type Adelanto, type PendientesTrabajador } from "@/lib/adelantos";
-import type { FilaCierre } from "@/lib/historial";
+import { trabajadoresPagadosPeriodo, type FilaCierre } from "@/lib/historial";
 import type { AsistenciaPeriodo, DiaJustificado, LiquidacionPeriodo, ModoLiquidacion, TipoAfp, TipoSueldo, Trabajador } from "@/lib/types";
 
 type Tab = "trabajadores" | "planilla" | "historial" | "contratistas";
@@ -354,18 +354,25 @@ export default function PlanillaTab() {
     const set = new Set<string>([...asistencia.map((a) => a.periodo), ...historial.lista.map((h) => h.periodo.split(" · ")[0])].filter(Boolean));
     return [...set].sort((a, b) => num(b) - num(a) || b.localeCompare(a));
   }, [asistencia, historial.lista]);
-  // Cierre por régimen: la planilla cierra "PERIODO"; RH cierra "PERIODO · RH" (no se bloquean entre sí)
-  const claveCierre = regimen === "RH" ? `${normalizarPeriodo(periodo)} · RH` : normalizarPeriodo(periodo);
-  const periodoCerrado = historial.lista.some((h) => h.periodo === claveCierre);
-  // Pagos por tipo de sueldo ya hechos en este periodo ("SEMANA 14 - ABRIL 2026 · DIARIO")
-  const gruposPagados = useMemo(() => {
-    const pre = `${normalizarPeriodo(periodo)} · `;
-    return new Set(historial.lista.filter((h) => h.periodo.startsWith(pre)).map((h) => h.periodo.slice(pre.length)));
-  }, [historial.lista, periodo]);
-  const pagado = (t: Trabajador) => {
-    const pr = prefijoRegimen(regimenDe(t));
-    return periodoCerrado || gruposPagados.has(`${pr}TODOS`) || gruposPagados.has(`${pr}${grupoDe(filtroDe(t))}`);
-  };
+  // Clave base del periodo: la planilla usa "PERIODO"; RH usa "PERIODO · RH" (no se bloquean entre sí)
+  const base = regimen === "RH" ? `${normalizarPeriodo(periodo)} · RH` : normalizarPeriodo(periodo);
+  // Quién ya cobró este periodo: el estado es POR TRABAJADOR (cualquier cierre o pago guardado del periodo)
+  const [pagadosIds, setPagadosIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let vivo = true;
+    trabajadoresPagadosPeriodo(normalizarPeriodo(periodo))
+      .then((ids) => vivo && setPagadosIds(ids))
+      .catch(() => vivo && setPagadosIds(new Set()));
+    return () => {
+      vivo = false;
+    };
+  }, [periodo, historial.lista]);
+  // Si el periodo ya tiene un cierre, el siguiente se guarda aparte ("· PENDIENTES n") sin pisar el anterior
+  const existentes = historial.lista.map((h) => h.periodo);
+  const claveCierre = existentes.includes(base)
+    ? `${base} · PENDIENTES ${existentes.filter((x) => x.startsWith(`${base} · PENDIENTES`)).length + 1}`
+    : base;
+  const pagado = (t: Trabajador) => pagadosIds.has(t.id);
   // Lista de pago de la semana: con asistencia + agregados a mano - quitados (Editar lista manual)
   const listaSem = listaDe(listas, periodo);
   const incluido = (t: TrabajadorCalc) => enLista(t.id, t.tieneAsistencia, listaSem);
@@ -378,7 +385,8 @@ export default function PlanillaTab() {
   const filasFiltradas = aPagar.filter((t) => !pagado(t)).map(filaCierre);
   const filtroActual = FILTROS_SUELDO.find((x) => x.id === filtro)!;
   const grupoPagoActual = prefijoRegimen(regimen) + filtroActual.grupo;
-  const filtroPagado = periodoCerrado || gruposPagados.has(`${prefijoRegimen(regimen)}TODOS`) || gruposPagados.has(grupoPagoActual) || (filtro === "TODOS" && gruposPagados.size > 0 && filasFiltradas.length === 0);
+  // Pagada la semana filtrada: todos los de la lista ya cobraron
+  const filtroPagado = aPagar.length > 0 && filasFiltradas.length === 0;
   const listaMaestro = trabajadores
     .filter((t) => verInactivos || t.activo)
     .sort((a, b) => Number(b.activo) - Number(a.activo) || a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -1037,7 +1045,7 @@ export default function PlanillaTab() {
           <Card>
             <CardHeader
               title={`Planilla · ${normalizarPeriodo(periodo)}`}
-              subtitle={`${filtroActual.label} · ${visibles.length} trabajador(es)${aPagar.length !== visibles.length ? ` (${aPagar.length} en la lista de pago)` : ""} · liquidación por ${MODOS_LIQUIDACION[liq.modo].label.toLowerCase()} · ${visibles.filter((c) => c.liq.manual).length} con ajuste manual${gruposPagados.size ? ` · pagado: ${[...gruposPagados].join(", ")}` : ""}`}
+              subtitle={`${filtroActual.label} · ${visibles.length} trabajador(es)${aPagar.length !== visibles.length ? ` (${aPagar.length} en la lista de pago)` : ""} · liquidación por ${MODOS_LIQUIDACION[liq.modo].label.toLowerCase()} · ${visibles.filter((c) => c.liq.manual).length} con ajuste manual${pagadosIds.size ? ` · ${pagadosIds.size} ya cobrado(s)` : ""}`}
               action={
                 <div className="flex flex-wrap gap-2">
                   {importarBtn}
@@ -1064,7 +1072,7 @@ export default function PlanillaTab() {
                       clave={claveCierre}
                       filas={filasCierre}
                       rango={rango.desde && rango.hasta ? rango : undefined}
-                      yaCerrado={periodoCerrado}
+                      yaCerrado={calculados.some(incluido) && filasCierre.length === 0}
                       onCerrado={() => {
                         // Sin esperar a Realtime: el periodo aparece en el historial y los adelantos ya descontados salen de la planilla
                         void historial.recargar();
@@ -1112,7 +1120,7 @@ export default function PlanillaTab() {
                       <p className="font-semibold text-fg">
                         <span className="mr-1 text-xs text-slate-400">{t.id}</span>
                         {t.nombre}
-                        {pagado(t) && !periodoCerrado && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">PAGADO</span>}
+                        {pagado(t) && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">PAGADO</span>}
                       </p>
                       <p className="text-xs text-plomo-500">
                         {t.liq.porHora ? (
