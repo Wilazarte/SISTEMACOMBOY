@@ -18,13 +18,19 @@ end $$;
 alter table public.cajas add column if not exists descripcion text;
 alter table public.cajas add column if not exists cuentas_bancarias jsonb not null default '[]'::jsonb;
 
-insert into public.cajas (nombre, tipo, descripcion, cuentas_bancarias, estado, orden) values
-  ('BCP - CUENTA PRINCIPAL AQP', 'BCP', 'Transferencias · BCP cuenta principal Arequipa', '[]'::jsonb, 'ACTIVA', 15)
-on conflict ((upper(btrim(nombre)))) do update
-  set tipo = excluded.tipo,
-      descripcion = excluded.descripcion,
-      estado = 'ACTIVA',
-      orden = excluded.orden;
+-- Sin ON CONFLICT (la base no tiene el índice único por nombre): inserta solo si no existe, y luego la deja ACTIVA
+insert into public.cajas (nombre, tipo, descripcion, cuentas_bancarias, estado, orden)
+select 'BCP - CUENTA PRINCIPAL AQP', 'BCP', 'Transferencias · BCP cuenta principal Arequipa', '[]'::jsonb, 'ACTIVA', 15
+where not exists (
+  select 1 from public.cajas where upper(btrim(nombre)) = 'BCP - CUENTA PRINCIPAL AQP'
+);
+
+update public.cajas
+   set tipo = 'BCP',
+       descripcion = 'Transferencias · BCP cuenta principal Arequipa',
+       estado = 'ACTIVA',
+       orden = 15
+ where upper(btrim(nombre)) = 'BCP - CUENTA PRINCIPAL AQP';
 
 notify pgrst, 'reload schema';
 
