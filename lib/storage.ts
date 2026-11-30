@@ -1876,9 +1876,9 @@ export async function crearOrdenCompra(
 // ---------------------------------------------------------------------
 
 /** Todos los tipos válidos (los pagos antiguos pueden tener BCP, BBVA o Yape). */
-export const TIPOS_BANCARIZACION: TipoBancarizacion[] = ["EFECTIVO", "INTERBANK", "DETRACCIÓN", "TRANSFERENCIA BCP", "YAPE", "BBVA"];
-/** Los que se ofrecen en un pago nuevo: Arequipa paga en efectivo (Caja Chica, Fondo de Reserva) o por Interbank (Caja General). */
-export const TIPOS_BANCARIZACION_ACTUALES: TipoBancarizacion[] = ["EFECTIVO", "INTERBANK", "DETRACCIÓN"];
+export const TIPOS_BANCARIZACION: TipoBancarizacion[] = ["EFECTIVO", "DEPÓSITO A CUENTA", "TRANSFERENCIA", "DETRACCIÓN", "INTERBANK", "TRANSFERENCIA BCP", "YAPE", "BBVA"];
+/** Los que se ofrecen en un pago nuevo: efectivo (Caja Chica, Fondo de Reserva), depósito o transferencia (Caja General / BCP cuenta principal AQP), detracción. */
+export const TIPOS_BANCARIZACION_ACTUALES: TipoBancarizacion[] = ["EFECTIVO", "DEPÓSITO A CUENTA", "TRANSFERENCIA", "DETRACCIÓN"];
 /** Monto desde el que el pago debe bancarizarse. */
 export const TOPE_BANCARIZACION = 2000;
 

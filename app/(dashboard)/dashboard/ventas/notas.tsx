@@ -3,15 +3,15 @@
 import { FiltrosPlegables } from "@/components/ui/BotonFiltros";
 import { ListaDocs, type FilaDoc } from "@/components/ui/ListaDocs";
 import { useState } from "react";
-import { Ban, Calculator, CalendarClock, Check, Copy, FileCheck2, FileText, Pencil, Plus, Receipt, Truck } from "lucide-react";
+import { Ban, Banknote, Calculator, CalendarClock, Check, Copy, FileCheck2, FileText, Pencil, Plus, Receipt, Truck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Textarea, ejecutar, ejecutarAsync } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
 import { pdfNotaPedido } from "@/lib/pdf";
 import { codigoDesdeNumero } from "@/lib/utils/codigos";
 import { KEYS, fechaPE, hoy, puede, soles, useRol, useStore } from "@/lib/storage";
-import { TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, aprobarNP, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
+import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, aprobarNP, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
 import type { Cliente, CondicionPago, CostosNP, DatosDespacho, NotaPedido, OrdenDespacho } from "@/lib/types";
-import { AvisoCondiciones, DatosDespachoForm, FormCliente, LineasEditor, SelectorCliente, TotalesVenta, useCargaCondiciones, useVentas } from "./comun";
+import { AvisoCondiciones, CUENTAS_COBRO, DatosDespachoForm, FormCliente, LineasEditor, SelectorCliente, TotalesVenta, useCargaCondiciones, useVentas, medioCobro } from "./comun";
 import { FormCondicion, condVacia } from "./maestros";
 import { ModalComprobanteExterno } from "./cobrar";
 
@@ -50,6 +50,8 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
   const [costear, setCostear] = useState<{ np: NotaPedido; costos: CostosNP } | null>(null);
   // N° del comprobante emitido en el sistema externo (sin SUNAT)
   const [externo, setExterno] = useState<NotaPedido | null>(null);
+  // Registrar pago de una NP aprobada: elige a qué caja ingresa el dinero (igual que en Cuentas por cobrar)
+  const [pagar, setPagar] = useState<NotaPedido | null>(null);
   const habilitado = puede(rol, "venta.gestionar");
   const sesion = getSesion();
   const vendedor = sesion?.usuario ?? "";
@@ -219,6 +221,11 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
                 {habilitado && n.estado === "APROBADA" && n.origen !== "SECOCHA" && (
                   <Button size="sm" variant="warning" onClick={() => onFacturar(n.id)}>
                     <Receipt size={14} /> Facturar
+                  </Button>
+                )}
+                {habilitado && npPorCobrar(n) && saldoNP(n) > 0 && (
+                  <Button size="sm" variant="warning" onClick={() => setPagar(n)}>
+                    <Banknote size={14} /> Registrar pago
                   </Button>
                 )}
                 {habilitado && n.origen !== "SECOCHA" && (n.estado === "APROBADA" || n.estado === "FACTURADA") && (
@@ -468,6 +475,10 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
         )}
       </Modal>
 
+      <Modal open={!!pagar} onClose={() => setPagar(null)} title={`Registrar pago · ${pagar?.numero ?? ""}`}>
+        {pagar && <FormPagoNP key={pagar.id} np={pagar} onClose={() => setPagar(null)} />}
+      </Modal>
+
       <ModalComprobanteExterno
         doc={externo && { origen: "NP", id: externo.id, documento: externo.numero, externo: externo.comprobanteExterno }}
         onClose={() => setExterno(null)}
@@ -487,5 +498,54 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
         </div>
       </Modal>
     </Card>
+  );
+}
+
+/** Registrar pago (parcial o total) de una NP aprobada. Caja / banco a la que ingresa el dinero: la misma lista de Cuentas por cobrar. */
+function FormPagoNP({ np, onClose }: { np: NotaPedido; onClose: () => void }) {
+  const [rol] = useRol();
+  const saldo = saldoNP(np);
+  const [datos, setDatos] = useState({ monto: saldo, fecha: hoy(), cuenta: CUENTAS_COBRO[0], referencia: "", observacion: "" });
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const ok = ejecutar(
+          () => registrarCobroNP(np.id, { ...datos, medio: medioCobro(datos.cuenta) }, getSesion()?.usuario ?? "", rol),
+          "Pago registrado"
+        );
+        if (ok) onClose();
+      }}
+      className="space-y-3"
+    >
+      <p className="text-sm text-plomo-600">
+        {np.cliente} · Saldo <b>{soles(saldo)}</b>
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Monto S/ (parcial o total)">
+          <Input type="number" min={0} step="0.01" max={saldo} value={datos.monto || ""} onChange={(e) => setDatos({ ...datos, monto: parseFloat(e.target.value) || 0 })} autoFocus />
+        </Field>
+        <Field label="Fecha">
+          <Input type="date" value={datos.fecha} onChange={(e) => setDatos({ ...datos, fecha: e.target.value })} />
+        </Field>
+        <Field label="¿A qué caja ingresa el dinero? *" className="sm:col-span-2">
+          <Select value={datos.cuenta} onChange={(e) => setDatos({ ...datos, cuenta: e.target.value })} options={CUENTAS_COBRO.map((c) => ({ value: c, label: c }))} />
+        </Field>
+        <Field label="N° operación / referencia">
+          <Input value={datos.referencia} onChange={(e) => setDatos({ ...datos, referencia: e.target.value })} />
+        </Field>
+        <Field label="Observación (opcional)" className="sm:col-span-2">
+          <Textarea rows={2} value={datos.observacion} onChange={(e) => setDatos({ ...datos, observacion: e.target.value })} />
+        </Field>
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button type="submit" variant="warning">
+          Registrar pago
+        </Button>
+      </div>
+    </form>
   );
 }
