@@ -12,6 +12,7 @@ import { nombreCaja, partirCaja } from "./cajas";
 
 export const CUENTAS_CAJA = [
   { codigo: "CAJA_GENERAL", nombre: "CAJA GENERAL", titulo: "Caja General (transferencias)" },
+  { codigo: "BCP_AQP", nombre: "BCP - CUENTA PRINCIPAL AQP", titulo: "BCP - Cuenta principal AQP (transferencias)" },
   { codigo: "CAJA_CHICA", nombre: "CAJA CHICA", titulo: "Caja Chica (efectivo)" },
   { codigo: "FONDO_RESERVA", nombre: "FONDO DE RESERVA", titulo: "Fondo de Reserva" },
   { codigo: "PRESTAMO", nombre: "PRÉSTAMO", titulo: "Préstamo" },

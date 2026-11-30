@@ -416,8 +416,8 @@ export function FormCliente({
   );
 }
 
-/** Dónde entra el cobro: las 3 cajas de Arequipa (Caja General = Interbank Negocios). */
-export const CUENTAS_COBRO = ["Caja General · Interbank Soles", "Caja General · Interbank Dólares", "Caja Chica (efectivo)", "Fondo de Reserva (efectivo)"];
+/** Dónde entra el cobro: las cajas de Arequipa (Caja General = Interbank Negocios; BCP cuenta principal AQP). */
+export const CUENTAS_COBRO = ["Caja General · Interbank Soles", "Caja General · Interbank Dólares", "BCP · Cuenta principal AQP", "Caja Chica (efectivo)", "Fondo de Reserva (efectivo)"];
 /** Interbank = BANCO (cuenta 1041); Caja Chica y Fondo de Reserva = CAJA (1011). */
 export const medioCobro = (cuenta: string): "CAJA" | "BANCO" => (/interbank|bcp|bbva|yape/i.test(cuenta) ? "BANCO" : "CAJA");
 

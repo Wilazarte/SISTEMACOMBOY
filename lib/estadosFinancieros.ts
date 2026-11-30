@@ -175,7 +175,7 @@ export interface MovFlujo {
 }
 
 /** Fuentes que son dinero de la empresa. PRÉSTAMO y CRÉDITO no mueven efectivo: el tercero pagó o queda la deuda. */
-const CAJAS_EFECTIVO = ["CAJA GENERAL", "CAJA CHICA", "FONDO DE RESERVA", "OTROS"];
+const CAJAS_EFECTIVO = ["CAJA GENERAL", "BCP - CUENTA PRINCIPAL AQP", "CAJA CHICA", "FONDO DE RESERVA", "OTROS"];
 export type TipoFuente = "EFECTIVO" | "PRESTAMO" | "CREDITO";
 export function tipoFuente(caja?: string | null): TipoFuente {
   const n = nombreCaja(caja);
