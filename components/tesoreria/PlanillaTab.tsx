@@ -13,6 +13,7 @@ import {
   TIPOS_SUELDO,
   detectarDuplicados,
   divisorSueldo,
+  DIAS_PERIODO_MENSUAL,
   esContratista,
   eliminarTrabajador,
   fechaLocal,
@@ -176,7 +177,17 @@ function antiguedad(fechaIngreso: string): string {
  * Asistencia del reloj (Excel importado en esta sesión o lo guardado en Supabase para el periodo)
  * + liquidación del periodo (modo DÍAS / HORAS / DÍAS + HORAS y ajustes manuales).
  */
-function calcular(t: Trabajador, liq: LiquidacionPeriodo, asistenciaExterna?: AsistenciaMap | null, registro?: AsistenciaPeriodo): TrabajadorCalc {
+/** Días de lunes a sábado en un rango (el domingo no es día laborable). */
+function diasLaborables(desde: string, hasta: string): number {
+  const [y1, m1, d1] = desde.split("-").map(Number);
+  const [y2, m2, d2] = hasta.split("-").map(Number);
+  const fin = Date.UTC(y2, m2 - 1, d2);
+  let n = 0;
+  for (let t = Date.UTC(y1, m1 - 1, d1); t <= fin; t += 86400000) if (new Date(t).getUTCDay() !== 0) n++;
+  return n;
+}
+
+function calcular(t: Trabajador, liq: LiquidacionPeriodo, asistenciaExterna?: AsistenciaMap | null, registro?: AsistenciaPeriodo, laborables = 0): TrabajadorCalc {
   const fechas = asistenciaExterna?.get(t.id);
   const porHora = t.tipoSueldo === "POR_HORA";
   // Marcas por día: las del Excel de esta sesión o el detalle guardado al importar
@@ -195,7 +206,11 @@ function calcular(t: Trabajador, liq: LiquidacionPeriodo, asistenciaExterna?: As
   // Cada día justificado = 1 día asistido (S/ por hora: una jornada de horas por día)
   const jornada = liq.horasJornada > 0 ? liq.horasJornada : 8;
   const aPagar = { dias: reloj.dias + nJust, horas: reloj.horas + nJust * jornada };
-  const r = porHora ? liquidarPorHora(t.sueldo, aPagar.horas, liq.ajustes[t.id]) : liquidar(t.sueldo, divisorSueldo(t), aPagar, cfg, liq.ajustes[t.id]);
+  // Sueldo MENSUAL con asistencia completa (asistidos + justificados cubren todos los días laborables del mes):
+  // se paga el sueldo de la ficha. Si falta algún día sin justificar, se calcula por días trabajados (Williams 2026-11-30).
+  const completo = t.tipoSueldo === "MENSUAL" && laborables > 0 && aPagar.dias >= laborables && !liq.ajustes[t.id];
+  const aPagarMes = completo ? { dias: DIAS_PERIODO_MENSUAL, horas: aPagar.horas } : aPagar;
+  const r = porHora ? liquidarPorHora(t.sueldo, aPagar.horas, liq.ajustes[t.id]) : liquidar(t.sueldo, divisorSueldo(t), aPagarMes, cfg, liq.ajustes[t.id]);
   // AFP / ONP: % sobre lo que se paga por los días (u horas) laborados, nunca sobre el sueldo completo del mes
   const descuentoAfp = r2(r.bruto * ((t.afpPorcentaje || 0) / 100));
   const neto = r2(r.bruto - descuentoAfp);
@@ -333,12 +348,17 @@ export default function PlanillaTab() {
     });
     return m;
   }, [excel, mensualPeriodo, periodo]);
+  // Días laborables del mes (lunes a sábado) para saber si el MENSUAL vino completo
+  const laborablesMes = useMemo(() => {
+    const m = mensualPeriodo ? rangoPeriodoMensual(periodo) : null;
+    return m ? diasLaborables(m.desde, m.hasta) : 0;
+  }, [mensualPeriodo, periodo]);
   const calculados = useMemo(
     () =>
       trabajadores
         .filter((t) => t.activo && delTipoPeriodo(t) && regimenDe(t) === regimen)
-        .map((t) => conAdelantos(calcular(t, liq, excelPeriodo, delPeriodo.get(idAsistencia(periodo, t.id))), adelantos.grupos)),
-    [trabajadores, liq, excelPeriodo, delPeriodo, periodo, mensualPeriodo, adelantos.grupos, regimen]
+        .map((t) => conAdelantos(calcular(t, liq, excelPeriodo, delPeriodo.get(idAsistencia(periodo, t.id)), laborablesMes), adelantos.grupos)),
+    [trabajadores, liq, excelPeriodo, delPeriodo, periodo, mensualPeriodo, adelantos.grupos, regimen, laborablesMes]
   );
   // Trabajadores de la otra frecuencia (no entran a esta planilla): aviso con acceso a su periodo
   const otraFrecuencia = trabajadores.filter((t) => t.activo && !delTipoPeriodo(t));
