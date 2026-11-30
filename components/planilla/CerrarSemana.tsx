@@ -17,12 +17,14 @@ import { fechaPE, r2, soles } from "@/lib/storage";
  */
 export function CerrarSemana({
   periodo,
+  clave,
   filas,
   rango,
   yaCerrado,
   onCerrado,
 }: {
   periodo: string;
+  clave?: string; // clave en el historial (planilla: el periodo; RH: "periodo · RH")
   filas: FilaCierre[];
   rango?: { desde: string; hasta: string };
   yaCerrado: boolean;
@@ -51,10 +53,10 @@ export function CerrarSemana({
     setGuardando(true);
     let id = "";
     const ok = await ejecutarAsync(async () => {
-      id = await cerrarPlanilla(periodo, filas, rango);
+      id = await cerrarPlanilla(clave ?? periodo, filas, rango);
       await guardarCajaPlanilla(id, caja);
       // Contable: DEBE 62 Remuneraciones / HABER 10 Caja (+ AFP/ONP y adelantos descontados)
-      asientoPlanilla({ id, periodo, bruto, descuento, adelantos, pagado: totalPagar }, getSesion()?.usuario ?? "planilla");
+      asientoPlanilla({ id, periodo: clave ?? periodo, bruto, descuento, adelantos, pagado: totalPagar }, getSesion()?.usuario ?? "planilla");
     }, `Planilla ${periodo} pagada desde ${caja} y guardada en el historial${nAdelantos ? ` · ${nAdelantos} adelanto(s) descontado(s)` : ""}`);
     setGuardando(false);
     if (ok) {
