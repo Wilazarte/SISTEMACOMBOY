@@ -57,7 +57,7 @@ import { LiquidacionCelda } from "@/components/planilla/LiquidacionCelda";
 import { useHistorialPlanilla } from "@/components/planilla/useHistorialPlanilla";
 import { useAdelantosPendientes } from "@/components/planilla/useAdelantosPendientes";
 import { adelantosADescontar, pendientesDe, type Adelanto, type PendientesTrabajador } from "@/lib/adelantos";
-import type { FilaCierre } from "@/lib/historial";
+import { trabajadoresPagadosPeriodo, type FilaCierre } from "@/lib/historial";
 import type { AsistenciaPeriodo, DiaJustificado, LiquidacionPeriodo, ModoLiquidacion, TipoAfp, TipoSueldo, Trabajador } from "@/lib/types";
 
 type Tab = "trabajadores" | "planilla" | "historial" | "contratistas";
@@ -106,6 +106,12 @@ const FILTROS_SUELDO: { id: FiltroSueldo; label: string; grupo: string }[] = [
 const filtroDe = (t: Trabajador): Exclude<FiltroSueldo, "TODOS"> =>
   t.tipoSueldo === "POR_HORA" ? "POR_HORA" : t.tipoSueldo === "MENSUAL" || t.tipoSueldo === "QUINCENAL" || t.tipoSueldo === "SEMANAL" ? "MENSUAL" : "DIARIO";
 const grupoDe = (f: FiltroSueldo) => FILTROS_SUELDO.find((x) => x.id === f)!.grupo;
+/** Régimen de pago (Williams 2026-11-30): PLANILLA = con AFP/ONP (mayormente mensual); RH = recibo por honorarios,
+ *  sin AFP/ONP (mayormente semanal). Cada régimen tiene su propio pago y cierre. */
+type Regimen = "PLANILLA" | "RH";
+const regimenDe = (t: Pick<Trabajador, "afpTipo">): Regimen => (t.afpTipo === "SIN" ? "RH" : "PLANILLA");
+/** Prefijo de la clave de pago en el historial: la planilla queda igual; RH agrega "RH · " para no mezclarse. */
+const prefijoRegimen = (r: Regimen) => (r === "RH" ? "RH · " : "");
 
 const MESES_TXT = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 /** Lunes a domingo de la semana actual. */
@@ -292,6 +298,7 @@ export default function PlanillaTab() {
   const [adelantoDe, setAdelantoDe] = useState<TrabajadorCalc | null>(null);
   const [diasDe, setDiasDe] = useState<string | null>(null); // "Ver días" de la asistencia importada (N° trabajador)
   const [soloAsistencia, setSoloAsistencia] = useState(true);
+  const [regimen, setRegimen] = useState<Regimen>("PLANILLA");
   const [editarLista, setEditarLista] = useState(false);
   // Reloj con dos tipos de pago: MENSUAL va a su planilla del mes y el resto a la del periodo elegido
   const [avisoMixto, setAvisoMixto] = useState<{ semana: string; mes: string; nSemana: number; nMes: number } | null>(null);
@@ -329,9 +336,9 @@ export default function PlanillaTab() {
   const calculados = useMemo(
     () =>
       trabajadores
-        .filter((t) => t.activo && delTipoPeriodo(t))
+        .filter((t) => t.activo && delTipoPeriodo(t) && regimenDe(t) === regimen)
         .map((t) => conAdelantos(calcular(t, liq, excelPeriodo, delPeriodo.get(idAsistencia(periodo, t.id))), adelantos.grupos)),
-    [trabajadores, liq, excelPeriodo, delPeriodo, periodo, mensualPeriodo, adelantos.grupos]
+    [trabajadores, liq, excelPeriodo, delPeriodo, periodo, mensualPeriodo, adelantos.grupos, regimen]
   );
   // Trabajadores de la otra frecuencia (no entran a esta planilla): aviso con acceso a su periodo
   const otraFrecuencia = trabajadores.filter((t) => t.activo && !delTipoPeriodo(t));
@@ -347,13 +354,25 @@ export default function PlanillaTab() {
     const set = new Set<string>([...asistencia.map((a) => a.periodo), ...historial.lista.map((h) => h.periodo.split(" · ")[0])].filter(Boolean));
     return [...set].sort((a, b) => num(b) - num(a) || b.localeCompare(a));
   }, [asistencia, historial.lista]);
-  const periodoCerrado = historial.lista.some((h) => h.periodo === normalizarPeriodo(periodo));
-  // Pagos por tipo de sueldo ya hechos en este periodo ("SEMANA 14 - ABRIL 2026 · DIARIO")
-  const gruposPagados = useMemo(() => {
-    const pre = `${normalizarPeriodo(periodo)} · `;
-    return new Set(historial.lista.filter((h) => h.periodo.startsWith(pre)).map((h) => h.periodo.slice(pre.length)));
-  }, [historial.lista, periodo]);
-  const pagado = (t: Trabajador) => periodoCerrado || gruposPagados.has("TODOS") || gruposPagados.has(grupoDe(filtroDe(t)));
+  // Clave base del periodo: la planilla usa "PERIODO"; RH usa "PERIODO · RH" (no se bloquean entre sí)
+  const base = regimen === "RH" ? `${normalizarPeriodo(periodo)} · RH` : normalizarPeriodo(periodo);
+  // Quién ya cobró este periodo: el estado es POR TRABAJADOR (cualquier cierre o pago guardado del periodo)
+  const [pagadosIds, setPagadosIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let vivo = true;
+    trabajadoresPagadosPeriodo(normalizarPeriodo(periodo))
+      .then((ids) => vivo && setPagadosIds(ids))
+      .catch(() => vivo && setPagadosIds(new Set()));
+    return () => {
+      vivo = false;
+    };
+  }, [periodo, historial.lista]);
+  // Si el periodo ya tiene un cierre, el siguiente se guarda aparte ("· PENDIENTES n") sin pisar el anterior
+  const existentes = historial.lista.map((h) => h.periodo);
+  const claveCierre = existentes.includes(base)
+    ? `${base} · PENDIENTES ${existentes.filter((x) => x.startsWith(`${base} · PENDIENTES`)).length + 1}`
+    : base;
+  const pagado = (t: Trabajador) => pagadosIds.has(t.id);
   // Lista de pago de la semana: con asistencia + agregados a mano - quitados (Editar lista manual)
   const listaSem = listaDe(listas, periodo);
   const incluido = (t: TrabajadorCalc) => enLista(t.id, t.tieneAsistencia, listaSem);
@@ -365,7 +384,9 @@ export default function PlanillaTab() {
   // "Pagar semana filtrada": solo los visibles y marcados en la lista que aún no se pagaron
   const filasFiltradas = aPagar.filter((t) => !pagado(t)).map(filaCierre);
   const filtroActual = FILTROS_SUELDO.find((x) => x.id === filtro)!;
-  const filtroPagado = periodoCerrado || gruposPagados.has("TODOS") || gruposPagados.has(filtroActual.grupo) || (filtro === "TODOS" && gruposPagados.size > 0 && filasFiltradas.length === 0);
+  const grupoPagoActual = prefijoRegimen(regimen) + filtroActual.grupo;
+  // Pagada la semana filtrada: todos los de la lista ya cobraron
+  const filtroPagado = aPagar.length > 0 && filasFiltradas.length === 0;
   const listaMaestro = trabajadores
     .filter((t) => verInactivos || t.activo)
     .sort((a, b) => Number(b.activo) - Number(a.activo) || a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -513,7 +534,9 @@ export default function PlanillaTab() {
       const codigo = await codigoBoleta(normalizarPeriodo(periodo), t.id, t.nombre, t.totalPagar);
       // Ya pagado: fechas del cierre (asistencia y día del pago); sin pagar: las fechas del periodo y hoy
       const p = normalizarPeriodo(periodo);
-      const cierre = historial.lista.find((h) => h.periodo === p || h.periodo === `${p} · TODOS` || h.periodo === `${p} · ${grupoDe(filtroDe(t))}`);
+      const pr = prefijoRegimen(regimenDe(t));
+      const claveT = regimenDe(t) === "RH" ? `${p} · RH` : p;
+      const cierre = historial.lista.find((h) => h.periodo === claveT || h.periodo === `${p} · ${pr}TODOS` || h.periodo === `${p} · ${pr}${grupoDe(filtroDe(t))}`);
       pdfBoletaPago({
       periodo: normalizarPeriodo(periodo),
       id: t.id,
@@ -881,6 +904,29 @@ export default function PlanillaTab() {
           <Card>
             <div className="flex flex-wrap items-end gap-4 p-4">
               <div>
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-plomo-500">Régimen de pago</span>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Régimen de pago">
+                  {(["PLANILLA", "RH"] as Regimen[]).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      data-regimen={r}
+                      aria-pressed={regimen === r}
+                      onClick={() => {
+                        setRegimen(r);
+                        setFiltro("TODOS");
+                      }}
+                      className={cn(
+                        "rounded-full border px-4 py-2 text-sm font-semibold transition",
+                        regimen === r ? "border-azul-900 bg-azul-900 text-white" : "border-plomo-200 bg-surface text-plomo-600 hover:border-azul-900 hover:text-fg"
+                      )}
+                    >
+                      {r === "PLANILLA" ? "Planilla (AFP/ONP)" : "RH (sin AFP)"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
                 <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-plomo-500">Tipo de sueldo</span>
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por tipo de sueldo">
                   {FILTROS_SUELDO.map((f) => {
@@ -999,7 +1045,7 @@ export default function PlanillaTab() {
           <Card>
             <CardHeader
               title={`Planilla · ${normalizarPeriodo(periodo)}`}
-              subtitle={`${filtroActual.label} · ${visibles.length} trabajador(es)${aPagar.length !== visibles.length ? ` (${aPagar.length} en la lista de pago)` : ""} · liquidación por ${MODOS_LIQUIDACION[liq.modo].label.toLowerCase()} · ${visibles.filter((c) => c.liq.manual).length} con ajuste manual${gruposPagados.size ? ` · pagado: ${[...gruposPagados].join(", ")}` : ""}`}
+              subtitle={`${filtroActual.label} · ${visibles.length} trabajador(es)${aPagar.length !== visibles.length ? ` (${aPagar.length} en la lista de pago)` : ""} · liquidación por ${MODOS_LIQUIDACION[liq.modo].label.toLowerCase()} · ${visibles.filter((c) => c.liq.manual).length} con ajuste manual${pagadosIds.size ? ` · ${pagadosIds.size} ya cobrado(s)` : ""}`}
               action={
                 <div className="flex flex-wrap gap-2">
                   {importarBtn}
@@ -1009,7 +1055,7 @@ export default function PlanillaTab() {
                     ) : (
                     <PagarSemanaFiltrada
                       periodo={normalizarPeriodo(periodo)}
-                      grupo={filtroActual.grupo}
+                      grupo={grupoPagoActual}
                       etiqueta={filtroActual.label}
                       filas={filasFiltradas}
                       rango={rango}
@@ -1023,9 +1069,10 @@ export default function PlanillaTab() {
                   {puedeEditar && !sinPeriodo && (
                     <CerrarSemana
                       periodo={normalizarPeriodo(periodo)}
+                      clave={claveCierre}
                       filas={filasCierre}
                       rango={rango.desde && rango.hasta ? rango : undefined}
-                      yaCerrado={periodoCerrado}
+                      yaCerrado={calculados.some(incluido) && filasCierre.length === 0}
                       onCerrado={() => {
                         // Sin esperar a Realtime: el periodo aparece en el historial y los adelantos ya descontados salen de la planilla
                         void historial.recargar();
@@ -1073,7 +1120,7 @@ export default function PlanillaTab() {
                       <p className="font-semibold text-fg">
                         <span className="mr-1 text-xs text-slate-400">{t.id}</span>
                         {t.nombre}
-                        {pagado(t) && !periodoCerrado && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">PAGADO</span>}
+                        {pagado(t) && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">PAGADO</span>}
                       </p>
                       <p className="text-xs text-plomo-500">
                         {t.liq.porHora ? (
