@@ -204,8 +204,8 @@ export function useSesion(): { sesion: Sesion | null; listo: boolean } {
 /**
 /** Primer módulo al que entra el usuario tras el login. */
 export function inicioDe(sesion: Sesion): string {
-  // El usuario solo de Secocha no entra al ERP: su sistema es /secocha
-  if (soloSecocha(sesion)) return RUTA_SUCURSAL;
+  // Usuario solo con el módulo Secocha: entra al ERP (la pantalla antigua /secocha ya no existe)
+  if (soloSecocha(sesion)) return "/dashboard";
   // GERENCIA: su único inicio es el Dashboard Gerencia (visor general, solo lectura)
   if (sesion.rol === "gerencia") return RUTA_GERENCIA;
   // Moduladores (Finanzas, Almacén, Logística, Producción): su INICIO asignado
