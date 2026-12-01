@@ -27,7 +27,7 @@ import {
 import { Acciones, EstadoSuc, LineasEditor, deLineas, lineaVacia, type LineaEdit } from "./comun";
 
 // =====================================================================
-// 4. REQUERIMIENTOS: REQ-SECOCHA-001 -> Almacén del Taller Principal (Arequipa) (Cotización -> OC) -> OT con guía -> Secocha
+// 4. REQUERIMIENTOS: REQ-SEC-001 -> Almacén del Taller Principal (Arequipa) (Cotización -> OC) -> OT con guía -> Secocha
 // =====================================================================
 export function Requerimientos({ reqs, stock }: { reqs: ReqSucursal[]; stock: StockLocal[] }) {
   const { showForm, setShowForm } = useTogglePanel();
@@ -248,7 +248,7 @@ function ModalObservar({ traslado, onClose }: { traslado: Traslado; onClose: () 
   );
 }
 
-/** Taller: OT nueva hacia la sucursal (opcionalmente atiende un REQ-SECOCHA). */
+/** Taller: OT nueva hacia la sucursal (opcionalmente atiende un REQ-SEC). */
 function FormOT({ stock, reqs, onListo, req }: { stock: StockLocal[]; reqs: ReqSucursal[]; onListo: () => void; req?: ReqSucursal }) {
   const desdeReq = (r?: ReqSucursal): LineaEdit[] =>
     r ? r.items.map((i) => ({ ...lineaVacia(), productoId: i.productoId, producto: i.producto, unidad: i.unidad, cantidad: String(i.cantidad) })) : [lineaVacia()];

@@ -574,7 +574,7 @@ function armarOD(d: {
 export const origenOD = (o: OrdenDespacho): string => [o.npNumero, o.comprobanteNumero].filter(Boolean).join(" · ") || "-";
 
 // ---------------------------------------------------------------------
-// Secocha -> Ventas Arequipa: REQ-SECOCHA y ventas derivadas se aceptan como Nota de Pedido
+// Secocha -> Ventas Arequipa: REQ-SEC y ventas derivadas se aceptan como Nota de Pedido
 // [Aceptar] -> NP PENDIENTE_COSTEO -> costos -> PENDIENTE -> Aprobar (OD a Secocha) -> OT + guía -> traslado
 // ---------------------------------------------------------------------
 
@@ -604,7 +604,7 @@ export const totalCostos = (c: Pick<CostosNP, "items">): number =>
   r2((c.items ?? []).reduce((a, i) => a + r2((Number(i.cantidad) || 0) * (Number(i.precio_unitario) || 0)), 0));
 
 /**
- * [Aceptar] en "Requerimientos de Secocha": crea la Nota de Pedido (origen=SECOCHA, origenId=REQ-SECOCHA-001,
+ * [Aceptar] en "Requerimientos de Secocha": crea la Nota de Pedido (origen=SECOCHA, origenId=REQ-SEC-001,
  * estado PENDIENTE_COSTEO, lugar de entrega Secocha) y el REQ / derivación pasa a EN PRODUCCIÓN con el N° de NP.
  */
 export async function aceptarSecocha(tipo: OrigenSecocha["tipo"], id: string, vendedor: string, rol: Rol): Promise<NotaPedido> {
@@ -655,7 +655,7 @@ export async function aceptarSecocha(tipo: OrigenSecocha["tipo"], id: string, ve
 }
 
 /**
- * Costeo de la NP de Secocha: cada material del REQ-SECOCHA lleva su precio unitario (ya incluye todo). La suma de
+ * Costeo de la NP de Secocha: cada material del REQ-SEC lleva su precio unitario (ya incluye todo). La suma de
  * cantidad × precio unitario es el subtotal (sin IGV, traslado interno). Queda PENDIENTE para Aprobar (OD a Secocha).
  */
 export function guardarCostosNP(id: string, precios: Record<string, number>, rol: Rol): NotaPedido {

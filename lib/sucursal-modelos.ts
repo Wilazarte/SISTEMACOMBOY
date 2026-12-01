@@ -178,12 +178,12 @@ export interface Traslado {
 export type EstadoReqSuc = "enviado" | "aprobado" | "aceptado" | "en-traslado" | "cerrado";
 
 /**
- * REQ-SECOCHA: llega como notificación a Ventas Arequipa ([Aceptar] → Nota de Pedido con costos). No pasa por
+ * REQ-SEC: llega como notificación a Ventas Arequipa ([Aceptar] → Nota de Pedido con costos). No pasa por
  * Producción ni Tesorería (los REQ antiguos siguen en compras con origen SUCURSAL).
  */
 export interface ReqSucursal {
   id: string;
-  numero: string; // REQ-SECOCHA-001
+  numero: string; // REQ-SEC-001
   fecha: string;
   motivo: string;
   solicitante?: string;

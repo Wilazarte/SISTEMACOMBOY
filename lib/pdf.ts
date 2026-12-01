@@ -643,7 +643,7 @@ export function generarDocumento(tipo: TipoDocumento, sede: string, r: DocUnific
   return doc;
 }
 
-/** REQ-ALM (Arequipa / Taller) y REQ-SECOCHA: el mismo documento. */
+/** REQ-ALM (Arequipa / Taller) y REQ-SEC: el mismo documento. */
 export function pdfRequerimiento(r: Requerimiento): void {
   abrir(generarDocumento("REQ", sedeOrigenReq(r), r), r.numero);
 }
@@ -1843,7 +1843,7 @@ export function pdfGuiaEntrega(v: VentaSucursal, sucursal: string): void {
   );
 }
 
-/** Orden de Traslado Producción Arequipa -> Secocha (atiende un REQ-SECOCHA): TEMPLATE_UNIFICADO. */
+/** Orden de Traslado Producción Arequipa -> Secocha (atiende un REQ-SEC): TEMPLATE_UNIFICADO. */
 export function pdfOrdenTraslado(t: Traslado): void {
   const doc = generarDocumento("OT", SEDE_PLANTA_PRINCIPAL, {
     numero: t.codigo,

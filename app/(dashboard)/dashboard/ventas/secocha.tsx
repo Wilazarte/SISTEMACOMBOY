@@ -11,7 +11,7 @@ import { KEYS, fechaPE, puede, useRol, useStore } from "@/lib/storage";
 import { MOTIVOS_DERIVACION, reqDeSucursal, type Derivacion, type ProductoTraslado, type ReqSucursal } from "@/lib/sucursal";
 import { aceptarSecocha } from "@/lib/ventas";
 
-/** REQ-SECOCHA (enviado) y ventas derivadas (pendiente / en preparación) que Ventas Arequipa aún no acepta. */
+/** REQ-SEC (enviado) y ventas derivadas (pendiente / en preparación) que Ventas Arequipa aún no acepta. */
 const porAceptarReq = (r: ReqSucursal) => r.estado === "enviado" || r.estado === "aprobado";
 const porAceptarDer = (d: Derivacion) => d.estado === "pendiente" || d.estado === "en-preparacion";
 
@@ -45,7 +45,7 @@ interface Fila {
 }
 
 /**
- * Bandeja "Requerimientos de Secocha" de Ventas Arequipa: los REQ-SECOCHA y las ventas derivadas llegan aquí
+ * Bandeja "Requerimientos de Secocha" de Ventas Arequipa: los REQ-SEC y las ventas derivadas llegan aquí
  * (no a Producción ni a Tesorería). [Aceptar] crea la Nota de Pedido PENDIENTE_COSTEO para poner los costos.
  */
 export function RequerimientosSecocha({ datos, onIrNotas }: { datos: DatosSecocha; onIrNotas: () => void }) {

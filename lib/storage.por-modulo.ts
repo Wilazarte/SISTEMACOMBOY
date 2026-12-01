@@ -87,7 +87,7 @@ export const CLAVES_POR_MODULO: Record<string, StoreKey[]> = {
     "sucursal_cierres",
     "sucursal_stock",
     "sucursal_clientes",
-    // Sus REQ-SECOCHA en Almacén / Tesorería (RLS: solo los de origen SUCURSAL)
+    // Sus REQ-SEC en Almacén / Tesorería (RLS: solo los de origen SUCURSAL)
     "reqs_almacen_pendientes",
     "reqs_procesados_compras",
   ],

@@ -88,7 +88,7 @@ async function siguienteSuc(serie: SerieSuc): Promise<string> {
   // Sedes que no son la central llevan su código: VTA-SEC-001-2026 (Arequipa sigue con VTA-001-2026)
   const cod = sede && !sede.es_central ? `${sede.codigo}-` : "";
   if (serie === "VTA") return `VTA-${cod}${String(n).padStart(3, "0")}-${anio}`;
-  // Requerimiento de la sucursal: REQ-SECOCHA-001 (nombre de la sede)
+  // Requerimiento de la sucursal: REQ-SEC-001 (nombre de la sede)
   if (serie === "REQSUC") return `REQ-${sede && !sede.es_central ? nombreSerie(sede.nombre) : "SUC"}-${String(n).padStart(3, "0")}`;
   if (serie === "GE") return `GE-${cod}${String(n).padStart(4, "0")}-${anio}`;
   if (serie === "CC") return `CC-${cod}${String(n).padStart(3, "0")}-${anio}`;
@@ -299,7 +299,7 @@ function aplicarLocal<T extends { id: string }>(key: (typeof KEYS)[keyof typeof 
 }
 
 /**
- * Ventas Arequipa aceptó el REQ-SECOCHA o la derivación: queda EN PRODUCCIÓN con su Nota de Pedido
+ * Ventas Arequipa aceptó el REQ-SEC o la derivación: queda EN PRODUCCIÓN con su Nota de Pedido
  * (la NP la crea lib/ventas.ts › aceptarSecocha).
  */
 export function marcarAceptadoVentas(tipo: "REQ" | "DERIVACION", id: string, np: { id: string; numero: string }): void {
@@ -405,7 +405,7 @@ export function observarTraslado(id: string, tipo: "FALTANTE" | "DANADO", detall
 }
 
 // ---------------------------------------------------------------------
-// 4. Requerimientos REQ-SECOCHA -> Ventas Arequipa (Nota de Pedido)
+// 4. Requerimientos REQ-SEC -> Ventas Arequipa (Nota de Pedido)
 // ---------------------------------------------------------------------
 
 /** Producto del requerimiento (el formulario único RequerimientoForm también manda marca y característica). */
@@ -442,7 +442,7 @@ export async function crearReqSucursal(
   return local;
 }
 
-/** REQ-SECOCHA como Requerimiento: el PDF sale con el mismo TEMPLATE_UNIFICADO que los REQ de Arequipa. */
+/** REQ-SEC como Requerimiento: el PDF sale con el mismo TEMPLATE_UNIFICADO que los REQ de Arequipa. */
 export function reqDeSucursal(r: ReqSucursal, sede = getSucursal().nombre): Requerimiento {
   return {
     id: r.id,
@@ -470,18 +470,18 @@ export function reqDeSucursal(r: ReqSucursal, sede = getSucursal().nombre): Requ
   };
 }
 
-/** Número probable del próximo REQ-SECOCHA (el definitivo lo asigna Supabase al enviar). */
+/** Número probable del próximo REQ-SEC (el definitivo lo asigna Supabase al enviar). */
 export function numeroProbableSuc(reqs: ReqSucursal[]): string {
   const sede = getSedeActual();
   const ultimo = reqs.reduce((m, r) => Math.max(m, Number(/(\d+)$/.exec(r.numero)?.[1] ?? 0)), 0);
   return `REQ-${sede && !sede.es_central ? nombreSerie(sede.nombre) : "SUC"}-${String(ultimo + 1).padStart(3, "0")}`;
 }
 
-/** 7. Stock Local -> "Solicitar reposición": REQ-SECOCHA automático con lo que está bajo el mínimo. */
+/** 7. Stock Local -> "Solicitar reposición": REQ-SEC automático con lo que está bajo el mínimo. */
 export async function solicitarReposicion(): Promise<ReqSucursal> {
   const bajos = getStockLocal().filter(bajoMinimo);
   exigir(bajos.length > 0, "No hay productos bajo el stock mínimo.");
-  // Ya pedidos en un REQ-SECOCHA abierto: no se piden dos veces
+  // Ya pedidos en un REQ-SEC abierto: no se piden dos veces
   const abiertos = new Set(getReqsSuc().filter((r) => r.estado !== "cerrado").flatMap((r) => r.items.map((i) => i.productoId ?? norm(i.producto))));
   const items = bajos
     .filter((s) => !abiertos.has(s.id) && !abiertos.has(norm(s.producto)))
