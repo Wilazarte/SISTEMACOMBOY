@@ -83,6 +83,8 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // Ventas es un módulo aparte (Williams, 2026-11-16): Logística ya no entra a /dashboard/ventas aunque su perfil
   // antiguo lo tenga en perfiles.modulos (el SQL 20261127_modulo_ventas.sql también se lo quita)
   if ((ruta === "/dashboard/ventas" || ruta.startsWith("/dashboard/ventas/")) && perfilPlanta(sesion) === "logistica") return false;
+  // Catálogo de Productos vive en Logística (Williams 2026-12-01), pero Almacén también lo ve (solo esa pantalla)
+  if (sesion.rol === "almacen" && ruta.startsWith("/logistica/catalogo-productos")) return true;
   // Homes de la planta: solo SOPORTE entra a todas; los moduladores (Finanzas, Logística, Almacén, Producción, Ventas) solo a la suya
   const homePlanta = homePlantaDe(ruta);
   const perfil = perfilPlanta(sesion);
