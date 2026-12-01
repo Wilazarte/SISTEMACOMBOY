@@ -38,7 +38,7 @@ export const ENCARGADOS_LOGIN: Record<ModuloLogin, { nombre: string; cargo: stri
   contable: { nombre: "Área Contable", cargo: "Contabilidad - COMBOY VID" },
   tesoreria: { nombre: "LIZBETH CAHUANA APFATA", cargo: "Tesorera - Módulo de Compras" },
   produccion: { nombre: "MANUEL CORNEJO APAZA", cargo: "Producción - permisos limitados" },
-  logistica: { nombre: "WILLIAMS LAZARTE COLQUE", cargo: "Logística - emite las Órdenes de Producción" },
+  logistica: { nombre: "LIZBETH MIRELLA LLAZA PARICAHUA", cargo: "Encargada de Logística - emite las Órdenes de Producción" },
   sucursal: { nombre: "COMBOY VID SECOCHA", cargo: "Sede Secocha" },
   almacen: { nombre: "JOSE MANUEL ORTIZ ARAPA", cargo: "Jefe de Almacén - Módulo de Almacén" },
   planilla: { nombre: "Encargado de Planilla", cargo: "RRHH - Módulo de Planilla" },
