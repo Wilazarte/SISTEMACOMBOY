@@ -296,7 +296,6 @@ export const cargoDe = (s: Sesion): string => (s.rol === "creador" ? CARGOS.crea
 const NOMBRES: Partial<Record<RolAuth, string>> = {
   tesoreria: "LIZBETH CAHUANA APFATA",
   almacen: "JOSE MANUEL ORTIZ ARAPA",
-  logistica: "LIZBETH MIRELLA LLAZA PARICAHUA",
 };
 export const nombreDe = (s: Sesion): string => (esSoporte(s) && !esAdminSede(s) ? ETIQUETA_SOPORTE : s.nombreCompleto?.trim() || NOMBRES[s.rol] || s.nombre);
 
