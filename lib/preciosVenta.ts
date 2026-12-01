@@ -92,11 +92,11 @@ export function familiaEquipo(texto: string): string | null {
   return null;
 }
 
-/** Quién puede guardar precios: Ventas, Finanzas/Tesorería y Soporte (la base aplica la misma regla). */
+/** Quién puede guardar precios: Logística (dueña desde 2026-12-01), Ventas, Finanzas/Tesorería y Soporte (la base aplica la misma regla). */
 export function puedeEditarPrecios(): boolean {
   const s = getSesion();
   if (!s || s.soloLectura) return false;
-  return ["creador", "soporte", "admin", "ventas", "tesoreria", "finanzas"].includes(s.rol as string);
+  return ["creador", "soporte", "admin", "logistica", "ventas", "tesoreria", "finanzas"].includes(s.rol as string);
 }
 
 // ---------------------------------------------------------------------
@@ -251,7 +251,7 @@ export async function guardarPrecio(d: DatosPrecio): Promise<void> {
   const { error } = await createClient().from("precios_venta").upsert(fila, { onConflict: "tipo,clave" });
   if (error) {
     if (sinTabla(error)) throw new ErpError(FALTA_SQL);
-    if (error.code === "42501" || /row-level security/i.test(error.message)) throw new ErpError("Su perfil no puede guardar precios de venta (solo Ventas, Finanzas y Soporte).");
+    if (error.code === "42501" || /row-level security/i.test(error.message)) throw new ErpError("Su perfil no puede guardar precios de venta (solo Logística, Ventas, Finanzas y Soporte).");
     throw new ErpError(error.message);
   }
   await recargarPrecios();

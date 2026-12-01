@@ -34,7 +34,7 @@ const pct = (n: number | null | undefined) => (n === null || n === undefined || 
 const fechaHora = (iso: string) => `${fechaPE(iso.slice(0, 10))} ${new Date(iso).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })}`;
 
 /**
- * VENTAS › Precios de venta (pedido de Williams 2026-11-22).
+ * LOGÍSTICA › Precios de venta (pedido de Williams 2026-11-22; trasladado de Ventas el 2026-12-01).
  * Equipos: el precio se jala de Costo de Producción si la ficha del modelo está completa (aprobada o cerrada);
  * si no, se escribe a mano. Productos del catálogo: precio manual. Todo queda guardado en precios_venta
  * con historial, y la Nota de pedido / Comprobante lo propone al elegir el producto o equipo.

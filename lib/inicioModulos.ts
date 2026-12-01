@@ -81,6 +81,8 @@ export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionIni
 
     { slug: "base-proveedores", label: "Base de proveedores", grupo: "Proveedores y clientes", destino: "/logistica/base-proveedores" },
     { slug: "base-clientes", label: "Base de clientes", grupo: "Proveedores y clientes", destino: "/logistica/base-clientes" },
+    // Precios de venta (trasladado desde Ventas, Williams 2026-12-01): Logística es su dueña
+    { slug: "precios-venta", label: "Precios de venta", grupo: "Proveedores y clientes", destino: "/logistica/precios-venta" },
 
     { slug: "agencias", label: "Agencias (Marvisur · Grael · Shalom)", grupo: "Transporte", destino: "/logistica/agencias" },
     { slug: "cotizar-flete", label: "Cotizar Flete", grupo: "Transporte", destino: "/logistica/cotizar-flete" },
@@ -166,7 +168,6 @@ export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionIni
 
     { slug: "clientes", label: "Clientes", grupo: "Clientes y productos", destino: `${V}?tab=clientes` },
     { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Clientes y productos", destino: `${V}?tab=productos` },
-    { slug: "precios-venta", label: "Precios de venta", grupo: "Clientes y productos", destino: `${V}?tab=precios` },
     { slug: "solicitudes-productos", label: "Solicitudes de productos", grupo: "Clientes y productos", destino: `${V}?tab=productos&sub=solicitudes` },
     { slug: "categorias-productos", label: "Categorías de productos", grupo: "Clientes y productos", destino: `${V}?tab=productos&sub=categorias` },
 

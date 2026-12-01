@@ -50,6 +50,9 @@ const webConfig = {
       { source: "/dashboard/productos", destination: "/dashboard/ventas?tab=productos", permanent: false },
       // Logística Planta: los accesos abren los módulos actuales tal cual (sin cambiar su diseño)
       { source: "/logistica/ventas", destination: "/ventas", permanent: false },
+      // Precios de venta se trasladó a Logística (Williams 2026-12-01): los enlaces antiguos siguen funcionando
+      { source: "/dashboard/ventas", has: [{ type: "query", key: "tab", value: "precios" }], destination: "/logistica/precios-venta", permanent: false },
+      { source: "/ventas", has: [{ type: "query", key: "tab", value: "precios" }], destination: "/logistica/precios-venta", permanent: false },
       // Botón "Mundo Ventas" (perfil Logística / Soporte)
       { source: "/mundo-ventas", destination: "/ventas", permanent: false },
       { source: "/logistica/compras", destination: "/dashboard/compras?tab=ordenes", permanent: false },
