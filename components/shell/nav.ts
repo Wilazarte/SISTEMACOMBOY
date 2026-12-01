@@ -55,7 +55,6 @@ export const NAV: ItemNav[] = [
       { label: "Comprobantes", tab: "comprobantes" },
       { label: "Guías de Remisión", tab: "guias" },
       { label: "Despachos", tab: "despachos" },
-      { label: "Catálogo de Productos", tab: "productos" },
       { label: "Clientes", tab: "clientes" },
       { label: "Cuentas por cobrar", tab: "cobrar" },
       { label: "Configuración", tab: "condiciones" },

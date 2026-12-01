@@ -30,16 +30,16 @@ import {
 import type { StockItem } from "@/lib/types";
 import type { StockLocal } from "@/lib/sucursal-modelos";
 
-type Tab = "catalogo" | "categorias" | "solicitudes" | "duplicados";
+export type Tab = "catalogo" | "categorias" | "solicitudes" | "duplicados";
 
 /**
- * Catálogo de Productos (pestaña de VENTAS, ?tab=productos): contadores + sub-pestañas Catálogo | Solicitudes | Posibles duplicados.
+ * Catálogo de Productos (módulo LOGÍSTICA desde 2026-12-01; antes pestaña de Ventas): contadores + sub-pestañas Catálogo | Solicitudes | Posibles duplicados.
  * Antes era la página /dashboard/productos (ahora redirige aquí). Solo el administrador crea, aprueba o unifica.
  */
-export function CatalogoProductos() {
+export function CatalogoProductos({ inicial = "catalogo" }: { inicial?: Tab }) {
   const { productos, solicitudes, disponible, listo } = useCatalogo();
   const admin = esAdminProductos(getSesion()?.rol) && !getSesion()?.soloLectura;
-  const [tab, setTab] = useState<Tab>("catalogo");
+  const [tab, setTab] = useState<Tab>(inicial);
   const pendientes = solicitudes.filter((s) => s.estado === "pendiente");
   const duplicados = useMemo(() => posiblesDuplicados(productos), [productos]);
   const sinCategoria = productos.filter((p) => !p.categoria?.trim()).length;

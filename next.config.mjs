@@ -47,9 +47,16 @@ const webConfig = {
       { source: "/sucursal", destination: "/secocha", permanent: false },
       { source: "/sucursal/:ruta*", destination: "/secocha/:ruta*", permanent: false },
       // El Catálogo de Productos ahora es una pestaña de Ventas
-      { source: "/dashboard/productos", destination: "/dashboard/ventas?tab=productos", permanent: false },
+      { source: "/dashboard/productos", destination: "/logistica/catalogo-productos", permanent: false },
       // Logística Planta: los accesos abren los módulos actuales tal cual (sin cambiar su diseño)
       { source: "/logistica/ventas", destination: "/ventas", permanent: false },
+      // Catálogo, Solicitudes y Categorías de productos se trasladaron a Logística (Williams 2026-12-01)
+      { source: "/dashboard/ventas", has: [{ type: "query", key: "tab", value: "productos" }, { type: "query", key: "sub", value: "solicitudes" }], destination: "/logistica/solicitudes-productos", permanent: false },
+      { source: "/dashboard/ventas", has: [{ type: "query", key: "tab", value: "productos" }, { type: "query", key: "sub", value: "categorias" }], destination: "/logistica/categorias-productos", permanent: false },
+      { source: "/dashboard/ventas", has: [{ type: "query", key: "tab", value: "productos" }], destination: "/logistica/catalogo-productos", permanent: false },
+      { source: "/ventas", has: [{ type: "query", key: "tab", value: "productos" }, { type: "query", key: "sub", value: "solicitudes" }], destination: "/logistica/solicitudes-productos", permanent: false },
+      { source: "/ventas", has: [{ type: "query", key: "tab", value: "productos" }, { type: "query", key: "sub", value: "categorias" }], destination: "/logistica/categorias-productos", permanent: false },
+      { source: "/ventas", has: [{ type: "query", key: "tab", value: "productos" }], destination: "/logistica/catalogo-productos", permanent: false },
       // Precios de venta se trasladó a Logística (Williams 2026-12-01): los enlaces antiguos siguen funcionando
       { source: "/dashboard/ventas", has: [{ type: "query", key: "tab", value: "precios" }], destination: "/logistica/precios-venta", permanent: false },
       { source: "/ventas", has: [{ type: "query", key: "tab", value: "precios" }], destination: "/logistica/precios-venta", permanent: false },

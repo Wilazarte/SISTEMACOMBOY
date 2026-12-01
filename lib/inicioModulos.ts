@@ -81,8 +81,11 @@ export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionIni
 
     { slug: "base-proveedores", label: "Base de proveedores", grupo: "Proveedores y clientes", destino: "/logistica/base-proveedores" },
     { slug: "base-clientes", label: "Base de clientes", grupo: "Proveedores y clientes", destino: "/logistica/base-clientes" },
-    // Precios de venta (trasladado desde Ventas, Williams 2026-12-01): Logística es su dueña
-    { slug: "precios-venta", label: "Precios de venta", grupo: "Proveedores y clientes", destino: "/logistica/precios-venta" },
+    // Productos (trasladados desde Ventas, Williams 2026-12-01): Logística es su dueña
+    { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Productos", destino: "/logistica/catalogo-productos" },
+    { slug: "precios-venta", label: "Precios de venta", grupo: "Productos", destino: "/logistica/precios-venta" },
+    { slug: "solicitudes-productos", label: "Solicitudes de productos", grupo: "Productos", destino: "/logistica/solicitudes-productos" },
+    { slug: "categorias-productos", label: "Categorías de productos", grupo: "Productos", destino: "/logistica/categorias-productos" },
 
     { slug: "agencias", label: "Agencias (Marvisur · Grael · Shalom)", grupo: "Transporte", destino: "/logistica/agencias" },
     { slug: "cotizar-flete", label: "Cotizar Flete", grupo: "Transporte", destino: "/logistica/cotizar-flete" },
@@ -110,8 +113,6 @@ export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionIni
     { slug: "ingresar-equipo", label: "Ingresar equipo de producción (modelo, N° serie, V°B° QC)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos&nuevo=1` },
     { slug: "equipos-produccion", label: "Equipos de producción (terminados)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos` },
     { slug: "stock", label: "Stock y Kardex", grupo: "Ingresos y stock", destino: `${A}?tab=stock` },
-    { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Ingresos y stock", destino: `${V}?tab=productos` },
-    { slug: "categorias-productos", label: "Categorías de productos", grupo: "Ingresos y stock", destino: `${V}?tab=productos&sub=categorias` },
 
     { slug: "ordenes-despacho", label: "Órdenes de despacho (Guía de Remisión)", grupo: "Despacho", destino: `${A}?tab=despacho` },
     { slug: "transferencias", label: "Transferencias Planta ↔ Sucursal", grupo: "Despacho", destino: "/logistica/transferencias" },
@@ -167,9 +168,6 @@ export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionIni
     { slug: "configuracion-ventas", label: "Configuración (condiciones de pago)", grupo: "Facturación y cobranza", destino: `${V}?tab=condiciones` },
 
     { slug: "clientes", label: "Clientes", grupo: "Clientes y productos", destino: `${V}?tab=clientes` },
-    { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Clientes y productos", destino: `${V}?tab=productos` },
-    { slug: "solicitudes-productos", label: "Solicitudes de productos", grupo: "Clientes y productos", destino: `${V}?tab=productos&sub=solicitudes` },
-    { slug: "categorias-productos", label: "Categorías de productos", grupo: "Clientes y productos", destino: `${V}?tab=productos&sub=categorias` },
 
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
