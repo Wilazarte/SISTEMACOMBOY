@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Check, Combine, Inbox, Package, PackagePlus, Pencil, Search, Tags, X } from "lucide-react";
+import { AlertTriangle, Check, Combine, Eye, EyeOff, Inbox, Package, PackagePlus, Pencil, Search, Tags, X } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Tabs, Td, Textarea, cn, ejecutarAsync, toast } from "@/components/ui";
+import { precioCompraDe, ultimosPreciosCompra } from "@/lib/catalogoPrecios";
+import { isAdmin, perfilPlanta } from "@/lib/permisosPlanta";
 import { BotonFiltros, BotonNuevo } from "@/components/ui/BotonFiltros";
 import { SolicitarProducto } from "@/components/productos/ProductoInput";
 import { FiltroCategoria, GestionCategorias, SelectCategoria, contarCategorias, pasaCategoria } from "@/components/productos/Categorias";
@@ -27,7 +29,7 @@ import {
   type ProductoMaestro,
   type SolicitudProducto,
 } from "@/lib/productos";
-import type { StockItem } from "@/lib/types";
+import type { Compra, OrdenCompra, StockItem } from "@/lib/types";
 import type { StockLocal } from "@/lib/sucursal-modelos";
 
 export type Tab = "catalogo" | "categorias" | "solicitudes" | "duplicados";
@@ -131,6 +133,13 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
   const conteoCat = useMemo(() => contarCategorias(productos.map((p) => p.categoria?.trim())), [productos]);
   const lista = productos.filter((p) => (!q || `${p.sku} ${p.nombre_normalizado} ${p.marca ?? ""}`.includes(normalizarNombre(q))) && pasaCategoria(p.categoria?.trim(), cat));
   const visibles = lista.slice(0, 200);
+  // Precio de compra sin IGV (Williams 2026-12-02): solo Logística y SOPORTE, con botón para mostrarlo
+  const compras = useStore<Compra[]>(KEYS.COMPRAS, []);
+  const ordenes = useStore<OrdenCompra[]>(KEYS.ORDENES, []);
+  const sesion = getSesion();
+  const puedeVerPrecios = isAdmin(sesion) || perfilPlanta(sesion) === "logistica";
+  const [verPrecios, setVerPrecios] = useState(false);
+  const preciosCompra = useMemo(() => (verPrecios ? ultimosPreciosCompra(compras, ordenes) : new Map()), [verPrecios, compras, ordenes]);
 
   return (
     <div className="space-y-4">
@@ -141,6 +150,11 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
           subtitle={`${productos.length} producto(s) · stock de todos los almacenes con el mismo producto`}
           action={
             <div className="flex flex-wrap gap-2">
+              {puedeVerPrecios && (
+                <Button size="sm" variant="secondary" onClick={() => setVerPrecios(!verPrecios)}>
+                  {verPrecios ? <EyeOff size={14} /> : <Eye size={14} />} {verPrecios ? "Ocultar precios" : "Ver precios"}
+                </Button>
+              )}
               {!admin && (
                 <Button size="sm" variant="secondary" onClick={() => setSolicitar(true)}>
                   <PackagePlus size={14} /> Solicitar nuevo producto
@@ -162,9 +176,10 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
             </>
           )}
         </div>
-        <Table head={["SKU", "Producto", "Unidad", "Marca", "Categoría", "Stock almacenes", "Stock sucursal", ...(admin ? ["Acciones"] : [])]} empty={visibles.length === 0}>
+        <Table head={["SKU", "Producto", "Unidad", "Marca", "Categoría", "Stock almacenes", "Stock sucursal", ...(verPrecios ? ["Precio compra s/ IGV"] : []), ...(admin ? ["Acciones"] : [])]} empty={visibles.length === 0}>
           {visibles.map((p) => {
             const st = porProducto.get(p.nombre_normalizado);
+            const pc = verPrecios ? precioCompraDe(preciosCompra, p) : undefined;
             return (
               <tr key={p.id} className={cn(!p.activo && "opacity-50")}>
                 <Td className="font-semibold text-fg">{p.sku}</Td>
@@ -181,6 +196,18 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
                   <span title={st ? Array.from(st.sedes).join(", ") : ""}>{st?.alm ?? 0}</span>
                 </Td>
                 <Td className="text-right">{st?.suc ?? 0}</Td>
+                {verPrecios && (
+                  <Td className="text-right" >
+                    {pc ? (
+                      <span title={`${pc.documento} · ${pc.origen === "OC" ? "Orden de compra" : "Compra"} · ${pc.fecha}`}>
+                        <span className="font-semibold text-fg">S/ {pc.precioSinIgv.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span className="block text-[11px] text-plomo-500">{pc.fecha}</span>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-plomo-500">Sin compras</span>
+                    )}
+                  </Td>
+                )}
                 {admin && (
                   <Td>
                     <Button size="sm" variant="ghost" onClick={() => setEditar(p)} title="Editar">
