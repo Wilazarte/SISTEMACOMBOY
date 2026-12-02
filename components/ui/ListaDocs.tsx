@@ -144,8 +144,27 @@ export function ListaDocs({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
+      {/* Una sola franja: botón, filtros (al abrirlos) y resumen. Así el panel no ocupa una fila extra. */}
+      <div className="panel-filtros flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
         <BotonFiltros abierto={showFiltros} onClick={() => setShowFiltros(!showFiltros)} activos={activos} />
+        {showFiltros && (
+          <>
+            <label className="relative min-w-[200px] flex-1">
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-plomo-500" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={et.buscar} className="pl-9" aria-label="Buscar" />
+            </label>
+            <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="!w-36" title="Desde" aria-label="Desde" />
+            <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="!w-36" title="Hasta" aria-label="Hasta" />
+            {opciones.contrapartes.length > 1 && (
+              <Select value={contraparte} onChange={(e) => setContraparte(e.target.value)} placeholder={`Todos (${et.contraparte.toLowerCase()})`} options={opciones.contrapartes.map((x) => ({ value: x, label: x }))} className="!w-48" />
+            )}
+            {opciones.tipos.length > 1 && <Select value={tipoDoc} onChange={(e) => setTipoDoc(e.target.value)} placeholder="Tipo doc." options={opciones.tipos.map((x) => ({ value: x, label: x }))} className="!w-36" />}
+            {opciones.estados.length > 1 && (
+              <Select value={estado} onChange={(e) => setEstado(e.target.value)} placeholder="Estado" options={opciones.estados.map((x) => ({ value: x, label: x.replace(/_/g, " ") }))} className="!w-36" />
+            )}
+            {filtrosExtra}
+          </>
+        )}
         {!showFiltros && activos > 0 && (
           <span className="inline-flex items-center gap-1 text-xs text-plomo-500">
             <SlidersHorizontal size={13} /> {activos} filtro{activos === 1 ? "" : "s"} activo{activos === 1 ? "" : "s"}
@@ -157,24 +176,6 @@ export function ListaDocs({
           </button>
         )}
       </div>
-      {showFiltros && (
-      <div className="flex flex-wrap items-end gap-2 border-b border-plomo-100 px-4 py-3">
-        <label className="relative min-w-[220px] flex-1">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-plomo-500" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={et.buscar} className="pl-9" aria-label="Buscar" />
-        </label>
-        <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="w-40" title="Desde" aria-label="Desde" />
-        <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="w-40" title="Hasta" aria-label="Hasta" />
-        {opciones.contrapartes.length > 1 && (
-          <Select value={contraparte} onChange={(e) => setContraparte(e.target.value)} placeholder={`Todos (${et.contraparte.toLowerCase()})`} options={opciones.contrapartes.map((x) => ({ value: x, label: x }))} className="w-52" />
-        )}
-        {opciones.tipos.length > 1 && <Select value={tipoDoc} onChange={(e) => setTipoDoc(e.target.value)} placeholder="Tipo doc." options={opciones.tipos.map((x) => ({ value: x, label: x }))} className="w-36" />}
-        {opciones.estados.length > 1 && (
-          <Select value={estado} onChange={(e) => setEstado(e.target.value)} placeholder="Estado" options={opciones.estados.map((x) => ({ value: x, label: x.replace(/_/g, " ") }))} className="w-40" />
-        )}
-        {filtrosExtra}
-      </div>
-      )}
 
       <Table tarjetas head={["Fecha", et.contraparte, ...(conRef ? [et.ref] : []), ...(extra ? [extra] : []), et.total, ...(conAcciones ? ["Acciones"] : [])]} empty={visibles.length === 0}>
         {visibles.map((f) => (

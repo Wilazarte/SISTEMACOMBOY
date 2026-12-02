@@ -837,3 +837,12 @@ table, .tabular { font-variant-numeric: tabular-nums; }
 .tema-login .chat-rojo .seccion-titulo { color: #ffffff; }
 .tema-login .chat-rojo .seccion-titulo::before { display: none; }
 .tema-login .chat-rojo :is(.text-\[\#c4001c\], .text-\[\#ff2a5f\]) { color: var(--accent-ink); }
+
+/* Panel "Buscar / Filtrar" compacto: controles de 32px en todas las listas del ERP (celular incluido) */
+.panel-filtros input:not([type="checkbox"]):not([type="radio"]),
+.panel-filtros select {
+  height: 2rem;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  font-size: 0.8125rem;
+}
