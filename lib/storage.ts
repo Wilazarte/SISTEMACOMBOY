@@ -2232,6 +2232,7 @@ function normalizarTrabajador(t: Partial<Trabajador>): Trabajador {
 
 const CAMPOS_FICHA_TEXTO = [
   "sede",
+  "areaTrabajo",
   "nroAfiliacion",
   "direccion",
   "celular",
