@@ -150,7 +150,7 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
             </div>
           }
         />
-        <div className="flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
+        <div className="panel-filtros flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
           <BotonFiltros abierto={showFiltros} onClick={() => setShowFiltros(!showFiltros)} activos={[q, cat].filter(Boolean).length} />
           {showFiltros && (
             <>

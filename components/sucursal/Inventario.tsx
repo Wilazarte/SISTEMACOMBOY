@@ -78,7 +78,7 @@ export function StockLocalTab({ stock }: { stock: StockLocal[] }) {
             ) : undefined
           }
         />
-        <div className="flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
+        <div className="panel-filtros flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
           <BotonFiltros abierto={showFiltros} onClick={() => setShowFiltros(!showFiltros)} activos={[q, soloBajos, cat].filter(Boolean).length} />
           {showFiltros && (
             <>
@@ -234,7 +234,7 @@ export function ClientesTab({ clientes, ventas }: { clientes: ClienteSuc[]; vent
 
       <Card>
         <CardHeader title="Clientes de la sucursal" action={opera ? <BotonNuevo abierto={showForm} onClick={() => (setEditar(null), setShowForm(!showForm))} label="Nuevo cliente" /> : undefined} />
-        <div className="flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
+        <div className="panel-filtros flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
           <BotonFiltros abierto={showFiltros} onClick={() => setShowFiltros(!showFiltros)} activos={q ? 1 : 0} />
           {showFiltros && (
             <label className="relative min-w-[220px] flex-1">

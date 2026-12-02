@@ -103,7 +103,7 @@ export function Contratistas({ soloLectura }: { soloLectura: boolean }) {
             )
           }
         />
-        <div className="flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
+        <div className="panel-filtros flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
           <BotonFiltros
             abierto={showFiltros}
             onClick={() => setShowFiltros(!showFiltros)}
@@ -112,7 +112,7 @@ export function Contratistas({ soloLectura }: { soloLectura: boolean }) {
           {!showFiltros && filtroEstado === "ACTIVO" && <span className="text-xs text-plomo-500">Mostrando concesiones activas</span>}
         </div>
         {showFiltros && (
-        <div className="flex flex-wrap gap-2 border-b border-plomo-100 px-5 py-3">
+        <div className="panel-filtros flex flex-wrap gap-2 border-b border-plomo-100 px-5 py-3">
           <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar razón social, RUC…" className="w-56" aria-label="Buscar" />
           <Select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)} placeholder="Todos los servicios" options={OPC_TIPO} className="w-56" />
           <Select value={filtroSede} onChange={(e) => setFiltroSede(e.target.value)} placeholder="Todas las sedes" options={OPC_SEDE} className="w-56" />

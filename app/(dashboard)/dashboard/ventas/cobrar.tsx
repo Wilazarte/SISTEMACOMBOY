@@ -199,7 +199,7 @@ export function CuentasPorCobrar() {
           }
         />
         {showFiltros && (
-          <div className="grid gap-3 border-b border-plomo-100 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="panel-filtros grid gap-3 border-b border-plomo-100 px-5 py-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Buscar" className="lg:col-span-2">
               <Input value={f.buscar} placeholder="N° NP / comprobante, cliente, RUC, vendedor, producto…" onChange={(e) => setF({ ...f, buscar: e.target.value })} autoFocus />
             </Field>
