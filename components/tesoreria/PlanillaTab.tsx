@@ -294,6 +294,7 @@ export default function PlanillaTab() {
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("sub");
     if (t === "historial" || t === "contratistas" || t === "planilla") setTab(t);
+    else if (t === "personal" && verPersonal) setTab("personal"); // Finanzas › Planilla › Personal
   }, []);
   const asistencia = useStore<AsistenciaPeriodo[]>(KEYS.ASISTENCIA, []);
   const liquidaciones = useStore<LiquidacionPeriodo[]>(KEYS.LIQUIDACIONES, []);
