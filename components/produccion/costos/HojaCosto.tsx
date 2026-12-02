@@ -749,7 +749,7 @@ function SeccionMateriales({
           <p className="bg-tema-borde/60 px-3 py-2 text-[10.5px] font-bold uppercase tracking-wide text-tema-texto">Material · unidad · cantidad por equipo · costo unitario S/ · subtotal</p>
           {libres.map((l, idx) => (
             <div key={l.key} className="grid grid-cols-3 items-center gap-2 px-3 py-2.5 sm:grid-cols-[96px_96px_120px_minmax(0,1fr)_32px]">
-              <Entrada className="col-span-3 font-semibold sm:col-span-5" title={l.descripcion} placeholder={`${idx + 1}. Ej. Plancha LAC 3/16`} value={l.descripcion} disabled={!editable} onChange={(e) => onCambio(l.key, { descripcion: e.target.value.toUpperCase() })} />
+              <MaterialLibre className="col-span-3 sm:col-span-5" placeholder={`${idx + 1}. Ej. Plancha LAC 3/16`} valor={l.descripcion} disabled={!editable} onEscribir={(v) => onCambio(l.key, { descripcion: v.toUpperCase() })} onElegir={(s) => onCambio(l.key, { stock_id: s.id, codigo: s.sku, descripcion: s.nombre, unidad: s.unidad, cantidad: l.cantidad > 0 ? l.cantidad : 1, costo_unitario: s.costo, costo_origen: s.costo, origen_costo: "ALMACEN", motivo_manual: "" })} />
               <Lista className="px-1" aria-label="Unidad" value={l.unidad ?? "UND"} disabled={!editable} onChange={(e) => onCambio(l.key, { unidad: e.target.value })}>
                 {Array.from(new Set([l.unidad ?? "UND", ...UNIDADES])).map((u) => (
                   <option key={u} value={u}>
@@ -851,6 +851,53 @@ function SeccionMateriales({
         </div>
       )}
     </Tarjeta>
+  );
+}
+
+/** Descripción de un material escrito a mano: al escribir sugiere artículos de Almacén; al elegir uno
+ *  trae su precio de compra (declarado en Compras/Finanzas) como costo. El costo sigue editable (pide motivo si cambia). */
+function MaterialLibre({ className, placeholder, valor, disabled, onEscribir, onElegir }: { className?: string; placeholder: string; valor: string; disabled: boolean; onEscribir: (v: string) => void; onElegir: (s: StockCatalogo) => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [res, setRes] = useState<StockCatalogo[]>([]);
+  const t = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => {
+    clearTimeout(t.current);
+    if (!abierto || valor.trim().length < 2) {
+      setRes([]);
+      return;
+    }
+    t.current = setTimeout(() => void catalogoStock(valor.trim()).then(setRes).catch(() => setRes([])), 250);
+    return () => clearTimeout(t.current);
+  }, [valor, abierto]);
+  return (
+    <div className={cn("relative", className)}>
+      <Entrada className="w-full font-semibold" title={valor} placeholder={placeholder} value={valor} disabled={disabled} onFocus={() => setAbierto(true)} onBlur={() => setAbierto(false)} onChange={(e) => onEscribir(e.target.value)} />
+      {abierto && res.length > 0 && (
+        <ul className="absolute left-0 right-0 z-20 max-h-56 overflow-y-auto rounded-lg border border-tema-borde bg-white shadow-lg">
+          {res.map((s) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                className="flex w-full flex-wrap justify-between gap-2 px-3 py-1.5 text-left text-[12.5px] hover:bg-tema-borde/40"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setAbierto(false);
+                  onElegir(s);
+                }}
+              >
+                <span className="font-semibold">
+                  {s.sku ? `${s.sku} · ` : ""}
+                  {s.nombre}
+                </span>
+                <span className="text-tema-sec">
+                  {s.sede} · {S(s.costo)} · compra
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
