@@ -430,6 +430,7 @@ export interface Trabajador {
   // ---- Ficha del trabajador (opcionales: los registros antiguos no los tienen) ----
   fechaNacimiento?: string; // YYYY-MM-DD (la edad se calcula)
   sede?: string; // lib/empresa.ts SEDES
+  areaTrabajo?: string; // área de trabajo (texto libre: Producción, Logística, Almacén…)
   nroAfiliacion?: string; // CUSPP / N° de afiliación AFP u ONP
   direccion?: string;
   celular?: string;

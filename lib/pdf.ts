@@ -985,6 +985,60 @@ export function pdfReporteStock(d: { filas: FilaStockReporte[]; filtros: string;
   );
 }
 
+/** Personal (tabla de trabajadores de la planilla): fila del listado tal como se ve, con los filtros aplicados. */
+export interface FilaPersonalReporte {
+  nombre: string;
+  dni: string;
+  sueldo: number;
+  tipoSueldo: string;
+  areaTrabajo: string;
+  cargo: string;
+  activo: boolean;
+}
+
+/** Listado de personal en PDF A4 horizontal, con pie de página. Sigue los filtros de la pantalla. */
+export function pdfPersonal(d: { filas: FilaPersonalReporte[]; filtros: string }): void {
+  const hoyIso = new Date().toISOString().slice(0, 10);
+  const head = ["N°", "Trabajador", "DNI", "Sueldo S/", "Tipo de sueldo", "Área de trabajo", "Cargo", "Estado"];
+  const body = d.filas.map((f, i) => [
+    String(i + 1),
+    f.nombre,
+    f.dni || "-",
+    soles(f.sueldo).replace(/^S\/\s*/, ""),
+    f.tipoSueldo || "-",
+    f.areaTrabajo || "-",
+    f.cargo || "-",
+    f.activo ? "Activo" : "Inactivo",
+  ]);
+  const activos = d.filas.filter((f) => f.activo).length;
+  const planillaMensual = d.filas.filter((f) => f.activo).reduce((a, f) => a + f.sueldo, 0);
+  guardar(
+    construir({
+      titulo: "PERSONAL - PLANILLA",
+      numero: fechaPE(hoyIso),
+      estado: "REPORTE",
+      horizontal: true,
+      datos: [
+        ["Emitido", new Date().toLocaleString("es-PE")],
+        ["Trabajadores", String(d.filas.length)],
+        ["Activos / inactivos", `${activos} / ${d.filas.length - activos}`],
+        ["Filtros", d.filtros || "Ninguno"],
+      ],
+      columnas: 2,
+      head,
+      body,
+      alinearDerecha: [3],
+      totales: [
+        ["Trabajadores", String(d.filas.length)],
+        ["Suma de sueldos activos", soles(planillaMensual)],
+      ],
+      notas: ["Sueldo: monto según el tipo de sueldo de cada trabajador (diario, semanal, mensual o por hora)."],
+      firmas: ["Planilla", "Gerencia"],
+    }),
+    `PERSONAL-PLANILLA-${hoyIso}`
+  );
+}
+
 /** Declaración jurada de gasto (gasto sin comprobante) con su N° correlativo DJ-0001. */
 export function docDeclaracionJurada(f: Factura): jsPDF {
   const n = numeroDJ(f);
