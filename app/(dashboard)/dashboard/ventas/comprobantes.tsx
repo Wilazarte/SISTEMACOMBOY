@@ -347,7 +347,7 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
                 })()}
               />
             )}
-            <LineasEditor items={form.items} onChange={(items) => setForm({ ...form, items })} stock={stock} preciosConIgv={form.preciosConIgv !== false} />
+            <LineasEditor items={form.items} onChange={(items) => setForm({ ...form, items })} stock={stock} preciosConIgv={form.preciosConIgv !== false} tipoPrecio={clientes.find((c) => c.id === form.clienteId)?.tipoPrecio} />
             <div className="flex flex-wrap items-start gap-4">
               <div className="space-y-3">
                 {form.tipo === "BOLETA" ? (

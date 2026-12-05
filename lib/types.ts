@@ -758,6 +758,8 @@ export interface Cliente {
   laborMinera?: string;
   /** Clasificación comercial (lista editable: A1, VIP, DISTRIBUIDOR, NORMAL, NUEVO…). */
   clasificacion?: string;
+  /** Tipo de cliente para el precio de venta (código de tipos_cliente: DISTRIBUIDOR, MINERA_CORPORATIVA, CLIENTE_FINAL…). */
+  tipoPrecio?: string;
   /** Sede que lo registró (solo informativo: la base es compartida). */
   sedeId?: string;
   // ---- Persona con DNI (RENIEC vía Decolecta): razonSocial guarda el nombre completo ----

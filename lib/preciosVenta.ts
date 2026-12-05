@@ -103,16 +103,33 @@ export function puedeEditarPrecios(): boolean {
 // Estado compartido (una carga + tiempo real)
 // ---------------------------------------------------------------------
 
+/** Tipo de cliente para el precio de venta (Distribuidor, Minera corporativa, Cliente final…). Nombres editables. */
+export interface TipoCliente {
+  codigo: string;
+  nombre: string;
+  orden: number;
+  activo: boolean;
+}
+
+/** Precio con IGV de un producto / equipo para un tipo de cliente. */
+export interface NivelPrecio {
+  precio_id: string;
+  tipo_codigo: string;
+  precio: number;
+}
+
 export interface EstadoPrecios {
   precios: PrecioVenta[];
   costos: CostoModelo[];
+  tipos: TipoCliente[];
+  niveles: NivelPrecio[];
   listo: boolean;
   /** El SQL 20261225_precios_venta.sql aún no se corrió. */
   faltaTabla: boolean;
   error?: string;
 }
 
-let estado: EstadoPrecios = { precios: [], costos: [], listo: false, faltaTabla: false };
+let estado: EstadoPrecios = { precios: [], costos: [], tipos: [], niveles: [], listo: false, faltaTabla: false };
 const oyentes = new Set<(e: EstadoPrecios) => void>();
 let iniciado = false;
 let carga: Promise<void> | null = null;
@@ -133,7 +150,15 @@ export function recargarPrecios(): Promise<void> {
   if (carga) return carga;
   carga = (async () => {
     const sb = createClient();
-    const [p, c] = await Promise.all([sb.from("precios_venta").select("*").order("tipo").order("nombre"), sb.rpc("pv_costos_modelos")]);
+    const [p, c, t, n] = await Promise.all([
+      sb.from("precios_venta").select("*").order("tipo").order("nombre"),
+      sb.rpc("pv_costos_modelos"),
+      sb.from("tipos_cliente").select("*").order("orden"),
+      sb.from("precios_venta_niveles").select("*"),
+    ]);
+    // Los tipos y niveles son opcionales: si el SQL 20270112 aún no corrió, se usa solo el precio general.
+    const tipos: TipoCliente[] = t.error ? [] : ((t.data ?? []) as TipoCliente[]).map((x) => ({ ...x, activo: x.activo !== false }));
+    const niveles: NivelPrecio[] = n.error ? [] : ((n.data ?? []) as Record<string, unknown>[]).map((x) => ({ precio_id: String(x.precio_id), tipo_codigo: String(x.tipo_codigo), precio: Number(x.precio) || 0 }));
     if (p.error) {
       estado = { ...estado, listo: true, faltaTabla: sinTabla(p.error), error: sinTabla(p.error) ? undefined : p.error.message };
     } else {
@@ -147,7 +172,7 @@ export function recargarPrecios(): Promise<void> {
             precio_venta: Number(x.precio_venta) || 0,
             completa: x.completa === true,
           }));
-      estado = { precios: (p.data ?? []).map((r) => aPrecio(r as Record<string, unknown>)), costos, listo: true, faltaTabla: false };
+      estado = { precios: (p.data ?? []).map((r) => aPrecio(r as Record<string, unknown>)), costos, tipos, niveles, listo: true, faltaTabla: false };
     }
     avisar();
   })()
@@ -174,6 +199,8 @@ function iniciar(): void {
     };
     sb.channel("erp-precios-venta")
       .on("postgres_changes", { event: "*", schema: "public", table: "precios_venta" }, programar)
+      .on("postgres_changes", { event: "*", schema: "public", table: "precios_venta_niveles" }, programar)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tipos_cliente" }, programar)
       .on("postgres_changes", { event: "*", schema: "public", table: "production_orders" }, programar)
       .on("postgres_changes", { event: "*", schema: "public", table: "production_costs" }, programar)
       .subscribe();
@@ -204,6 +231,16 @@ export function precioGuardado(precios: PrecioVenta[], tipo: TipoPrecio, nombre:
   return precios.find((p) => p.activo && p.tipo === tipo && p.clave === clave);
 }
 
+/** Precio que corresponde a un tipo de cliente. Si ese tipo no tiene precio propio, el precio general. */
+export function precioParaTipo(e: Pick<EstadoPrecios, "niveles">, pv: PrecioVenta | undefined, tipoCodigo?: string | null): number {
+  if (!pv) return 0;
+  if (tipoCodigo) {
+    const nivel = e.niveles.find((n) => n.precio_id === pv.id && n.tipo_codigo === tipoCodigo);
+    if (nivel && nivel.precio > 0) return nivel.precio;
+  }
+  return pv.precio;
+}
+
 /** Precio guardado de un equipo por su tipo + modelo (ej. "REMOLCADOR ECO-MINE 3000"). */
 export function precioEquipo(precios: PrecioVenta[], tipoEquipo: string, modelo = ""): PrecioVenta | undefined {
   const fam = familiaEquipo(`${tipoEquipo} ${modelo}`) ?? normalizarClave(tipoEquipo);
@@ -213,6 +250,35 @@ export function precioEquipo(precios: PrecioVenta[], tipoEquipo: string, modelo 
 // ---------------------------------------------------------------------
 // Guardar
 // ---------------------------------------------------------------------
+
+export async function guardarNivelPrecio(precioId: string, tipoCodigo: string, precio: number): Promise<void> {
+  if (!puedeEditarPrecios()) throw new ErpError("Su perfil solo puede consultar los precios de venta.");
+  if (!(precio >= 0)) throw new ErpError("El precio debe ser cero o mayor. Use 0 para quitarlo.");
+  if (!(precio > 0)) return quitarNivelPrecio(precioId, tipoCodigo);
+  const { error } = await createClient().rpc("pv_nivel_guardar", { p_precio_id: precioId, p_tipo: tipoCodigo, p_precio: r2(precio) });
+  if (error) {
+    if (sinTabla(error)) throw new ErpError("Falta correr en Supabase el SQL 20270112_precios_tipo_cliente.sql.");
+    throw new ErpError(error.message.replace(/^COMBOY VID · /, ""));
+  }
+  await recargarPrecios();
+}
+
+export async function quitarNivelPrecio(precioId: string, tipoCodigo: string): Promise<void> {
+  if (!puedeEditarPrecios()) throw new ErpError("Su perfil solo puede consultar los precios de venta.");
+  const { error } = await createClient().rpc("pv_nivel_quitar", { p_precio_id: precioId, p_tipo: tipoCodigo });
+  if (error) throw new ErpError(error.message.replace(/^COMBOY VID · /, ""));
+  await recargarPrecios();
+}
+
+export async function guardarTipoCliente(codigo: string, nombre: string, activo = true): Promise<void> {
+  if (!puedeEditarPrecios()) throw new ErpError("Su perfil solo puede consultar los tipos de cliente.");
+  const { error } = await createClient().rpc("pv_tipo_cliente_guardar", { p_codigo: codigo, p_nombre: nombre, p_activo: activo });
+  if (error) {
+    if (sinTabla(error)) throw new ErpError("Falta correr en Supabase el SQL 20270112_precios_tipo_cliente.sql.");
+    throw new ErpError(error.message.replace(/^COMBOY VID · /, ""));
+  }
+  await recargarPrecios();
+}
 
 export interface DatosPrecio {
   tipo: TipoPrecio;
