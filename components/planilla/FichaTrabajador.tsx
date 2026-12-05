@@ -174,6 +174,9 @@ export function FichaTrabajador({
             <Field label="Sede">
               <Select value={f.sede ?? ""} onChange={(e) => set("sede", e.target.value || undefined)} placeholder="—" options={SEDES.map((s) => ({ value: s, label: s }))} />
             </Field>
+            <Field label="Área de trabajo">
+              <Input value={f.areaTrabajo ?? ""} onChange={(e) => set("areaTrabajo", e.target.value || undefined)} placeholder="Ej: Producción, Logística, Almacén" maxLength={60} />
+            </Field>
             <Field label="Sistema de pensiones *">
               <Select
                 value={f.afpTipo}

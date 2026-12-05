@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/components/ui";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
 
-/** Botón "Buscar / Filtrar" que abre o cierra el panel de filtros de una lista (cerrado por defecto). */
+/** Botón "Buscar / Filtrar" que abre o cierra el panel de filtros de una lista (cerrado por defecto). Destacado: relleno azul marino. */
 export function BotonFiltros({ abierto, onClick, activos = 0 }: { abierto: boolean; onClick: () => void; activos?: number }) {
   return (
     <button
@@ -14,12 +14,12 @@ export function BotonFiltros({ abierto, onClick, activos = 0 }: { abierto: boole
       aria-expanded={abierto}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition",
-        abierto ? "border-slate-600 bg-slate-800 text-white hover:bg-slate-700" : "border-plomo-200 bg-surface text-slate-700 hover:bg-plomo-50"
+        "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-card transition",
+        abierto ? "border-azul-900 bg-surface text-azul-900 hover:bg-plomo-50" : "border-azul-900 bg-azul-900 text-white hover:brightness-110"
       )}
     >
-      {abierto ? <X size={14} /> : <Search size={14} />} {abierto ? "Ocultar filtros" : "Buscar / Filtrar"}
-      {!abierto && activos > 0 && <span className="rounded-full bg-corp px-1.5 text-[10px] font-bold text-white">{activos}</span>}
+      {abierto ? <X size={16} /> : <Search size={16} />} {abierto ? "Ocultar filtros" : "Buscar / Filtrar"}
+      {!abierto && activos > 0 && <span className="rounded-full bg-corp px-1.5 text-[11px] font-bold leading-5 text-white">{activos}</span>}
     </button>
   );
 }
@@ -44,7 +44,7 @@ export function FiltrosPlegables({ activos = 0, children }: { activos?: number; 
   return (
     <>
       <BotonFiltros abierto={showFiltros} onClick={() => setShowFiltros(!showFiltros)} activos={activos} />
-      {showFiltros && children}
+      {showFiltros && <div className="panel-filtros contents">{children}</div>}
     </>
   );
 }

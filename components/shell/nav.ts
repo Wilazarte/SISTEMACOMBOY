@@ -91,6 +91,7 @@ export const NAV: ItemNav[] = [
     icon: Users,
     subs: [
       { label: "Trabajadores", tab: "trabajadores" },
+      { label: "Personal", href: "/dashboard/compras?tab=planilla&sub=personal" },
       { label: "Planilla del periodo", tab: "planilla" },
       { label: "Historial", tab: "historial" },
       { label: "Contratistas", tab: "contratistas" },

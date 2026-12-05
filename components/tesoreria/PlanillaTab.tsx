@@ -4,7 +4,7 @@ import { pdfBoletaPago } from "@/lib/pdf";
 import { ListaDocs, type FilaDoc } from "@/components/ui/ListaDocs";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Archive, Building2, Calculator, CalendarDays, Copy, Eye, FileDown, HandCoins, Lock, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
+import { AlertTriangle, Archive, Building2, Calculator, CalendarDays, ClipboardList, Copy, Eye, FileDown, HandCoins, Lock, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Empty, Input, Modal, Tabs, Td, Table, cn, ejecutar, ejecutarAsync, toast } from "@/components/ui";
 import {
   AFP_OPTIONS,
@@ -37,7 +37,7 @@ import {
   getTrabajadores,
   useTrabajadores,
 } from "@/lib/storage";
-import { getSesion } from "@/lib/auth";
+import { esSoporte, getSesion } from "@/lib/auth";
 import { HORA_TARDANZA, aplicarAlias, horasReales, leerMarcaciones, resumirAsistencia, textoCsv, type AsistenciaMap } from "@/lib/asistencia";
 import { MODOS_LIQUIDACION, cambiarConfig, cambiarModo, liquidacionDe, liquidar, liquidarPorHora, type ResultadoLiquidacion } from "@/lib/liquidacion";
 import { CerrarSemana } from "@/components/planilla/CerrarSemana";
@@ -53,6 +53,7 @@ import { Contratistas } from "@/components/planilla/Contratistas";
 import QuickActions, { QA_IDS } from "@/components/tesoreria/QuickActions";
 import { ContratistasMaestro } from "@/components/planilla/ContratistasMaestro";
 import { FichaTrabajador } from "@/components/planilla/FichaTrabajador";
+import { PersonalTabla } from "@/components/planilla/PersonalTabla";
 import { HistorialPlanilla } from "@/components/planilla/HistorialPlanilla";
 import { LiquidacionCelda } from "@/components/planilla/LiquidacionCelda";
 import { useHistorialPlanilla } from "@/components/planilla/useHistorialPlanilla";
@@ -61,7 +62,7 @@ import { adelantosADescontar, pendientesDe, type Adelanto, type PendientesTrabaj
 import { trabajadoresPagadosPeriodo, type FilaCierre } from "@/lib/historial";
 import type { AsistenciaPeriodo, DiaJustificado, LiquidacionPeriodo, ModoLiquidacion, TipoAfp, TipoSueldo, Trabajador } from "@/lib/types";
 
-type Tab = "trabajadores" | "planilla" | "historial" | "contratistas";
+type Tab = "trabajadores" | "personal" | "planilla" | "historial" | "contratistas";
 
 type TrabajadorCalc = Trabajador & {
   reloj: { dias: number; horas: number; tardanzas: number }; // asistencia del reloj (bloqueada)
@@ -282,6 +283,8 @@ export default function PlanillaTab() {
   const sesion = getSesion();
   const soloLectura = !!sesion?.soloLectura; // Gerencia: ver sin editar
   const puedeEditar = !soloLectura && ["creador", "planilla", "tesoreria", "admin"].includes(sesion?.rol ?? "");
+  // Tabla de personal: solo Planilla y SOPORTE (RBAC)
+  const verPersonal = esSoporte(sesion) || sesion?.rol === "planilla";
   const [tab, setTab] = useState<Tab>("trabajadores");
 
   const historial = useHistorialPlanilla();
@@ -291,6 +294,7 @@ export default function PlanillaTab() {
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("sub");
     if (t === "historial" || t === "contratistas" || t === "planilla") setTab(t);
+    else if (t === "personal" && verPersonal) setTab("personal"); // Finanzas › Planilla › Personal
   }, []);
   const asistencia = useStore<AsistenciaPeriodo[]>(KEYS.ASISTENCIA, []);
   const liquidaciones = useStore<LiquidacionPeriodo[]>(KEYS.LIQUIDACIONES, []);
@@ -673,6 +677,7 @@ export default function PlanillaTab() {
           { id: "planilla", label: "Planilla periodo", icon: <Calculator size={16} /> },
           { id: "contratistas", label: "Contratistas", icon: <Building2 size={16} />, count: nContratistas },
           { id: "trabajadores", label: "Trabajadores", icon: <Users size={16} />, count: incompletos.length },
+          ...(verPersonal ? [{ id: "personal" as const, label: "Personal", icon: <ClipboardList size={16} /> }] : []),
           { id: "historial", label: "Historial", icon: <Archive size={16} /> },
         ]}
       />
@@ -749,6 +754,9 @@ export default function PlanillaTab() {
         </Card>
         </div>
       )}
+
+      {/* ================= PERSONAL (tabla tipo Excel: DNI, sueldo, área, cargo) ================= */}
+      {tab === "personal" && verPersonal && <PersonalTabla trabajadores={trabajadores} />}
 
       {/* ================= PLANILLA DEL PERIODO ================= */}
       {tab === "planilla" && (

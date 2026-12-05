@@ -97,7 +97,7 @@ export function ContratistasMaestro({ trabajadores, soloLectura }: { trabajadore
         <BotonFiltros abierto={showFiltros} onClick={() => setShowFiltros(!showFiltros)} activos={(buscar ? 1 : 0) + (verInactivos ? 1 : 0)} />
       </div>
       {showFiltros && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-3">
+        <div className="panel-filtros flex flex-wrap items-center gap-2 border-b border-plomo-100 px-4 py-2">
           <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar nombre, DNI, RUC…" className="w-60" aria-label="Buscar" />
           <label className="flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-plomo-200 bg-surface px-3 text-sm font-medium text-slate-700">
             <input type="checkbox" checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} className="h-4 w-4 accent-red-600" /> Mostrar inactivos
