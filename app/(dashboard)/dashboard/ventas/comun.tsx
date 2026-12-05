@@ -14,7 +14,7 @@ import { clasificacionesCliente, DETALLE_LUGAR, LARGO_DOC, LUGARES_ENTREGA, luga
 import { normalizarEquipo, sedeEquipo, type EquipoTerminado } from "@/lib/equipos";
 import type { ClasificacionCliente, Cliente, CondicionPago, DatosDespacho, LugarEntrega, LineaVenta, StockItem, TipoDocCliente } from "@/lib/types";
 import { ProductoInput, UnidadProducto } from "@/components/productos/ProductoInput";
-import { precioEquipo, precioGuardado, usePreciosVenta, type PrecioVenta } from "@/lib/preciosVenta";
+import { precioEquipo, precioGuardado, precioParaTipo, sinIgv, usePreciosVenta, type PrecioVenta } from "@/lib/preciosVenta";
 
 /** Datos de Ventas sincronizados con Supabase (tiempo real). */
 export function useVentas() {
@@ -61,10 +61,13 @@ export function LineasEditor({
   onChange,
   stock,
   preciosConIgv = true,
+  tipoPrecio,
 }: {
   items: LineaVenta[];
   onChange: (l: LineaVenta[]) => void;
   stock: StockItem[];
+  /** Tipo de precio del cliente (código de tipos_cliente). Sin tipo: precio general. */
+  tipoPrecio?: string;
   /** Precios con IGV incluido (por defecto). false: documento anterior con precios sin IGV. */
   preciosConIgv?: boolean;
 }) {
@@ -88,8 +91,13 @@ export function LineasEditor({
   const equipos = useStore<EquipoTerminado[]>(KEYS.EQUIPOS, []).map(normalizarEquipo).filter((e) => e.estado === "DISPONIBLE" && e.codigo_chasis);
 
   // Base de precios de venta (Ventas › Precios de venta): se propone al elegir el producto o equipo
-  const { precios } = usePreciosVenta();
-  const precioDe = (pv: PrecioVenta | undefined): number => (pv ? (preciosConIgv ? pv.precio : pv.precio_sin_igv) : 0);
+  const estadoPrecios = usePreciosVenta();
+  const { precios } = estadoPrecios;
+  const precioDe = (pv: PrecioVenta | undefined): number => {
+    if (!pv) return 0;
+    const conIgvTipo = precioParaTipo(estadoPrecios, pv, tipoPrecio);
+    return preciosConIgv ? conIgvTipo : sinIgv(conIgvTipo);
+  };
   const precioDeLinea = (l: LineaVenta): PrecioVenta | undefined => {
     const eq = equipos.find((e) => e.codigo_chasis === l.productoNombre.trim().toUpperCase());
     return eq ? precioEquipo(precios, eq.tipo_equipo, eq.modelo) : l.productoNombre.trim() ? precioGuardado(precios, "PRODUCTO", l.productoNombre) : undefined;
@@ -377,6 +385,9 @@ export function FormCliente({
       <Field label="Clasificación">
         <Select value={form.clasificacion ?? ""} onChange={(e) => set("clasificacion", e.target.value)} placeholder="(sin clasificar)" options={opcionesClasif.map((c) => ({ value: c, label: c }))} />
       </Field>
+      <Field label="Tipo de precio" hint="Qué precio de venta se le propone en notas de pedido y comprobantes">
+        <TipoPrecioSelect value={form.tipoPrecio ?? ""} onChange={(v) => set("tipoPrecio", v)} />
+      </Field>
       <Field label="Número de contacto">
         <Input value={form.telefono} onChange={(e) => set("telefono", e.target.value)} inputMode="tel" />
       </Field>
@@ -495,4 +506,11 @@ export function DatosDespachoForm({ value, onChange, direccionCliente }: { value
       {!value.lugar && <p className="mt-2 text-xs text-plomo-500">Obligatorio: genera la Orden de Despacho para Almacén.</p>}
     </fieldset>
   );
+}
+
+/** Tipo de precio del cliente (Distribuidor, Minera corporativa, Cliente final…). Nombres editables en Precios de venta. */
+export function TipoPrecioSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { tipos } = usePreciosVenta();
+  const opciones = tipos.filter((t) => t.activo || t.codigo === value);
+  return <Select value={value} onChange={(e) => onChange(e.target.value)} placeholder="(precio general)" options={opciones.map((t) => ({ value: t.codigo, label: t.nombre }))} />;
 }

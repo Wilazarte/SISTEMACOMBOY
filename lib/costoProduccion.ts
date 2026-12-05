@@ -35,6 +35,9 @@ export interface ConfigCosto {
   horas_maquina_mes: number;
   tarifa_kwh: number;
   cargas_sociales: number;
+  /** Cómo se reparten los gastos operativos del período: por unidades fabricadas o % sobre el costo de producción. */
+  base_reparto: "UNIDADES" | "PORCENTAJE";
+  pct_gastos_operativos: number;
   updated_at?: string;
   updated_by?: string | null;
 }
@@ -48,6 +51,8 @@ export const CONFIG_DEFECTO: ConfigCosto = {
   horas_maquina_mes: 208,
   tarifa_kwh: 0,
   cargas_sociales: 0,
+  base_reparto: "UNIDADES",
+  pct_gastos_operativos: 0,
 };
 
 export interface HojaCosto {
@@ -91,8 +96,16 @@ export interface CostosHoja {
   merma_pct: number;
   merma_monto: number;
   adicionales: number;
+  /** Costo de producción = MD + MOD + CIF + otros costos de producción (sin gastos operativos). */
   costo_total: number;
   costo_unitario: number;
+  /** Gastos operativos del período prorrateados a esta hoja. */
+  gastos_operativos: number;
+  /** Costo total = costo de producción + gastos operativos. */
+  costo_total_completo: number;
+  costo_unitario_completo: number;
+  gastos_base: "UNIDADES" | "PORCENTAJE" | null;
+  gastos_periodo: string | null;
   margen_deseado: number;
   margen_minimo: number;
   merma_maxima: number;
@@ -452,6 +465,9 @@ const CAMPOS_COSTO: (keyof CostosHoja)[] = [
   "adicionales",
   "costo_total",
   "costo_unitario",
+  "gastos_operativos",
+  "costo_total_completo",
+  "costo_unitario_completo",
   "margen_deseado",
   "margen_minimo",
   "merma_maxima",
@@ -604,6 +620,41 @@ export const flujo = (ordenId: string, accion: AccionFlujo, motivo?: string, fir
 
 export const sincronizar = (ordenId: string) => rpc<number>("pc_sincronizar", { p_orden: ordenId });
 export const guardarConfig = (c: Partial<ConfigCosto>, motivo: string) => rpc<ConfigCosto>("pc_guardar_config", { p: c, p_motivo: motivo }).finally(() => void recargarCostos());
+
+// ---------------------------------------------------------------------
+// Gastos operativos del período (administración, ventas, marketing, gestión)
+// ---------------------------------------------------------------------
+export const CATEGORIAS_GASTO: { id: GastoPeriodo["categoria"]; nombre: string }[] = [
+  { id: "ADMINISTRACION", nombre: "Administración" },
+  { id: "VENTAS", nombre: "Ventas" },
+  { id: "MARKETING", nombre: "Marketing" },
+  { id: "GESTION", nombre: "Gestión" },
+  { id: "OTROS", nombre: "Otros" },
+];
+
+export interface GastoPeriodo {
+  id: string;
+  periodo: string;
+  categoria: "ADMINISTRACION" | "VENTAS" | "MARKETING" | "GESTION" | "OTROS";
+  descripcion: string;
+  monto: number;
+  referencia: string | null;
+  created_usuario: string | null;
+  created_at: string;
+}
+
+export interface CompraSinVincular {
+  nombre: string;
+  veces: number;
+  ultimo_documento: string | null;
+  tipo: string;
+  ultima_fecha: string | null;
+}
+
+export const gastosPeriodo = (periodo?: string | null) => rpc<GastoPeriodo[]>("pc_gastos_periodo_listar", { p_periodo: periodo ?? null });
+export const guardarGastoPeriodo = (g: Partial<GastoPeriodo> & { periodo: string; monto: number; descripcion: string; quitar?: boolean }, motivo: string) =>
+  rpc<GastoPeriodo>("pc_gasto_periodo_guardar", { p: g, p_motivo: motivo }).finally(() => void recargarCostos());
+export const comprasSinVincular = () => rpc<CompraSinVincular[]>("pc_compras_sin_vincular");
 export const verificar = (ordenId: string) => rpc<Verificacion>("pc_verificar", { p_orden: ordenId });
 export const datosPDF = (ordenId: string) => rpc<DatosPDF>("pc_registrar_pdf", { p_orden: ordenId });
 export const opsDisponibles = () => rpc<OpDisponible[]>("pc_ops_disponibles");

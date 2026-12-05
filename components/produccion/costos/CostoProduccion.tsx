@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BarChart3, Factory, Loader2, Plus, Search, Settings2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, BarChart3, Factory, Loader2, Plus, Search, Settings2, ShieldCheck, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
 import { Modal, cn, toast } from "@/components/ui";
 import { useSesion } from "@/lib/auth";
@@ -24,10 +24,11 @@ import {
   type EstadoHoja,
   type OpDisponible,
 } from "@/lib/costoProduccion";
-import { Alerta, Area, Boton, Celda, Encabezado, Entrada, EstadoChip, Etiqueta, FondoCostos, NOCHE, Tabla, Tarjeta, pinta } from "./piezas";
+import { Alerta, Area, Boton, Celda, Encabezado, Entrada, EstadoChip, Etiqueta, FondoCostos, Lista, NOCHE, Tabla, Tarjeta, pinta } from "./piezas";
 import { HojaCosto } from "./HojaCosto";
+import { GastosOperativos } from "./GastosOperativos";
 
-type Vista = "ordenes" | "dashboard" | "parametros";
+type Vista = "ordenes" | "dashboard" | "gastos" | "parametros";
 export type ModoCostos = "produccion" | "finanzas" | "gerencia";
 
 const SUBTITULO: Record<ModoCostos, string> = {
@@ -117,6 +118,7 @@ export function CostoProduccion({ modo }: { modo: ModoCostos }) {
               [
                 ["ordenes", "Órdenes", Factory],
                 ["dashboard", "Dashboard", BarChart3],
+                ["gastos", "Gastos", Wallet],
                 ["parametros", "Parámetros", Settings2],
               ] as [Vista, string, typeof Factory][]
             ).map(([id, txt, Icono]) => (
@@ -233,6 +235,7 @@ export function CostoProduccion({ modo }: { modo: ModoCostos }) {
       )}
 
       {vista === "dashboard" && <DashboardCostos datos={datos} onAbrir={setAbierta} />}
+      {vista === "gastos" && <GastosOperativos config={datos.config} edita={!!sesion && !sesion.soloLectura && (perfil === "soporte" || perfil === "finanzas")} />}
       {vista === "parametros" && <Parametros config={datos.config} edita={!!sesion && !sesion.soloLectura && (perfil === "soporte" || perfil === "finanzas")} />}
 
       {piezaNueva && (
@@ -503,6 +506,7 @@ function Parametros({ config, edita }: { config: ConfigCosto; edita: boolean }) 
     ["horas_jornada", "Horas de la jornada", "num", "Costo hora = sueldo diario ÷ jornada"],
     ["horas_maquina_mes", "Horas de uso de máquina al mes", "num", "Depreciación por hora = mensual ÷ horas"],
     ["cargas_sociales", "Recargo de cargas sociales", "pct", "Ej. 9 % EsSalud (0 = solo sueldo)"],
+    ["pct_gastos_operativos", "Gastos operativos (% sobre costo)", "pct", "Solo si la base es «% sobre costo de producción»"],
   ];
   const guardar = async () => {
     setOcupado(true);
@@ -519,6 +523,12 @@ function Parametros({ config, edita }: { config: ConfigCosto; edita: boolean }) 
   return (
     <Tarjeta titulo="Parámetros del costeo" accion={!edita ? <span className="text-[11px]">Solo lectura · los cambia Soporte o Finanzas</span> : null}>
       <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Etiqueta texto="Base de reparto de gastos operativos" ayuda="Cómo se reparten los gastos del período entre los equipos">
+          <Lista disabled={!edita} value={c.base_reparto} onChange={(e) => setC({ ...c, base_reparto: e.target.value as ConfigCosto["base_reparto"] })}>
+            <option value="UNIDADES">Por unidades fabricadas del mes</option>
+            <option value="PORCENTAJE">% sobre costo de producción</option>
+          </Lista>
+        </Etiqueta>
         {campos.map(([k, txt, tipo, ayuda]) => (
           <Etiqueta key={k} texto={txt} ayuda={ayuda}>
             <Entrada

@@ -5,6 +5,7 @@ import { AlertTriangle, Calculator, Factory, History, Package, Pencil, Search, T
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Table, Tabs, Td, Textarea, cn, ejecutarAsync } from "@/components/ui";
 import { fechaPE, r2, soles } from "@/lib/storage";
 import { useCatalogo, normalizarNombre, esPiezaPropia } from "@/lib/productos";
+import { EditarTiposCliente, NivelesCelda, useCompraReferencia } from "./NivelesTipoCliente";
 import {
   MODELOS_EQUIPO,
   activarPrecio,
@@ -83,6 +84,11 @@ export function PreciosVenta() {
         <Contador label="Productos sin precio" valor={sinPrecio} icon={<Package size={18} />} alerta={sinPrecio > 0} onClick={() => setTab("productos")} />
       </div>
 
+      {editar && (
+        <div className="flex justify-end">
+          <EditarTiposCliente />
+        </div>
+      )}
       <Tabs<Tab>
         enLinea
         value={tab}
@@ -148,7 +154,7 @@ function Equipos({ precios, costos, editar }: { precios: PrecioVenta[]; costos: 
   return (
     <Card>
       <CardHeader title="Equipos por modelo" subtitle="Ficha completa = hoja de Costo de Producción aprobada por Gerencia (o cerrada). Precio sugerido = costo ÷ (1 − margen) + IGV." />
-      <Table head={["Modelo", "Ficha de costo", "Costo (sin IGV)", "Sugerido inc. IGV", "Precio guardado", "Origen", "Acciones"]} empty={modelos.length === 0}>
+      <Table head={["Modelo", "Ficha de costo", "Costo total (sin IGV)", "Sugerido inc. IGV", "Precio general", "Por tipo de cliente", "Origen", "Acciones"]} empty={modelos.length === 0}>
         {modelos.map((m) => {
           const p = precios.find((x) => x.tipo === "EQUIPO" && x.clave === m);
           const c = costos.find((x) => x.modelo === m);
@@ -180,6 +186,7 @@ function Equipos({ precios, costos, editar }: { precios: PrecioVenta[]; costos: 
                   "—"
                 )}
               </Td>
+              <Td>{p ? <NivelesCelda p={p} editar={editar} /> : <span className="text-[11px] text-plomo-500">Primero el precio general</span>}</Td>
               <Td>
                 <span className="flex flex-col gap-0.5">
                   <Origen p={p} />
@@ -232,6 +239,7 @@ function Productos({ precios, editar }: { precios: PrecioVenta[]; editar: boolea
   const [ed, setEd] = useState<Edicion | null>(null);
   const [hist, setHist] = useState<PrecioVenta | null>(null);
   const porClave = useMemo(() => new Map(precios.filter((p) => p.tipo === "PRODUCTO").map((p) => [p.clave, p])), [precios]);
+  const compra = useCompraReferencia();
 
   const filas = useMemo(() => {
     // Catálogo activo + precios guardados de productos que ya no están en el catálogo
@@ -273,7 +281,7 @@ function Productos({ precios, editar }: { precios: PrecioVenta[]; editar: boolea
           className="w-40"
         />
       </div>
-      <Table head={["SKU", "Producto", "Unidad", "Precio inc. IGV", "Origen", "Acciones"]} empty={visibles.length === 0} vacio="Sin productos con ese filtro">
+      <Table head={["SKU", "Producto", "Unidad", "Precio general inc. IGV", "Por tipo de cliente", "Compra ref. (Finanzas, sin IGV)", "Origen", "Acciones"]} empty={visibles.length === 0} vacio="Sin productos con ese filtro">
         {visibles.map((f) => {
           const p = porClave.get(f.clave);
           return (
@@ -294,6 +302,14 @@ function Productos({ precios, editar }: { precios: PrecioVenta[]; editar: boolea
                   </span>
                 ) : (
                   "—"
+                )}
+              </Td>
+              <Td>{p?.activo ? <NivelesCelda p={p} editar={editar} /> : <span className="text-[11px] text-plomo-500">Primero el precio general</span>}</Td>
+              <Td className="text-right">
+                {f.producto_id && compra.get(f.producto_id) !== undefined ? (
+                  <span className="text-plomo-600">{soles(compra.get(f.producto_id)!)}</span>
+                ) : (
+                  <span className="text-[11px] text-plomo-500">Sin compra</span>
                 )}
               </Td>
               <Td>

@@ -203,6 +203,7 @@ export function guardarCliente(data: Cliente): Cliente {
     email: data.email.trim(),
     laborMinera: (data.laborMinera ?? "").trim().toUpperCase(),
     clasificacion: (data.clasificacion ?? "").trim().toUpperCase(),
+    tipoPrecio: (data.tipoPrecio ?? "").trim() || undefined,
     lineaCredito: r2(Number(data.lineaCredito) || 0),
     created_at: data.created_at || new Date().toISOString(),
   };

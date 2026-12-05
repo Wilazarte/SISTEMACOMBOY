@@ -117,6 +117,10 @@ export function HojaCosto({ hoja, datos, onVolver }: { hoja: Hoja; datos: Estado
 
   const d = { cantidad: cab.cantidad, merma_pct: cab.merma_pct, margen_deseado: cab.margen_deseado, precio_venta: cab.precio_venta, margen_minimo: costos?.margen_minimo ?? datos.config.margen_minimo, merma_maxima: costos?.merma_maxima ?? datos.config.merma_maxima };
   const t = calcular(lineas, d);
+  // Gastos operativos: el prorrateo lo calcula la base de datos al guardar; aquí se muestra el último guardado.
+  const gastosOp = costos?.gastos_operativos ?? 0;
+  const costoCompleto = t.costo_total + gastosOp;
+  const precioSugerido = cab.margen_deseado < 1 ? (costoCompleto / (cab.cantidad || 1)) / (1 - cab.margen_deseado) : 0;
   const avisos = calcularAlertas(lineas, t, d, datos.precios, datos.config);
   const top = ranking(lineas, t);
   const sug = sugerencia(hoja, lineas, t, datos);
@@ -523,27 +527,35 @@ export function HojaCosto({ hoja, datos, onVolver }: { hoja: Hoja; datos: Estado
           <Tarjeta titulo="Cálculo automático" tono={t.alerta_margen ? "vino" : "acero"} accion={sucio ? <span className="rounded bg-white/20 px-1.5 text-[10px] font-bold">SIN GUARDAR</span> : null}>
             <dl className="divide-y divide-tema-borde px-4 py-2 text-[13px]">
               {[
-                ["Materiales", t.materiales],
-                ["Mano de obra", t.mano_obra],
-                ["CIF", t.cif],
-                ["Adicionales (incl. merma)", t.adicionales],
+                ["MD · Materiales (incl. merma)", t.materiales + t.merma_monto],
+                ["MOD · Mano de obra directa", t.mano_obra],
+                ["CIF · Costos indirectos", t.cif],
+                ["Otros (transporte, terceros)", t.transporte + t.tercerizacion],
               ].map(([k, v]) => (
                 <div key={k as string} className="flex justify-between gap-2 py-1.5">
                   <dt>{k}</dt>
                   <dd className="font-semibold">{S(v as number)}</dd>
                 </div>
               ))}
-              <div className="flex justify-between gap-2 py-2 text-[15px] font-bold">
-                <dt>Costo total</dt>
+              <div className="flex justify-between gap-2 py-2 text-[14px] font-bold">
+                <dt>Costo de producción</dt>
                 <dd>{S(t.costo_total)}</dd>
               </div>
               <div className="flex justify-between gap-2 py-1.5">
-                <dt>Costo unitario (÷ {cab.cantidad || 1})</dt>
-                <dd className="font-bold">{S(t.costo_unitario)}</dd>
+                <dt>Gastos operativos (prorrateo guardado)</dt>
+                <dd className="font-semibold">{S(gastosOp)}</dd>
+              </div>
+              <div className="flex justify-between gap-2 py-2 text-[15px] font-bold">
+                <dt>Costo total</dt>
+                <dd>{S(costoCompleto)}</dd>
+              </div>
+              <div className="flex justify-between gap-2 py-1.5">
+                <dt>Costo unitario total (÷ {cab.cantidad || 1})</dt>
+                <dd className="font-bold">{S(costoCompleto / (cab.cantidad || 1))}</dd>
               </div>
               <div className="flex justify-between gap-2 py-1.5">
                 <dt>Precio sugerido ({pct(cab.margen_deseado, 0)})</dt>
-                <dd className="font-semibold text-tema-sec">{S(t.precio_sugerido)}</dd>
+                <dd className="font-semibold text-tema-sec">{S(precioSugerido)}</dd>
               </div>
               <div className="flex justify-between gap-2 py-1.5">
                 <dt>Precio de venta</dt>
@@ -555,7 +567,7 @@ export function HojaCosto({ hoja, datos, onVolver }: { hoja: Hoja; datos: Estado
               </div>
             </dl>
             {t.alerta_margen && <div className="px-3 py-2 text-center text-[12px] font-bold uppercase" style={pinta(VINO)}>Costo elevado - requiere aprobación de Gerencia</div>}
-            <p className="px-4 pb-3 pt-1 text-[11px] text-tema-texto/70">Total = Materiales + Mano de obra + CIF + Adicionales. Precio sugerido = Costo unitario ÷ (1 − margen deseado). Margen real = (Precio − Costo unitario) ÷ Precio. Lo calcula y guarda la base de datos.</p>
+            <p className="px-4 pb-3 pt-1 text-[11px] text-tema-texto/70">Costo de producción = MD + MOD + CIF + otros. Costo total = costo de producción + gastos operativos del período. Precio sugerido = costo unitario total ÷ (1 − margen deseado). Margen real = (Precio − costo unitario total) ÷ Precio. Lo guarda la base de datos.</p>
           </Tarjeta>
 
           <Tarjeta titulo="Comparador (por unidad)">

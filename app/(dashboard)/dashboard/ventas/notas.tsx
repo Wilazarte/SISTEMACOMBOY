@@ -325,7 +325,7 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
                 </>
               )}
             </div>
-            <LineasEditor items={form.items} onChange={(items) => setForm({ ...form, items })} stock={stock} preciosConIgv={form.preciosConIgv !== false} />
+            <LineasEditor items={form.items} onChange={(items) => setForm({ ...form, items })} stock={stock} preciosConIgv={form.preciosConIgv !== false} tipoPrecio={cliente?.tipoPrecio} />
             <div className="flex flex-wrap items-start gap-4">
               <div className="space-y-3">
                 <label className="flex items-center gap-2 text-sm text-slate-700">
