@@ -1,6 +1,6 @@
 // =====================================================================
 // Plantilla única de documentos por sede · ERP COMBOY VID
-// REQ-ALM (Arequipa / Taller) y REQ-SECOCHA salen con el MISMO diseño (el de Arequipa: membrete, logo,
+// REQ-ALM (Arequipa / Taller) y REQ-SEC salen con el MISMO diseño (el de Arequipa: membrete, logo,
 // tabla, footer y firmas de lib/pdf.ts › construir). Lo único que cambia entre sedes es {{SEDE_ORIGEN}}
 // (y el número del documento). lib/pdf.ts › generarDocumento(tipo, sede, doc) arma el PDF.
 // =====================================================================
@@ -24,7 +24,7 @@ export interface DocUnificado {
   items: Requerimiento["items"];
   observacion?: string;
   destino?: string;
-  /** Documento que atiende (REQ-SECOCHA-001) y guía de remisión (Orden de Traslado). */
+  /** Documento que atiende (REQ-SEC-001) y guía de remisión (Orden de Traslado). */
   referencia?: string;
   guia?: string;
 }

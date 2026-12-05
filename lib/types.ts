@@ -64,9 +64,9 @@ export interface Requerimiento {
   creadoPor?: string;
   editadoPor?: string;
   editadoEn?: string;
-  /** "SUCURSAL": lo emitió el módulo Secocha (REQ-SECOCHA-001); el resto viene de Almacén. */
+  /** "SUCURSAL": lo emitió el módulo Secocha (REQ-SEC-001); el resto viene de Almacén. */
   origen?: "SUCURSAL";
-  /** A quién llega (REQ-SECOCHA: "Almacén Taller Principal (Arequipa)"). */
+  /** A quién llega (REQ-SEC: "Almacén Taller Principal (Arequipa)"). */
   destino?: string;
   sucursalId?: string;
   /** Sede que lo emitió (multi-sede): la pone la base al guardar. */
@@ -809,17 +809,17 @@ export interface LineaVenta {
 /** PENDIENTE_COSTEO: NP creada al aceptar un requerimiento / derivación de Secocha; Ventas pone los costos y pasa a PENDIENTE. */
 export type EstadoNP = "PENDIENTE_COSTEO" | "PENDIENTE" | "APROBADA" | "FACTURADA" | "ANULADA";
 
-/** Documento de Secocha que originó la NP (y su OD): REQ-SECOCHA o venta derivada. */
+/** Documento de Secocha que originó la NP (y su OD): REQ-SEC o venta derivada. */
 export interface OrigenSecocha {
   tipo: "REQ" | "DERIVACION";
   /** id de la fila en la tabla sucursal (req / derivacion). */
   id: string;
-  /** REQ-SECOCHA-001 · OD-VTA-SEC-001-2026 */
+  /** REQ-SEC-001 · OD-VTA-SEC-001-2026 */
   numero: string;
   sede: string;
 }
 
-/** Material del REQ-SECOCHA con su precio unitario (ya incluye todo: sin utilidad ni mano de obra aparte). */
+/** Material del REQ-SEC con su precio unitario (ya incluye todo: sin utilidad ni mano de obra aparte). */
 export interface ItemCosteoNP {
   lineaId: string;
   descripcion: string;
@@ -830,7 +830,7 @@ export interface ItemCosteoNP {
 
 /** Costeo de la NP de Secocha: suma de cantidad × precio unitario = subtotal (sin IGV, traslado interno). */
 export interface CostosNP {
-  req_id: string; // REQ-SECOCHA-002
+  req_id: string; // REQ-SEC-002
   np_id: string; // NP-0014
   cliente: string;
   items: ItemCosteoNP[];
@@ -868,7 +868,7 @@ export interface NotaPedido {
   odId?: string;
   odNumero?: string;
   despacho?: DatosDespacho;
-  /** Secocha: origen=SECOCHA, origenId = número del documento (REQ-SECOCHA-001) y sus costos. */
+  /** Secocha: origen=SECOCHA, origenId = número del documento (REQ-SEC-001) y sus costos. */
   origen?: "SECOCHA";
   origenId?: string;
   origenSecocha?: OrigenSecocha;

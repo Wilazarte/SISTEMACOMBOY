@@ -24,7 +24,7 @@ const BADGE: Record<EstadoVenta | EstadoTraslado | EstadoDerivacion | EstadoReqS
   "en-produccion": "EN_PRODUCCION",
   convertida: "DESPACHADO_AREQUIPA",
   anulada: "ANULADA",
-  // REQ-SECOCHA: Ventas Arequipa -> Nota de Pedido -> Orden de Traslado
+  // REQ-SEC: Ventas Arequipa -> Nota de Pedido -> Orden de Traslado
   enviado: "ENVIADO_VENTAS",
   aprobado: "APROBADO_PRODUCCION",
   aceptado: "EN_PRODUCCION",

@@ -1,5 +1,5 @@
-// Prueba de TEMPLATE_UNIFICADO: genera REQ-AQP, REQ-SECOCHA y REQ-TALLER con LIMA PLANA 1" TRUPER,
-// y la Orden de Traslado (OT) que Producción Arequipa emite para el REQ-SECOCHA.
+// Prueba de TEMPLATE_UNIFICADO: genera REQ-AQP, REQ-SEC y REQ-TALLER con LIMA PLANA 1" TRUPER,
+// y la Orden de Traslado (OT) que Producción Arequipa emite para el REQ-SEC.
 // Los PDF deben ser idénticos salvo Sede Origen y Número.
 //   node scripts/prueba-pdf-requerimientos.cjs [carpeta]   (por defecto: ./pdf-prueba)
 //   pdftotext -layout de cada PDF y diff para comparar.
@@ -21,7 +21,7 @@ const item = { id: "i1", nombre: 'LIMA PLANA 1" TRUPER', cantidad: 2, unidad: "U
 const base = { fecha: "2026-10-22", solicitante: "Juan Pérez", motivo: "Mantenimiento de herramientas", items: [item], estado: "PENDIENTE", historial: [] };
 const reqs = {
   "REQ-AQP-2026-01": { ...base, id: "a", numero: "REQ-AQP-2026-01", sede: "Arequipa - Planta Principal" },
-  "REQ-SECOCHA-2026-01": { ...base, id: "s", numero: "REQ-SECOCHA-2026-01", sede: "Secocha", origen: "SUCURSAL", destino: "Almacén Taller Principal (Arequipa)" },
+  "REQ-SEC-2026-01": { ...base, id: "s", numero: "REQ-SEC-2026-01", sede: "Secocha", origen: "SUCURSAL", destino: "Almacén Taller Principal (Arequipa)" },
   "REQ-TALLER-2026-01": { ...base, id: "t", numero: "REQ-TALLER-2026-01", sede: "Taller Principal Aqp" },
 };
 (async () => {
@@ -37,10 +37,10 @@ for (const [n, r] of Object.entries(reqs)) {
   fs.writeFileSync(path.join(salida, n + ".pdf"), Buffer.from(doc.output("arraybuffer")));
   console.log(`${n}.pdf · Sede Origen: ${sedeOrigenReq(r)}`);
 }
-// Orden de Traslado Producción Arequipa -> Secocha (atiende el REQ-SECOCHA): misma plantilla
+// Orden de Traslado Producción Arequipa -> Secocha (atiende el REQ-SEC): misma plantilla
 const ot = generarDocumento("OT", "Arequipa - Planta Principal", {
   ...base, numero: "OT-00001", estado: "EN CAMINO", solicitante: "produccion", motivo: "Traslado entre establecimientos de la misma empresa",
-  destino: "Sucursal Secocha", referencia: "REQ-SECOCHA-2026-01", guia: "T001-000001",
+  destino: "Sucursal Secocha", referencia: "REQ-SEC-2026-01", guia: "T001-000001",
 });
 fs.writeFileSync(path.join(salida, "OT-00001.pdf"), Buffer.from(ot.output("arraybuffer")));
 console.log("OT-00001.pdf · Orden de Traslado Arequipa -> Secocha");

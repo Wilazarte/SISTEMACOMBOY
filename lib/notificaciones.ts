@@ -54,7 +54,7 @@ export function useNotificaciones(sesion: Sesion | null): Notificacion[] {
   const rol = sesion?.rol ?? "";
   const veSuc = ve(RUTA_SUCURSAL);
   const opera = veSuc && ["creador", "sucursal"].includes(rol);
-  // REQ-SECOCHA y ventas derivadas de Secocha: solo a Ventas Arequipa (bandeja "Requerimientos de Secocha")
+  // REQ-SEC y ventas derivadas de Secocha: solo a Ventas Arequipa (bandeja "Requerimientos de Secocha")
   // En modo Secocha no hay bandeja "Requerimientos de Secocha" (Williams 2026-11-22)
   const veSecVentas = ve("/dashboard/ventas") && !enSucursal();
   // REQ de Secocha al Almacén de Arequipa: aviso al Almacén de Arequipa y la respuesta a Secocha
@@ -112,7 +112,7 @@ export function useNotificaciones(sesion: Sesion | null): Notificacion[] {
       }
     }
 
-    // Secocha -> Ventas Arequipa: REQ-SECOCHA y ventas derivadas por aceptar (crean la Nota de Pedido)
+    // Secocha -> Ventas Arequipa: REQ-SEC y ventas derivadas por aceptar (crean la Nota de Pedido)
     if (veSecVentas) {
       for (const r of reqsSec.filter((x) => x.estado === "enviado" || x.estado === "aprobado"))
         out.push({
