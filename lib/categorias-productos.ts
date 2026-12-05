@@ -63,6 +63,7 @@ export const CATEGORIAS_BASE: CategoriaProducto[] = [
   c(230, "Instrumentos de medición", "Vernier, multímetros, manómetros y balanzas", "VERNIER,CALIBRADOR,MICROMETRO,MULTIMETRO,PINZA AMPERIMETRICA,TERMOMETRO,MANOMETRO,FLEXOMETRO,WINCHA,BALANZA,RELOJ COMPARADOR,GALGA,TORQUIMETRO"),
   c(240, "Embalaje", "Material para embalar y despachar", "STRETCH FILM,FILM,CARTON,CAJA,ZUNCHO,BOLSA,CINTA DE EMBALAJE,BURBUPACK,PALLET,PARIHUELA"),
   c(250, CATEGORIA_PIEZAS_PROPIAS, "Piezas que fabricamos para usar en los equipos (no comerciales)", ""),
+  c(255, "Original", "Artículos registrados en compras sin stock (materias primas con nombre técnico)", ""),
   c(990, "Otros", "Lo que no entra en ninguna otra categoría", ""),
 ];
 
