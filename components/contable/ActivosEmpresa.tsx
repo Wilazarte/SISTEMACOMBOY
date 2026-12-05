@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowDownToLine, FileDown, FileText, HandHelping, Laptop, Pencil, Plus, Search, Trash2, Undo2, Wrench, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, FileDown, FileText, HandHelping, Laptop, Pencil, Plus, Search, Trash2, Undo2, Upload, Wrench, XCircle } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, Select, Table, Td, Textarea, cn, ejecutar } from "@/components/ui";
 import { FiltrosPlegables } from "@/components/ui/BotonFiltros";
+import { ImportarActivos, exportarExcelActivos } from "@/components/contable/ImportarActivos";
 import {
   CATEGORIAS_ACTIVO,
   CONDICIONES,
@@ -35,7 +36,6 @@ import {
 import { pdfFichaEntregaActivo, pdfHojaVidaActivo } from "@/lib/pdf";
 import { KEYS, enSucursal, fechaPE, hoy, soles, useStore } from "@/lib/storage";
 import type { Trabajador } from "@/lib/types";
-import { guardarExcel } from "@/lib/guardarArchivo";
 
 const SEC = "Sucursal Secocha";
 const sedesFormulario = (): string[] => (enSucursal() ? [SEC] : [...SEDES_ACTIVO]);
@@ -74,6 +74,7 @@ export function ActivosEmpresa() {
   const [estado, setEstado] = useState("VIGENTES");
   const [form, setForm] = useState<{ datos: DatosActivo; id?: string } | null>(null);
   const [ver, setVer] = useState<string | null>(null);
+  const [importar, setImportar] = useState(false);
 
   const t = q.trim().toUpperCase();
   const lista = activos
@@ -89,36 +90,8 @@ export function ActivosEmpresa() {
     if (puede && new URLSearchParams(window.location.search).get("nuevo") === "1") setForm({ datos: activoVacio() });
   }, [puede]);
 
-  const exportar = async () => {
-    const XLSX = await import("xlsx");
-    const filas = lista.map((a) => {
-      const d = depreciacion(a);
-      return {
-        Código: a.codigo,
-        Activo: a.nombre,
-        Categoría: nombreCategoria(a.categoria),
-        Marca: a.marca,
-        Modelo: a.modelo,
-        Serie: a.serie,
-        Sede: a.sede,
-        Área: a.area,
-        Responsable: a.responsable,
-        Estado: ESTADOS_ACTIVO.find((e) => e.id === a.estado)?.nombre ?? a.estado,
-        "Fecha compra": a.fechaCompra,
-        Proveedor: a.proveedor,
-        Comprobante: a.comprobante,
-        "Costo (S/)": a.costo,
-        "Tasa anual %": a.tasaAnual,
-        "Dep. mensual": d.mensual,
-        "Dep. acumulada": d.acumulada,
-        "Valor en libros": d.valorLibros,
-        "Próximo mantenimiento": a.proximoMantenimiento,
-      };
-    });
-    const libro = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filas), "Activos");
-    await guardarExcel(libro, `Registro-activos-${hoy()}.xlsx`);
-  };
+  // Series vigentes (las de activos de baja no bloquean una serie nueva)
+  const seriesVigentes = new Set(activos.filter((a) => a.estado !== "BAJA" && a.serie).map((a) => a.serie));
 
   return (
     <div className="space-y-4">
@@ -176,9 +149,23 @@ export function ActivosEmpresa() {
                   />
                 </div>
               </FiltrosPlegables>
-              <Button variant="secondary" onClick={() => void exportar()} disabled={!lista.length}>
+              <Button
+                variant="secondary"
+                onClick={() => void exportarExcelActivos(lista)}
+                title={lista.length ? "Exportar la lista (con los filtros actuales) a Excel" : "Sin activos con estos filtros: sale la plantilla vacía"}
+              >
                 <FileDown size={16} /> Excel
               </Button>
+              {puede && (
+                <button
+                  type="button"
+                  onClick={() => setImportar(true)}
+                  title="Importar activos desde Excel (con vista previa y validación)"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-azul-900 bg-azul-900 px-4 py-2 text-[13px] font-medium text-white transition duration-150 hover:brightness-110 active:scale-[0.98]"
+                >
+                  <Upload size={16} /> Importar Excel
+                </button>
+              )}
               {puede && (
                 <Button onClick={() => setForm({ datos: activoVacio() })}>
                   <Plus size={16} /> Nuevo activo
@@ -231,6 +218,9 @@ export function ActivosEmpresa() {
       </p>
 
       {form && <FormActivo inicial={form.datos} id={form.id} onClose={() => setForm(null)} onGuardado={(id) => setVer(id)} />}
+      {importar && (
+        <ImportarActivos open onClose={() => setImportar(false)} sedes={sedesFormulario()} seriesExistentes={seriesVigentes} />
+      )}
       {sel && (
         <DetalleActivo
           a={sel}
