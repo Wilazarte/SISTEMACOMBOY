@@ -1,0 +1,246 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Copy, Printer, ShieldAlert, UserPlus } from "lucide-react";
+import { Button, Card, CardHeader, Empty, Field, Input, cn } from "@/components/ui";
+import { VerificarDni } from "@/components/VerificarDni";
+import type { DniReniec } from "@/lib/dni";
+import { getSesion } from "@/lib/auth";
+import { esSoporteReal } from "@/lib/permisosPlanta";
+import { useTrabajadores } from "@/lib/storage";
+import {
+  ESTADOS_ACCESO,
+  MODULOS_ACCESO,
+  accionAcceso,
+  crearAcceso,
+  enlaceAcceso,
+  listarAccesos,
+  validarAcceso,
+  type AccesoSistema,
+  type DatosAcceso,
+} from "@/lib/accesos";
+import { imprimirFormularioAcceso } from "@/lib/accesosPdf";
+
+const VACIO: DatosAcceso = { dni: "", nombre_completo: "", celular: "", correo: "", puesto: "", fecha_inicio: "", fecha_cese: "", modulo: "" };
+
+const fechaCorta = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+
+/** Panel Soporte › Accesos al sistema: una cuenta por persona, con DNI verificado y formulario firmado. */
+export function PanelAccesos() {
+  const sesion = getSesion();
+  const trabajadores = useTrabajadores();
+  const [lista, setLista] = useState<AccesoSistema[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [form, setForm] = useState<DatosAcceso>(VACIO);
+  const [trabajadorId, setTrabajadorId] = useState("");
+  const [errores, setErrores] = useState<string[]>([]);
+  const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [enlaces, setEnlaces] = useState<Record<string, string>>({});
+
+  const recargar = async () => {
+    try {
+      setLista(await listarAccesos());
+    } catch (e) {
+      setMensaje({ tipo: "error", texto: (e as Error).message });
+    } finally {
+      setCargando(false);
+    }
+  };
+  useEffect(() => {
+    void recargar();
+  }, []);
+
+  const trabajadoresActivos = useMemo(() => trabajadores.filter((t) => t.activo), [trabajadores]);
+  const set = (k: keyof DatosAcceso) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  /** Elegir un trabajador de Planilla autocompleta sus datos. */
+  const elegirTrabajador = (id: string) => {
+    setTrabajadorId(id);
+    const t = trabajadores.find((x) => x.id === id);
+    if (!t) return;
+    setForm((f) => ({
+      ...f,
+      trabajador_id: id,
+      dni: t.dni?.replace(/\D/g, "").slice(0, 8) || f.dni,
+      nombre_completo: t.nombre?.toUpperCase() || f.nombre_completo,
+      puesto: t.cargo || f.puesto,
+      fecha_inicio: t.fechaIngreso || f.fecha_inicio,
+      celular: t.celular?.replace(/\D/g, "").slice(-9) || f.celular,
+    }));
+  };
+
+  const alVerificarDni = (r: DniReniec) => setForm((f) => ({ ...f, nombre_completo: r.nombreCompleto || f.nombre_completo }));
+
+  const guardar = async () => {
+    const e = validarAcceso(form);
+    setErrores(e);
+    if (e.length) return;
+    setOcupado(true);
+    try {
+      const nuevo = await crearAcceso({ ...form, trabajador_id: trabajadorId || undefined, fecha_cese: form.fecha_cese });
+      setMensaje({ tipo: "ok", texto: `Acceso creado para ${nuevo.nombre_completo}. Imprima el formulario, que lo firme y huelle, y luego confirme la firma aquí.` });
+      setForm(VACIO);
+      setTrabajadorId("");
+      await recargar();
+      imprimirFormularioAcceso(nuevo);
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: (err as Error).message });
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const accion = async (a: AccesoSistema, tipo: "firma" | "suspender" | "reactivar" | "cesar") => {
+    const pregunta = {
+      firma: `¿Confirma que ${a.nombre_completo} firmó y huelló el formulario? La cuenta quedará activa.`,
+      suspender: `¿Suspender el acceso de ${a.nombre_completo}? No podrá ingresar hasta reactivarlo.`,
+      reactivar: `¿Reactivar el acceso de ${a.nombre_completo}?`,
+      cesar: `¿Registrar el cese de ${a.nombre_completo}? La cuenta se desactiva y se conserva en el historial.`,
+    }[tipo];
+    if (!window.confirm(pregunta)) return;
+    setOcupado(true);
+    try {
+      await accionAcceso(a.id, tipo);
+      setMensaje({ tipo: "ok", texto: "Listo. Quedó registrado en la bitácora." });
+      await recargar();
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: (err as Error).message });
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const generarEnlace = async (a: AccesoSistema) => {
+    setOcupado(true);
+    try {
+      const url = await enlaceAcceso(a.id);
+      setEnlaces((m) => ({ ...m, [a.id]: url }));
+      setMensaje({ tipo: "ok", texto: "Enlace generado. Entréguelo a la persona en persona o por WhatsApp; sirve para crear su contraseña." });
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: (err as Error).message });
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  if (!esSoporteReal(sesion)) return <Empty icon={<ShieldAlert size={28} />} text="Solo SOPORTE puede administrar los accesos al sistema." />;
+
+  const campo = "w-full";
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader title="Nuevo acceso al sistema" subtitle="Una cuenta por persona. El DNI se verifica con RENIEC." />
+        <div className="grid gap-3 p-4 md:grid-cols-2">
+          <Field label="Trabajador de Planilla (opcional: autocompleta)" className="md:col-span-2">
+            <select className={cn(campo, "rounded-lg border px-3 py-2 text-sm")} value={trabajadorId} onChange={(e) => elegirTrabajador(e.target.value)}>
+              <option value="">— Nuevo, no está en Planilla —</option>
+              {trabajadoresActivos.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nombre} · DNI {t.dni}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="DNI">
+            <div className="flex items-center gap-2">
+              <Input className={campo} inputMode="numeric" maxLength={8} value={form.dni} onChange={(e) => setForm((f) => ({ ...f, dni: e.target.value.replace(/\D/g, "").slice(0, 8) }))} />
+              <VerificarDni dni={form.dni} onVerificado={alVerificarDni} />
+            </div>
+          </Field>
+          <Field label="Nombre completo">
+            <Input className={campo} value={form.nombre_completo} onChange={set("nombre_completo")} />
+          </Field>
+          <Field label="WhatsApp (9 dígitos)">
+            <Input className={campo} inputMode="tel" maxLength={9} value={form.celular} onChange={(e) => setForm((f) => ({ ...f, celular: e.target.value.replace(/\D/g, "").slice(0, 9) }))} />
+          </Field>
+          <Field label="Correo (es su usuario para entrar)">
+            <Input className={campo} type="email" value={form.correo} onChange={set("correo")} />
+          </Field>
+          <Field label="Puesto">
+            <Input className={campo} value={form.puesto} onChange={set("puesto")} />
+          </Field>
+          <Field label="Fecha de inicio">
+            <Input className={campo} type="date" value={form.fecha_inicio} onChange={set("fecha_inicio")} />
+          </Field>
+          <Field label="Fecha de cese (vacío = indefinida)">
+            <Input className={campo} type="date" value={form.fecha_cese} onChange={set("fecha_cese")} />
+          </Field>
+          <Field label="Módulo asignado" className="md:col-span-2">
+            <select className={cn(campo, "rounded-lg border px-3 py-2 text-sm")} value={form.modulo} onChange={set("modulo")}>
+              <option value="">— Elija un módulo —</option>
+              {MODULOS_ACCESO.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        {errores.length > 0 && <p className="px-4 text-sm text-red-700">{errores.join(" ")}</p>}
+        <div className="flex items-center gap-2 px-4 pb-4">
+          <Button onClick={guardar} disabled={ocupado}>
+            <UserPlus size={16} /> Registrar e imprimir formulario
+          </Button>
+        </div>
+      </Card>
+
+      {mensaje && <p className={cn("rounded-lg px-3 py-2 text-sm", mensaje.tipo === "ok" ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-800")}>{mensaje.texto}</p>}
+
+      <Card>
+        <CardHeader title="Accesos registrados" subtitle={cargando ? "Cargando…" : `${lista.length} registro(s). Nunca se borran: los ceses quedan en el historial.`} />
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs uppercase text-slate-500">
+                <th className="px-3 py-2">Nombre</th>
+                <th className="px-3 py-2">DNI</th>
+                <th className="px-3 py-2">Correo</th>
+                <th className="px-3 py-2">Módulo</th>
+                <th className="px-3 py-2">Inicio · Cese</th>
+                <th className="px-3 py-2">Estado</th>
+                <th className="px-3 py-2">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lista.map((a) => {
+                const est = ESTADOS_ACCESO[a.estado];
+                return (
+                  <tr key={a.id} className="border-b align-top">
+                    <td className="px-3 py-2 font-medium">{a.nombre_completo}<div className="text-xs text-slate-500">{a.puesto}</div></td>
+                    <td className="px-3 py-2">{a.dni}</td>
+                    <td className="px-3 py-2">{a.correo}</td>
+                    <td className="px-3 py-2">{MODULOS_ACCESO.find((m) => m.value === a.modulo)?.label ?? a.modulo}</td>
+                    <td className="px-3 py-2">{fechaCorta(a.fecha_inicio)} · {fechaCorta(a.fecha_cese)}</td>
+                    <td className="px-3 py-2"><span className={cn("rounded-full px-2 py-0.5 text-xs", est.clase)}>{est.nombre}</span></td>
+                    <td className="px-3 py-2">
+                      <div className="flex flex-wrap gap-1">
+                        <Button size="sm" variant="secondary" onClick={() => imprimirFormularioAcceso(a)}><Printer size={13} /> Formulario</Button>
+                        {a.estado === "pendiente_firma" && <Button size="sm" onClick={() => accion(a, "firma")} disabled={ocupado}>Firmado</Button>}
+                        {a.estado !== "cesada" && a.estado !== "pendiente_firma" && (
+                          <Button size="sm" variant="secondary" onClick={() => generarEnlace(a)} disabled={ocupado}>Enlace de contraseña</Button>
+                        )}
+                        {a.estado === "activa" && <Button size="sm" variant="secondary" onClick={() => accion(a, "suspender")} disabled={ocupado}>Suspender</Button>}
+                        {a.estado === "suspendida" && <Button size="sm" variant="secondary" onClick={() => accion(a, "reactivar")} disabled={ocupado}>Reactivar</Button>}
+                        {(a.estado === "activa" || a.estado === "suspendida") && <Button size="sm" variant="secondary" onClick={() => accion(a, "cesar")} disabled={ocupado}>Cesar</Button>}
+                      </div>
+                      {enlaces[a.id] && (
+                        <div className="mt-2 flex items-center gap-1">
+                          <input readOnly className="w-full rounded border px-2 py-1 text-xs" value={enlaces[a.id]} onFocus={(e) => e.currentTarget.select()} />
+                          <button type="button" className="rounded p-1 hover:bg-slate-100" title="Copiar" onClick={() => void navigator.clipboard?.writeText(enlaces[a.id])}><Copy size={14} /></button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!cargando && lista.length === 0 && (
+                <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-500">Todavía no hay accesos registrados.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
