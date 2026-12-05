@@ -14,6 +14,7 @@ import {
   desviacion,
   guardarConfig,
   modelosDisponibles,
+  piezasDisponibles,
   NOMBRE_MODELO,
   referenciaHoja,
   pct,
@@ -47,6 +48,7 @@ export function CostoProduccion({ modo }: { modo: ModoCostos }) {
   const [hasta, setHasta] = useState("");
   const [estados, setEstados] = useState<EstadoHoja[]>([]);
   const [nueva, setNueva] = useState<OpDisponible | "elegir" | null>(null);
+  const [piezaNueva, setPiezaNueva] = useState(false);
   const [ops, setOps] = useState<OpDisponible[]>([]);
   const creaHojas = !!sesion && !sesion.soloLectura && (perfil === "produccion" || perfil === "soporte" || perfil === "logistica");
 
@@ -141,6 +143,11 @@ export function CostoProduccion({ modo }: { modo: ModoCostos }) {
                 <Plus size={15} /> Nueva hoja de costo
               </Boton>
             )}
+            {creaHojas && (
+              <Boton variante="borde" onClick={() => setPiezaNueva(true)}>
+                <Plus size={15} /> Pieza fabricada
+              </Boton>
+            )}
             <div className="flex flex-wrap gap-1.5 sm:col-span-4">
               {ESTADOS_HOJA.map((e) => {
                 const on = estados.includes(e.id);
@@ -196,7 +203,7 @@ export function CostoProduccion({ modo }: { modo: ModoCostos }) {
                   return (
                     <tr key={h.id} className="cursor-pointer hover:bg-tema-borde/35" onClick={() => setAbierta(h.id)}>
                       <Celda>
-                        <p className="font-bold">{h.origen === "MODELO" ? NOMBRE_MODELO[h.orden_produccion_id] ?? h.orden_produccion_id : h.orden_produccion_id}</p>
+                        <p className="font-bold">{h.origen === "MODELO" ? NOMBRE_MODELO[h.orden_produccion_id] ?? h.orden_produccion_id : h.origen === "PIEZA" ? `Pieza: ${h.orden_produccion_id}` : h.orden_produccion_id}</p>
                         <p className="text-[11px] text-tema-sec">{h.codigo}</p>
                       </Celda>
                       <Celda>
@@ -228,8 +235,91 @@ export function CostoProduccion({ modo }: { modo: ModoCostos }) {
       {vista === "dashboard" && <DashboardCostos datos={datos} onAbrir={setAbierta} />}
       {vista === "parametros" && <Parametros config={datos.config} edita={!!sesion && !sesion.soloLectura && (perfil === "soporte" || perfil === "finanzas")} />}
 
+      {piezaNueva && (
+        <NuevaPieza
+          config={datos.config}
+          ocupadas={datos.hojas.filter((h) => h.origen === "PIEZA" && h.estado !== "ANULADO" && h.estado !== "CERRADO").map((h) => h.orden_produccion_id)}
+          onCerrar={() => setPiezaNueva(false)}
+          onCreada={(id) => (setPiezaNueva(false), setAbierta(id))}
+        />
+      )}
       {nueva && <NuevaHoja inicial={nueva === "elegir" ? null : nueva} ops={sinHoja} config={datos.config} onCerrar={() => setNueva(null)} onCreada={(id) => (setNueva(null), setAbierta(id))} />}
     </FondoCostos>
+  );
+}
+
+type PiezaCosto = OpDisponible & { nombre: string; sku: string; unidad: string };
+
+/** Hoja de costo de una PIEZA fabricada propia (catálogo, categoría "Piezas de fabricación propia"). Empieza vacía, como la de modelo. */
+function NuevaPieza({ config, ocupadas, onCerrar, onCreada }: { config: ConfigCosto; ocupadas: string[]; onCerrar: () => void; onCreada: (id: string) => void }) {
+  const [piezas, setPiezas] = useState<PiezaCosto[] | null>(null);
+  const [sel, setSel] = useState("");
+  const [f, setF] = useState({ responsable: "", fecha_inicio: new Date().toISOString().slice(0, 10), margen_deseado: config.margen_deseado });
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => {
+    void piezasDisponibles().then(setPiezas).catch(() => setPiezas([]));
+  }, []);
+  const libres = (piezas ?? []).filter((p) => !ocupadas.includes(p.codigo));
+  const pieza = libres.find((p) => p.codigo === sel);
+
+  const crear = async () => {
+    if (!pieza) return toast("Elija la pieza.", "error");
+    setOcupado(true);
+    try {
+      const r = await crearHoja({ origen: "PIEZA", orden_produccion_id: pieza.codigo, tipo_equipo: "PIEZA FABRICADA", cantidad: 1, ...f });
+      toast(`${r.codigo} creada: agregue los materiales, mano de obra y CIF de la pieza.`);
+      onCreada(r.id);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={onCerrar} title="Nueva ficha de costo de pieza fabricada" wide>
+      <div className="space-y-3">
+        <Etiqueta texto="Pieza" ayuda="Piezas del catálogo en la categoría Piezas de fabricación propia (tanque de agua, catalizador…). Se crean en Logística › Catálogo de productos.">
+          {piezas === null ? (
+            <p className="text-[12.5px] text-tema-sec">Cargando piezas…</p>
+          ) : libres.length === 0 ? (
+            <p className="text-[12.5px] text-tema-tinta">No hay piezas nuevas: créelas en Catálogo de productos con la categoría Piezas de fabricación propia, o ya tienen ficha abierta.</p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {libres.map((p) => (
+                <button
+                  key={p.codigo}
+                  type="button"
+                  onClick={() => setSel(p.codigo)}
+                  className="rounded-lg border-2 px-3 py-2 text-left"
+                  style={sel === p.codigo ? { borderColor: "var(--secundario)", backgroundColor: "color-mix(in srgb, var(--secundario) 8%, transparent)", color: NOCHE } : { borderColor: "var(--border)", backgroundColor: "var(--card-bg)", color: NOCHE }}
+                >
+                  <span className="block text-[13.5px] font-bold">{p.nombre}</span>
+                  <span className="block text-[11.5px] text-tema-sec">{p.sku} · {p.unidad}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Etiqueta>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Etiqueta texto="Responsable de Producción">
+            <Entrada value={f.responsable} onChange={(e) => setF({ ...f, responsable: e.target.value })} />
+          </Etiqueta>
+          <Etiqueta texto="Fecha">
+            <Entrada type="date" value={f.fecha_inicio} onChange={(e) => setF({ ...f, fecha_inicio: e.target.value })} />
+          </Etiqueta>
+        </div>
+        <p className="text-[11.5px] text-tema-sec">El costo de la pieza (costo unitario aprobado) se usa como material en los equipos que la llevan.</p>
+        <div className="flex justify-end gap-2">
+          <Boton variante="borde" onClick={onCerrar}>
+            Cancelar
+          </Boton>
+          <Boton onClick={() => void crear()} disabled={!pieza || ocupado}>
+            {ocupado ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Crear ficha de pieza
+          </Boton>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

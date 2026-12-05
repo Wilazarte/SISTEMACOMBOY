@@ -19,6 +19,16 @@ export interface CategoriaProducto {
 /** Valor del filtro "Sin categoría". */
 export const SIN_CATEGORIA = "__SIN__";
 
+/**
+ * Piezas que fabricamos para usar en los equipos (tanque de agua, catalizador…). No son comerciales:
+ * no aparecen en Precios de venta ni en Ventas; su costo se calcula en Producción › Costo de Producción
+ * (origen PIEZA) y ese costo entra como material de los equipos (supabase/migrations/20270109_piezas_fabricadas.sql).
+ */
+export const CATEGORIA_PIEZAS_PROPIAS = "Piezas de fabricación propia";
+
+/** ¿El producto es una pieza fabricada propia (no comercial)? */
+export const esPiezaPropia = (categoria: string | null | undefined): boolean => textoCategoria(categoria ?? "") === textoCategoria(CATEGORIA_PIEZAS_PROPIAS);
+
 const c = (orden: number, nombre: string, descripcion: string, palabras: string): CategoriaProducto => ({
   nombre,
   descripcion,

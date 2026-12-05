@@ -1,6 +1,6 @@
 "use client";
 
-import { normalizarNombre, useCatalogo } from "@/lib/productos";
+import { esPiezaPropia, normalizarNombre, useCatalogo } from "@/lib/productos";
 
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, Trash2, UserPlus } from "lucide-react";
@@ -79,7 +79,7 @@ export function LineasEditor({
       enStock.set(k, r2((enStock.get(k) ?? 0) + s.cantidad));
     });
     return catalogo
-      .filter((p) => p.activo)
+      .filter((p) => p.activo && !esPiezaPropia(p.categoria)) // piezas fabricadas propias: no se venden
       .map((p) => ({ nombre: p.nombre_normalizado, unidad: (p.unidad || "UND").trim().toUpperCase(), cantidad: enStock.get(p.nombre_normalizado) ?? 0 }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
   }, [stock, catalogo]);

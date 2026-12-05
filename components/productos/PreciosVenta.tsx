@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Calculator, Factory, History, Package, Pencil, Search, Tag, Truck } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Table, Tabs, Td, Textarea, cn, ejecutarAsync } from "@/components/ui";
 import { fechaPE, r2, soles } from "@/lib/storage";
-import { useCatalogo, normalizarNombre } from "@/lib/productos";
+import { useCatalogo, normalizarNombre, esPiezaPropia } from "@/lib/productos";
 import {
   MODELOS_EQUIPO,
   activarPrecio,
@@ -47,7 +47,8 @@ export function PreciosVenta() {
 
   const equipos = precios.filter((p) => p.tipo === "EQUIPO" && p.activo);
   const conPrecio = new Set(precios.filter((p) => p.tipo === "PRODUCTO" && p.activo).map((p) => p.clave));
-  const activos = productos.filter((p) => p.activo);
+  // Las piezas fabricadas propias no son comerciales: no tienen precio de venta
+  const activos = productos.filter((p) => p.activo && !esPiezaPropia(p.categoria));
   const sinPrecio = activos.filter((p) => !conPrecio.has(p.nombre_normalizado)).length;
   const completas = costos.filter((c) => c.completa).length;
 
@@ -236,7 +237,7 @@ function Productos({ precios, editar }: { precios: PrecioVenta[]; editar: boolea
     // Catálogo activo + precios guardados de productos que ya no están en el catálogo
     const enCatalogo = new Set(productos.map((p) => p.nombre_normalizado));
     const base = productos
-      .filter((p) => p.activo)
+      .filter((p) => p.activo && !esPiezaPropia(p.categoria))
       .map((p) => ({ clave: p.nombre_normalizado, nombre: p.nombre_normalizado, sku: p.sku, unidad: p.unidad, producto_id: p.id, categoria: p.categoria ?? "" }));
     const sueltos = precios
       .filter((p) => p.tipo === "PRODUCTO" && !enCatalogo.has(p.clave))
