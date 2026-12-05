@@ -9,6 +9,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/erp-comercial/ui/t
 import { Input } from "@/components/erp-comercial/ui/input";
 import { Button } from "@/components/erp-comercial/ui/button";
 import { api } from "@/lib/erp-comercial/api-client";
+import { UNIDADES as UNIDADES_SISTEMA } from "@/lib/empresa";
 import { cn, soles } from "@/lib/erp-comercial/utils";
 import { prorratear, rentabilidad, totalesCostos, type CostosIn, type ManoObraIn, type MaterialIn } from "@/lib/erp-comercial/costos";
 
@@ -16,8 +17,9 @@ type EquipoInfo = { id: string; codigo: string; nombre: string; categoria: strin
 type Estado = "guardado" | "pendiente" | "guardando" | "error";
 
 const SERVICIOS_BASE = ["Luz trifásica", "Alquiler taller", "Agua", "Internet", "Gas/Soldadura", "Transporte", "Herramientas"];
-const UNIDADES = ["und", "pza", "kg", "m", "m²", "L", "juego", "rollo", "plancha"];
-const nuevoMaterial = (): MaterialIn => ({ nombre: "", cantidad: 1, unidad: "und", costoUnitario: 0 });
+// Unidades del sistema (lib/empresa): una sola lista en todo el ERP
+const UNIDADES = UNIDADES_SISTEMA;
+const nuevoMaterial = (): MaterialIn => ({ nombre: "", cantidad: 1, unidad: "UND", costoUnitario: 0 });
 
 const vacio = (): CostosIn => ({
   diasFabricacion: 0,
