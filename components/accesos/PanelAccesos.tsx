@@ -10,6 +10,7 @@ import { esSoporteReal } from "@/lib/permisosPlanta";
 import { useTrabajadores } from "@/lib/storage";
 import {
   ESTADOS_ACCESO,
+  actualizarAcceso,
   MODULOS_ACCESO,
   accionAcceso,
   crearAcceso,
@@ -37,6 +38,7 @@ export function PanelAccesos() {
   const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [enlaces, setEnlaces] = useState<Record<string, string>>({});
+  const [editandoId, setEditandoId] = useState<string | null>(null);
 
   const recargar = async () => {
     try {
@@ -72,12 +74,33 @@ export function PanelAccesos() {
 
   const alVerificarDni = (r: DniReniec) => setForm((f) => ({ ...f, nombre_completo: r.nombreCompleto || f.nombre_completo }));
 
+  const editar = (a: AccesoSistema) => {
+    setEditandoId(a.id);
+    setTrabajadorId(a.trabajador_id ?? "");
+    setErrores([]);
+    setForm({ dni: a.dni, nombre_completo: a.nombre_completo, celular: a.celular, correo: a.correo, puesto: a.puesto, fecha_inicio: a.fecha_inicio, fecha_cese: a.fecha_cese ?? "", modulo: a.modulo });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const cancelarEdicion = () => {
+    setEditandoId(null);
+    setTrabajadorId("");
+    setForm(VACIO);
+    setErrores([]);
+  };
+
   const guardar = async () => {
     const e = validarAcceso(form);
     setErrores(e);
     if (e.length) return;
     setOcupado(true);
     try {
+      if (editandoId) {
+        const cambiado = await actualizarAcceso(editandoId, { ...form, trabajador_id: trabajadorId || undefined, fecha_cese: form.fecha_cese });
+        setMensaje({ tipo: "ok", texto: `Datos de ${cambiado.nombre_completo} actualizados. Quedó registrado en la bitácora.` });
+        cancelarEdicion();
+        await recargar();
+        return;
+      }
       const nuevo = await crearAcceso({ ...form, trabajador_id: trabajadorId || undefined, fecha_cese: form.fecha_cese });
       setMensaje({ tipo: "ok", texto: `Acceso creado para ${nuevo.nombre_completo}. Imprima el formulario, que lo firme y huelle, y luego confirme la firma aquí.` });
       setForm(VACIO);
@@ -130,7 +153,7 @@ export function PanelAccesos() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader title="Nuevo acceso al sistema" subtitle="Una cuenta por persona. El DNI se verifica con RENIEC." />
+        <CardHeader title={editandoId ? "Editar acceso" : "Nuevo acceso al sistema"} subtitle="Una cuenta por persona. El DNI se verifica con RENIEC." />
         <div className="grid gap-3 p-4 md:grid-cols-2">
           <Field label="Trabajador de Planilla (opcional: autocompleta)" className="md:col-span-2">
             <select className={cn(campo, "rounded-lg border px-3 py-2 text-sm")} value={trabajadorId} onChange={(e) => elegirTrabajador(e.target.value)}>
@@ -179,9 +202,16 @@ export function PanelAccesos() {
         </div>
         {errores.length > 0 && <p className="px-4 text-sm text-red-700">{errores.join(" ")}</p>}
         <div className="flex items-center gap-2 px-4 pb-4">
-          <Button onClick={guardar} disabled={ocupado}>
-            <UserPlus size={16} /> Registrar e imprimir formulario
-          </Button>
+          {editandoId ? (
+            <>
+              <Button onClick={guardar} disabled={ocupado}>Guardar cambios</Button>
+              <Button variant="secondary" onClick={cancelarEdicion} disabled={ocupado}>Cancelar</Button>
+            </>
+          ) : (
+            <Button onClick={guardar} disabled={ocupado}>
+              <UserPlus size={16} /> Registrar e imprimir formulario
+            </Button>
+          )}
         </div>
       </Card>
 
@@ -216,6 +246,7 @@ export function PanelAccesos() {
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">
                         <Button size="sm" variant="secondary" onClick={() => imprimirFormularioAcceso(a)}><Printer size={13} /> Formulario</Button>
+                        {a.estado !== "cesada" && <Button size="sm" variant="secondary" onClick={() => editar(a)} disabled={ocupado}>Editar</Button>}
                         {a.estado === "pendiente_firma" && <Button size="sm" onClick={() => accion(a, "firma")} disabled={ocupado}>Firmado</Button>}
                         {a.estado !== "cesada" && a.estado !== "pendiente_firma" && (
                           <Button size="sm" variant="secondary" onClick={() => generarEnlace(a)} disabled={ocupado}>Enlace de contraseña</Button>

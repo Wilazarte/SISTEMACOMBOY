@@ -14,7 +14,8 @@
 // Nunca se borra una cuenta: cesar o suspender la desactiva y queda en el historial.
 //
 // Secretos: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (los pone Supabase).
-// Variable opcional: ACCESO_URL_REDIRECT (a dónde vuelve el enlace de contraseña, p. ej. https://erp.comboyvid.com/login).
+// Variable opcional: ACCESO_URL_REDIRECT (a dónde vuelve el enlace de contraseña). Por defecto https://erp.comboyvid.com.
+// Esa URL debe estar en Supabase › Authentication › URL Configuration › Redirect URLs.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -169,6 +170,8 @@ Deno.serve(async (req) => {
 
   if (accion === "actualizar") {
     if (acc.estado === "cesada") return json({ error: "Una cuenta cesada no se modifica. Cree un acceso nuevo." }, 409);
+    const { data: otro } = await admin.from("accesos_sistema").select("id, nombre_completo").or(`dni.eq.${datos.dni},correo.ilike.${datos.correo}`).neq("id", id).neq("estado", "cesada").maybeSingle();
+    if (otro) return json({ error: `El DNI o el correo ya están en otro acceso (${otro.nombre_completo}).` }, 409);
     const cambios: Record<string, unknown> = { ...datos, modificado_por: actor, modificado_at: new Date().toISOString() };
     const { data: fila, error } = await admin.from("accesos_sistema").update(cambios).eq("id", id).select("*").single();
     if (error) return json({ error: error.message }, 500);
@@ -218,7 +221,7 @@ Deno.serve(async (req) => {
 
   if (accion === "enlace") {
     if (acc.estado === "cesada") return json({ error: "Una cuenta cesada no recibe enlaces." }, 409);
-    const redirect = Deno.env.get("ACCESO_URL_REDIRECT");
+    const redirect = Deno.env.get("ACCESO_URL_REDIRECT") ?? "https://erp.comboyvid.com";
     const { data: enlace, error } = await admin.auth.admin.generateLink({ type: "recovery", email: acc.correo, options: redirect ? { redirectTo: redirect } : undefined });
     if (error || !enlace?.properties?.action_link) return json({ error: `No se pudo generar el enlace: ${error?.message ?? "sin respuesta"}` }, 500);
     await bitacora(id, "enlace", "Enlace para crear contraseña generado");

@@ -201,6 +201,7 @@ export const ACCIONES_SOPORTE: AccionInicio[] = [
   { slug: "creador", label: "Creador (usuarios, asistencia)", grupo: "Soporte", destino: "/dashboard/creador" },
   { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   { slug: "conflictos", label: "Conflictos de sincronización (apps sin señal)", grupo: "Soporte", destino: "/soporte/conflictos" },
+  { slug: "accesos", label: "Accesos al sistema (cuentas por persona)", grupo: "Soporte", destino: "/dashboard/accesos" },
 ];
 
 export const accionesDe = (modulo: ModuloInicio): AccionInicio[] => (modulo === "soporte" ? ACCIONES_SOPORTE : ACCIONES_INICIO[modulo]);
