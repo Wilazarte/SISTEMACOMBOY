@@ -61,6 +61,8 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   if (ruta === "/soporte" || ruta.startsWith("/soporte/")) return esSoporteReal(sesion);
   // Módulo Creador: por rol, no por módulos (gerencia tiene "*" pero no debe entrar)
   if (ruta === RUTA_CREADOR || ruta.startsWith(`${RUTA_CREADOR}/`)) return puedeEditarAsistencia(sesion);
+  // Accesos al sistema (cuentas por persona, 2026-12-05): solo SOPORTE
+  if (ruta === "/dashboard/accesos" || ruta.startsWith("/dashboard/accesos/")) return isAdmin(sesion);
   // Producción: también Almacén (registra las órdenes de producción y el QC)
   if (ruta === RUTA_PRODUCCION || ruta.startsWith(`${RUTA_PRODUCCION}/`)) if (sesion.rol === "almacen") return true;
   if (ruta === RUTA_NO_AUTORIZADO) return true;
