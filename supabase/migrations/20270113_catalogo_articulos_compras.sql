@@ -15,15 +15,24 @@
 --   * No crea filas de stock (Almacén) ni toca kardex.
 --
 -- Es idempotente: se puede correr de nuevo sin duplicar nada. Correr DESPUÉS de 20270111_vinculo_compras_catalogo.sql
--- (y de 20261203_categorias_productos.sql, que ya está en producción).
+-- (la lista de categorías, 20261203_categorias_productos.sql, es opcional para esta migración, pero conviene correrla antes).
 -- =====================================================================
 
 begin;
 
 -- 1. Categoría "Original" ----------------------------------------------------------------------------
-insert into public.productos_categorias (clave, nombre, descripcion, orden, palabras)
-values ('original', 'Original', 'Artículos registrados en compras sin stock (materias primas con nombre técnico)', 255, '{}')
-on conflict do nothing;
+-- Si la lista de categorías aún no existe (20261203_categorias_productos.sql no se corrió), se omite:
+-- la categoría Original igual se usa en el catálogo, y se agrega cuando se corra esa lista.
+do $$
+begin
+  if to_regclass('public.productos_categorias') is not null then
+    insert into public.productos_categorias (clave, nombre, descripcion, orden, palabras)
+    values ('original', 'Original', 'Artículos registrados en compras sin stock (materias primas con nombre técnico)', 255, '{}')
+    on conflict do nothing;
+  else
+    raise notice 'productos_categorias no existe: corra primero 20261203_categorias_productos.sql';
+  end if;
+end $$;
 
 -- 2. Revisión de parecidos (no se crean; Williams decide) --------------------------------------------
 create table if not exists public.compras_articulos_revision (
