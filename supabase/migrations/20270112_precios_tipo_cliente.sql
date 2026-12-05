@@ -135,7 +135,7 @@ begin
                               'margen', margen_deseado, 'precio_sugerido', precio_sugerido,
                               'precio_venta', precio_venta, 'fecha', coalesce(aprobado_at, cerrado_at, created_at))
       from r where n = 1 order by familia
-  $q$);
+  $q$;
 exception when undefined_function or undefined_table or undefined_column then
   return;
 end $$;
