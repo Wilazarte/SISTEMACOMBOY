@@ -11,7 +11,7 @@ import type { Adelanto } from "./adelantos";
 import type { Compra, Factura, MovimientoCajaManual } from "./types";
 import { COMPROBANTES } from "./comprobantes";
 import { nombreCaja, partirCaja } from "./cajas";
-import { esDigitalizacion } from "./digitalizacion";
+import { adelantoMueveCaja, esDigitalizacion } from "./digitalizacion";
 
 export const CUENTAS_CAJA = [
   { codigo: "CAJA_GENERAL", nombre: "CAJA GENERAL", titulo: "Caja General (transferencias)" },
@@ -49,7 +49,8 @@ const conDetalle = (concepto: string, caja?: string | null) => {
 };
 
 /** Fecha en que se marcó pagada (historial); si no está, la del documento. */
-const fechaPago = (f: Factura): string => [...f.historial].reverse().find((e) => /PAGADA/i.test(e.accion))?.fecha.slice(0, 10) ?? f.fecha;
+// La fecha de pago es la de la bancarización (la que se digita); si no hay, la del historial, y si no, la del documento.
+const fechaPago = (f: Factura): string => f.bancarizacion?.fecha?.slice(0, 10) || [...f.historial].reverse().find((e) => /PAGADA/i.test(e.accion))?.fecha.slice(0, 10) || f.fecha;
 
 /** Todos los movimientos de las 3 cajas, en orden de fecha, con el saldo acumulado de cada cuenta. */
 export function movimientosCaja(facturas: Factura[], compras: Compra[], adelantos: Adelanto[], manuales: MovimientoCajaManual[]): MovimientoCaja[] {
@@ -76,7 +77,7 @@ export function movimientosCaja(facturas: Factura[], compras: Compra[], adelanto
   }
   for (const a of adelantos) {
     const cuenta = cuentaDe(a.caja_nombre);
-    if (!cuenta || /anulad/i.test(a.estado)) continue;
+    if (!cuenta || /anulad/i.test(a.estado) || !adelantoMueveCaja(a.fecha)) continue;
     out.push({ id: `ade-${a.id}`, cuenta, fecha: a.fecha, concepto: conDetalle(`Adelanto de sueldo${a.motivo ? ` · ${a.motivo}` : ""}`, a.caja_nombre), documento: "ADELANTO", proveedor: a.trabajador_nombre, debe: 0, haber: a.monto, origen: "ADELANTO" });
   }
   for (const m of manuales) {

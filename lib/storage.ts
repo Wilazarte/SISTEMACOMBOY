@@ -57,6 +57,7 @@ import { normalizarNombre } from "./productos-modelos";
 import { sedeNormalizada } from "./constantes";
 import { exigirRucSunat } from "./ruc";
 import { esErrorDeRed, enLinea } from "./offline/red";
+import { errorFechaPago } from "./digitalizacion";
 import {
   correlativoReservado,
   encolarCambios,
@@ -2047,6 +2048,8 @@ export function marcarPago(id: string, pagada: boolean, rol: Rol, caja?: string,
   if (errCaja) throw new ErpError(errCaja);
   const fac = getFacturas().find((f) => f.id === id);
   const b = pagada && bancarizacion ? validarBancarizacion({ ...bancarizacion, caja: caja ?? "" }) : undefined;
+  const errFecha = fac && b ? errorFechaPago(fac.fecha, b.fecha) : null;
+  if (errFecha) throw new ErpError(errFecha);
   if (pagada && fac && !b && requiereBancarizacion(fac.netoPagar ?? fac.total, fac.ruc))
     throw new ErpError(`Registre la bancarización: el pago supera S/ ${TOPE_BANCARIZACION} o el proveedor tiene RUC.`);
   escribir(
@@ -3290,6 +3293,8 @@ export async function registrarGastoCompleto(
   const esDJ = d.comprobante === "DJ";
   const f = prepararGasto(esDJ ? { ...d, numero: DJ_AUTO } : d.comprobante === "SIN_COMPROBANTE" ? { ...d, numero: numeroSinComprobante() } : d, rol);
   const b = opc.bancarizacion ? validarBancarizacion(opc.bancarizacion) : undefined;
+  const errFecha = b ? errorFechaPago(d.fecha, b.fecha) : null;
+  if (errFecha) throw new ErpError(errFecha);
   let oc: OrdenCompra | undefined;
   let os: OrdenServicio | undefined;
   if (opc.items && opc.servicios) throw new ErpError("Elija una sola orden: OC u OS.");
@@ -4021,11 +4026,14 @@ function validarPagoCompra(p: PagoCompra, fechaCompra: string, caja: string): Pa
   if (!/^\d{4}-\d{2}-\d{2}$/.test(venc)) throw new ErpError("Fecha de vencimiento inválida.");
   if (venc < fechaCompra) throw new ErpError("La fecha de vencimiento no puede ser anterior a la fecha de compra.");
   const obs = p.observaciones?.trim();
+  const pagoValidado = p.estado === "PAGADO" ? validarBancarizacion({ ...(p.bancarizacion ?? { tipo: TIPOS_BANCARIZACION[0], fecha: hoy() }), caja }) : undefined;
+  const errFecha = pagoValidado ? errorFechaPago(fechaCompra, pagoValidado.fecha) : null;
+  if (errFecha) throw new ErpError(errFecha);
   return {
     formaPago: p.formaPago,
     estado: p.estado,
     fechaVencimiento: venc,
-    ...(p.estado === "PAGADO" ? { bancarizacion: validarBancarizacion({ ...(p.bancarizacion ?? { tipo: TIPOS_BANCARIZACION[0], fecha: hoy() }), caja }) } : {}),
+    ...(pagoValidado ? { bancarizacion: pagoValidado } : {}),
     ...(obs ? { observaciones: obs } : {}),
   };
 }
