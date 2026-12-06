@@ -1652,7 +1652,7 @@ function docA4Guia(g: GuiaRemision): jsPDF {
     notas: [...(g.observaciones ? [`Observaciones: ${g.observaciones}`] : []), ...leyendaGuia(g), ...lineaCdr(g.sunat)],
     qr: qrGuia(g),
     qrTexto: [`Guía ${g.numero}`, `${g.pesoKg} kg · ${g.bultos} bulto(s)`, `Destino: ${g.llegadaDireccion}`],
-    firmas: ["Remitente", "Transportista / Conductor", "Recibí conforme: Destinatario"],
+    firmas: [],
   });
 }
 
