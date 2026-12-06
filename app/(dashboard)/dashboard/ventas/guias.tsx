@@ -25,6 +25,7 @@ import type { ComprobanteVenta, GuiaRemision } from "@/lib/types";
 import { ArchivosSunat } from "./archivosSunat";
 import { BotonesPdf } from "./botonesPdf";
 import { SelectorCliente, useVentas } from "./comun";
+import { textoEquipo } from "@/lib/equipoDoc";
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : "Error inesperado");
 
@@ -150,6 +151,7 @@ export function GuiasRemision() {
         descripcion: [l.productoNombre, l.descripcion].filter((x) => x && x.trim()).join(" - "),
         unidad: l.unidad || "UND",
         cantidad: l.cantidad,
+        equipo: l.equipo,
       })),
     });
   };
@@ -352,6 +354,7 @@ export function GuiasRemision() {
                     >
                       <Trash2 size={14} className="text-red-600" />
                     </Button>
+                    {l.equipo && <p className="col-span-4 text-xs text-plomo-500">Equipo: {textoEquipo(l.equipo)}</p>}
                   </div>
                 ))}
               </div>

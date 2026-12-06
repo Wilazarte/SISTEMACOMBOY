@@ -794,6 +794,18 @@ export interface CondicionPago {
   orden?: number;
 }
 
+/**
+ * Datos de un equipo (formato "Equipo" de la Nota de Pedido, Williams 2026-12-06). Si la línea lo tiene, el
+ * comprobante electrónico y la guía de remisión lo llevan junto a la descripción. Las líneas de repuestos no lo tienen.
+ */
+export interface DatosEquipo {
+  nombre: string; // REMOLCADOR DE CARRO MINERO ECO MINE 3000
+  color: string; // AZUL
+  motor: string; // 300/RONCO (motor/marca)
+  serie: string; // WH174MN-2 29462712
+  capacidad: string; // 4TN
+}
+
 /** Línea de venta: con medidas se calcula por m² (ancho × alto × cantidad); sin medidas, por unidad. */
 export interface LineaVenta {
   id: string;
@@ -806,6 +818,8 @@ export interface LineaVenta {
   cantidad: number;
   precio: number; // por m² si tiene medidas, si no por unidad. Con IGV si el documento tiene preciosConIgv; si no, sin IGV
   total: number; // cantidad × precio (mismo criterio que precio)
+  /** Formato equipo: si existe, la línea se imprime y se envía con estos datos. */
+  equipo?: DatosEquipo;
 }
 
 /** PENDIENTE_COSTEO: NP creada al aceptar un requerimiento / derivación de Secocha; Ventas pone los costos y pasa a PENDIENTE. */
@@ -921,6 +935,8 @@ export interface ItemGuia {
   descripcion: string;
   unidad: string;
   cantidad: number;
+  /** Datos del equipo (si el producto trasladado es un equipo). */
+  equipo?: DatosEquipo;
 }
 
 /** Guía de Remisión Remitente electrónica (Ventas, serie T005). */

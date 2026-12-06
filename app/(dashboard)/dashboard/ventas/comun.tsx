@@ -2,7 +2,7 @@
 
 import { esPiezaPropia, normalizarNombre, useCatalogo } from "@/lib/productos";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { Button, Field, Input, Select, cn } from "@/components/ui";
 import { VerificarDni } from "@/components/VerificarDni";
@@ -14,6 +14,7 @@ import { clasificacionesCliente, DETALLE_LUGAR, LARGO_DOC, LUGARES_ENTREGA, luga
 import { normalizarEquipo, sedeEquipo, type EquipoTerminado } from "@/lib/equipos";
 import type { ClasificacionCliente, Cliente, CondicionPago, DatosDespacho, LugarEntrega, LineaVenta, StockItem, TipoDocCliente } from "@/lib/types";
 import { ProductoInput, UnidadProducto } from "@/components/productos/ProductoInput";
+import { BotonFormatoEquipo, CamposFormatoEquipo } from "@/components/ventas/FormatoEquipo";
 import { precioEquipo, precioGuardado, precioParaTipo, sinIgv, usePreciosVenta, type PrecioVenta } from "@/lib/preciosVenta";
 
 /** Datos de Ventas sincronizados con Supabase (tiempo real). */
@@ -143,7 +144,8 @@ export function LineasEditor({
           </thead>
           <tbody className="divide-y divide-plomo-100">
             {items.map((l, k) => (
-              <tr key={l.id}>
+              <Fragment key={l.id}>
+              <tr>
                 <td className="px-2 py-1.5 text-slate-400">{k + 1}</td>
                 <td className="px-2 py-1.5">
                   <ProductoInput
@@ -157,6 +159,7 @@ export function LineasEditor({
                 </td>
                 <td className="px-2 py-1.5">
                   <Input value={l.descripcion} onChange={(e) => set(l.id, { descripcion: e.target.value })} placeholder="Vidrio templado incoloro 8mm / Instalación" />
+                  <BotonFormatoEquipo equipo={l.equipo} onChange={(equipo) => set(l.id, { equipo })} />
                 </td>
                 <td className="px-2 py-1.5">
                   <UnidadProducto nombre={l.productoNombre} value={l.unidad} onChange={(unidad) => set(l.id, { unidad })} modulo="Ventas" />
@@ -187,6 +190,15 @@ export function LineasEditor({
                   </button>
                 </td>
               </tr>
+                {l.equipo && (
+                  <tr className="bg-blue-50/20">
+                    <td />
+                    <td colSpan={10} className="px-2 pb-3">
+                      <CamposFormatoEquipo equipo={l.equipo} onChange={(equipo) => set(l.id, { equipo })} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
