@@ -59,6 +59,28 @@ export type CodigoAfectacion = keyof typeof AFECTACION;
 
 export const IGV = 0.18;
 
+/** Datos de equipo de una línea (lib/types.ts DatosEquipo). */
+export interface DatosEquipo {
+  nombre: string;
+  color: string;
+  motor: string;
+  serie: string;
+  capacidad: string;
+}
+
+/** Texto del equipo para la descripción del ítem (igual que lib/equipoDoc.ts del ERP). */
+export function textoEquipo(e?: DatosEquipo): string {
+  if (!e) return "";
+  const partes = [
+    e.nombre?.trim(),
+    e.color?.trim() && `Color: ${e.color.trim()}`,
+    e.motor?.trim() && `Motor/Marca: ${e.motor.trim()}`,
+    e.serie?.trim() && `N° de serie: ${e.serie.trim()}`,
+    e.capacidad?.trim() && `Capacidad: ${e.capacidad.trim()}`,
+  ];
+  return partes.filter(Boolean).join(" · ");
+}
+
 // ---------------------------------------------------------------------
 // Tipos
 // ---------------------------------------------------------------------
@@ -83,6 +105,8 @@ export interface ComprobanteErp {
     cantidad: number;
     precio: number;
     total?: number;
+    /** Formato equipo (ver lib/types.ts DatosEquipo): se agrega a la descripción del ítem. */
+    equipo?: DatosEquipo;
   }[];
   conIgv: boolean;
   preciosConIgv?: boolean;
@@ -248,7 +272,8 @@ export function armarDocumento(c: ComprobanteErp, emisor: Emisor, ref?: Comproba
       igv = r2(importe * IGV);
     }
     const medidas = conMedidas && l.ancho && l.alto ? ` (${l.cantidad} pza ${l.ancho} x ${l.alto} m)` : "";
-    const descripcion = limpiarTexto([l.productoNombre, l.descripcion].filter((x) => x && x.trim()).join(" - ") + medidas, 500);
+    const equipo = textoEquipo(l.equipo);
+    const descripcion = limpiarTexto([l.productoNombre, l.descripcion].filter((x) => x && x.trim()).join(" - ") + medidas + (equipo ? ` | ${equipo}` : ""), 500);
     if (!descripcion) throw new ErrorCpe(`Ítem ${i + 1}: falta la descripción.`);
     const unidad = conMedidas ? "MTK" : !l.productoNombre?.trim() ? "ZZ" : UNIDAD_SUNAT[(l.unidad || "").toUpperCase()] ?? "NIU";
     return {
