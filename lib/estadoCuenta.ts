@@ -5,10 +5,13 @@
 //   - adelantos de sueldo (caja_nombre),
 // más los movimientos manuales (saldo inicial, reposiciones) de la tabla contable, tipo MOVIMIENTO_CAJA.
 // Así no hay un segundo registro que pueda descuadrarse: al pagar un gasto con Caja Chica, aparece aquí solo.
+// Los documentos con fecha de emisión hasta el corte de digitalización (lib/digitalizacion.ts) son solo para
+// digitalizar: no entran aquí, así que no mueven el saldo de ninguna caja.
 import type { Adelanto } from "./adelantos";
 import type { Compra, Factura, MovimientoCajaManual } from "./types";
 import { COMPROBANTES } from "./comprobantes";
 import { nombreCaja, partirCaja } from "./cajas";
+import { esDigitalizacion } from "./digitalizacion";
 
 export const CUENTAS_CAJA = [
   { codigo: "CAJA_GENERAL", nombre: "CAJA GENERAL", titulo: "Caja General (transferencias)" },
@@ -53,7 +56,7 @@ export function movimientosCaja(facturas: Factura[], compras: Compra[], adelanto
   const out: MovimientoCaja[] = [];
   for (const f of facturas) {
     const cuenta = cuentaDe(f.caja);
-    if (!cuenta || f.estadoPago !== "PAGADA") continue;
+    if (!cuenta || f.estadoPago !== "PAGADA" || esDigitalizacion(f.fecha)) continue;
     out.push({
       id: `fac-${f.id}`,
       cuenta,
@@ -68,7 +71,7 @@ export function movimientosCaja(facturas: Factura[], compras: Compra[], adelanto
   }
   for (const c of compras) {
     const cuenta = cuentaDe(c.caja);
-    if (!cuenta) continue;
+    if (!cuenta || esDigitalizacion(c.fecha)) continue;
     out.push({ id: `com-${c.id}`, cuenta, fecha: c.fecha, concepto: conDetalle(`Compra ${(COMPROBANTES[c.tipoComprobante] ?? "Factura").toLowerCase()} ${c.numero}`, c.caja), documento: c.numero, proveedor: c.proveedor, debe: 0, haber: c.total, origen: "COMPRA" });
   }
   for (const a of adelantos) {
