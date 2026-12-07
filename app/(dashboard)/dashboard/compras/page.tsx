@@ -2,6 +2,7 @@
 
 import { ListaDocs, type FilaDoc } from "@/components/ui/ListaDocs";
 import { ProductoInput, UnidadProducto } from "@/components/productos/ProductoInput";
+import { SelectorCaja } from "@/components/SelectorCaja";
 import { EtiquetasCategorias, FiltroCategoria, categoriasDeItems, contarCategoriasDocs, docPasaCategoria } from "@/components/productos/Categorias";
 import { useCatalogo } from "@/lib/productos";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
@@ -38,7 +39,6 @@ import { CLAVE_TC, FormGasto, tcGuardado } from "@/components/compras/FormGasto"
 import { EscanearGasto, type ResultadoEscaneo } from "@/components/compras/EscanearGasto";
 import { rucSunat } from "@/lib/ruc";
 import { numeroCotizacion, parecidoNombre } from "@/lib/parseFactura";
-import { SelectorCaja } from "@/components/SelectorCaja";
 import { FormBancarizacion, bancarizacionVacia } from "@/components/compras/FormBancarizacion";
 import { OPCIONES_COMPROBANTE, PROVEEDOR_VARIOS_ID, numeroAutomatico, placeholderComprobante, proveedorVarios } from "@/lib/comprobantes";
 import { SelectorOrden } from "@/components/compras/SelectorOrden";
@@ -51,7 +51,6 @@ import {
   totalesLineas,
   COMPROBANTES_GASTO,
   docCompra,
-  cuentaOrigenDeCaja,
   bancarizarOC,
   requiereBancarizacion,
   TOPE_BANCARIZACION,
@@ -98,7 +97,6 @@ import {
   uid,
   useRol,
   useStore,
-  validarVoucher,
   sumarDias,
 } from "@/lib/storage";
 import { ALMACENES, ALMACEN_DEFECTO, SEDES, UNIDADES } from "@/lib/empresa";
@@ -1644,10 +1642,6 @@ function Ordenes({
   const [tiempo, setTiempo] = useState("");
   const [lugar, setLugar] = useState("");
   const [almacenIngreso, setAlmacenIngreso] = useState(ALMACEN_DEFECTO);
-  const [caja, setCaja] = useState(CAJA_POR_DEFECTO);
-  const [voucher, setVoucher] = useState<{ file: File; url: string } | null>(null);
-  const [voucherMonto, setVoucherMonto] = useState("");
-  const voucherRef = useRef<HTMLInputElement>(null);
   const coti = cotis.find((c) => c.id === cotiId);
   // Documento del proveedor escaneado (Williams 2026-11-24): elige la cotización por RUC, compara el total y se adjunta
   const [archivosOC, setArchivosOC] = useState<ArchivoGasto[]>([]);
@@ -1676,25 +1670,6 @@ function Ordenes({
     if (sede) setLugar(sede);
   }, [coti, reqs]);
 
-  useEffect(() => {
-    setVoucherMonto(coti ? String(coti.total) : "");
-  }, [coti]);
-
-  // Libera la vista previa local al reemplazar/quitar el baucher
-  useEffect(() => () => { if (voucher) URL.revokeObjectURL(voucher.url); }, [voucher]);
-
-  const cargarVoucher = (file?: File) => {
-    if (voucherRef.current) voucherRef.current.value = "";
-    if (!file) return;
-    try {
-      validarVoucher(file);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Archivo no válido", "error");
-      return;
-    }
-    setVoucher({ file, url: URL.createObjectURL(file) });
-  };
-
   const competidoras = coti ? todasCotis.filter((c) => c.reqId === coti.reqId) : [];
   const minimo = competidoras.length ? Math.min(...competidoras.map((c) => c.total)) : 0;
 
@@ -1705,11 +1680,11 @@ function Ordenes({
   const [enviando, setEnviando] = useState(false);
   const guardar = async () => {
     setEnviando(true);
-    const monto = voucherMonto === "" ? undefined : parseFloat(voucherMonto);
+    // Williams 2026-12-07: Logística solo emite la OC; el pago y su baucher los registra Finanzas
     const ok = await ejecutarAsync(async () => {
       const oc = await emitirOrdenCompra(
-        { cotizacionId: cotiId, fecha, formaPago, tiempoEntrega: tiempo, lugarEntrega: lugar, cuentaOrigenPago: cuentaOrigenDeCaja(caja), caja, voucherMonto: monto, almacenIngreso, ...(archivosOC.length ? { archivos: archivosOC } : {}) },
-        voucher?.file ?? null,
+        { cotizacionId: cotiId, fecha, formaPago, tiempoEntrega: tiempo, lugarEntrega: lugar, almacenIngreso, ...(archivosOC.length ? { archivos: archivosOC } : {}) },
+        null,
         rol
       );
       // Contable: DEBE 60 Compras + 40 IGV / HABER 42 Proveedores
@@ -1721,8 +1696,6 @@ function Ordenes({
       setShowRegistrar(false);
       setCotiId("");
       setTiempo("");
-      setCaja(CAJA_POR_DEFECTO);
-      setVoucher(null);
       setArchivosOC([]);
     }
   };
@@ -1793,55 +1766,6 @@ function Ordenes({
             <Field label="Almacén de ingreso *" hint="Almacén registra el ingreso de los repuestos en este almacén">
               <Select value={almacenIngreso} onChange={(e) => setAlmacenIngreso(e.target.value)} options={ALMACENES.map((a) => ({ value: a, label: a }))} />
             </Field>
-          </div>
-          <div className="mx-5 mb-5 rounded-xl border border-plomo-200 p-4">
-            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-700">Comprobante de pago y origen</p>
-            <div className="grid gap-4 md:grid-cols-3">
-              <SelectorCaja value={caja} onChange={setCaja} encabezado={false} />
-              <Field label="Monto del baucher (S/)">
-                <Input type="number" min={0} step="0.01" value={voucherMonto} onChange={(e) => setVoucherMonto(e.target.value)} />
-              </Field>
-              <div className="md:col-span-3">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-plomo-500">Subir baucher de pago (JPG, PNG, PDF)</span>
-                <input ref={voucherRef} type="file" accept="image/jpeg,image/png,application/pdf" className="hidden" onChange={(e) => cargarVoucher(e.target.files?.[0])} />
-                {!voucher ? (
-                  <button
-                    type="button"
-                    onClick={() => voucherRef.current?.click()}
-                    className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-plomo-200 px-4 py-6 text-center transition hover:border-slate-400 hover:bg-plomo-50 disabled:cursor-not-allowed disabled:hover:border-plomo-200 disabled:hover:bg-transparent"
-                  >
-                    <Upload size={24} className="text-slate-400" />
-                    <span className="text-sm font-medium text-slate-700">Haga clic para seleccionar el baucher</span>
-                    <span className="text-xs text-slate-400">JPG, PNG o PDF · un archivo · máx. 5 MB</span>
-                  </button>
-                ) : (
-                  <div className="flex flex-col gap-3 rounded-xl border border-plomo-200 bg-plomo-50 p-3 md:flex-row">
-                    <div className="h-40 overflow-hidden rounded-lg border border-plomo-200 bg-surface md:w-56">
-                      {voucher.file.type.startsWith("image/") ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={voucher.url} alt="Vista previa baucher" className="h-full w-full object-contain" />
-                      ) : (
-                        <iframe src={voucher.url} title="Vista previa baucher" className="h-full w-full" />
-                      )}
-                    </div>
-                    <div className="flex flex-1 flex-col justify-between gap-2">
-                      <div>
-                        <p className="break-all text-sm font-medium text-fg">{voucher.file.name}</p>
-                        <p className="text-xs text-plomo-500">{(voucher.file.size / 1048576).toFixed(2)} MB</p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button type="button" size="sm" variant="secondary" onClick={() => voucherRef.current?.click()}>
-                          <Upload size={14} /> Reemplazar
-                        </Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={() => setVoucher(null)}>
-                          <Trash2 size={14} className="text-red-600" /> Eliminar
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         </fieldset>
         {coti && (

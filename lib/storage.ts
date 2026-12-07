@@ -1572,7 +1572,8 @@ export function validarVoucher(file: File): void {
 }
 
 function validarPagoOC(data: Partial<Pick<OrdenCompra, "cuentaOrigenPago" | "voucherMonto" | "caja">>): void {
-  if (!data.cuentaOrigenPago || !(data.cuentaOrigenPago in CUENTAS_ORIGEN_PAGO)) throw new ErpError("Seleccione de qué cuenta se realiza el pago.");
+  // La OC se emite sin datos de pago (Williams 2026-12-07): la cuenta y el baucher los pone Finanzas al pagar
+  if (data.cuentaOrigenPago !== undefined && !(data.cuentaOrigenPago in CUENTAS_ORIGEN_PAGO)) throw new ErpError("Seleccione de qué cuenta se realiza el pago.");
   const errCaja = data.caja !== undefined ? errorCaja(data.caja) : null;
   if (errCaja) throw new ErpError(errCaja);
   if (data.voucherMonto !== undefined && !(data.voucherMonto >= 0)) throw new ErpError("El monto del baucher no puede ser negativo.");
