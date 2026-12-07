@@ -5,7 +5,7 @@ import type { Sesion } from "@/lib/auth";
 import type { ModuloInicio } from "@/lib/inicioModulos";
 import { irA } from "@/lib/navegacion";
 import { useNotificaciones } from "@/lib/notificaciones";
-import { NOMBRE_MODULO_NOTIF, marcarLeidas, useNotifFlujo } from "@/lib/notificacionesFlujo";
+import { NOMBRE_MODULO_NOTIF, abiertoPor, abrirAviso, abrirAvisoCalculado, useNotifFlujo, type NotifFlujo } from "@/lib/notificacionesFlujo";
 
 // Notificaciones en vivo del INICIO (rediseño de Williams, 2026-10-30): siempre visibles, no detrás de la campana.
 // Fuente: tabla notificaciones (avisos del flujo 26W, en vivo por Realtime; RLS: su módulo o asignadas a él).
@@ -22,6 +22,10 @@ interface Aviso {
   nueva: boolean;
   /** Para ordenar (los calculados no tienen fecha: van después de los de la tabla). */
   fecha: string;
+  /** Aviso de la tabla (al abrirlo se registra quién lo abrió). */
+  n?: NotifFlujo;
+  /** Aviso calculado: módulo, para el registro de aperturas. */
+  modulo?: string;
 }
 
 const hace = (iso: string): string => {
@@ -50,10 +54,11 @@ export function NotificacionesEnVivo({ sesion, modulo }: { sesion: Sesion | null
           detalle: (n.tipo === "REQ_ALMACEN"
             ? ["Almacén → Logística", n.mensaje, hace(n.created_at)]
             : [NOMBRE_MODULO_NOTIF[n.modulo] ?? n.modulo, n.codigo_expediente, hace(n.created_at)]
-          ).filter(Boolean).join(" · "),
+          ).concat(abiertoPor(n)).filter(Boolean).join(" · "),
           href: n.href ?? "",
           nueva: !n.leida,
           fecha: n.created_at,
+          n,
         }))
     : [];
   // Avisos calculados: todos, si aún no se corrió el SQL 20261107; si ya está, solo los REQ de Almacén → Logística
@@ -62,14 +67,16 @@ export function NotificacionesEnVivo({ sesion, modulo }: { sesion: Sesion | null
   const calc: Aviso[] = calculadas
     // REQ de Secocha ↔ Almacén de Arequipa: siempre calculados (no tienen aviso en la base)
     .filter((n) => !flujo.disponible || (veReqs && n.clave.startsWith("req:")) || ((modulo === "almacen" || veReqs) && n.clave.startsWith("reqaqp:")))
-    .map((n) => ({ id: n.clave, titulo: n.titulo, detalle: `${n.modulo} · ${n.detalle}`, href: n.href, nueva: true, fecha: "" }));
+    .map((n) => ({ id: n.clave, titulo: n.titulo, detalle: `${n.modulo} · ${n.detalle}`, href: n.href, nueva: true, fecha: "", modulo: n.modulo }));
   const avisos: Aviso[] = [...calc, ...deTabla]
     .sort((a, b) => Number(b.nueva) - Number(a.nueva) || b.fecha.localeCompare(a.fecha))
     .slice(0, MAX);
   const nuevas = avisos.filter((a) => a.nueva).length;
 
   const ir = (a: Aviso) => {
-    if (flujo.disponible && a.nueva && !a.id.includes(":")) void marcarLeidas([a.id]);
+    // Queda registrado quién abrió el aviso (SQL 20270121): los de la tabla y los calculados
+    if (a.n) void abrirAviso(a.n);
+    else void abrirAvisoCalculado(a.id, a.titulo, a.modulo ?? modulo);
     if (a.href) irA(a.href);
   };
 

@@ -176,7 +176,7 @@ export function QuienDescargo({ usuario }: { usuario: string }) {
   const [f, setF] = useState<FiltroAuditoria & { tipo: string }>({ usuario: "", documento: "", desde: "", hasta: "", tipo: "DESCARGAS" });
   const [filas, setFilas] = useState<AuditoriaGD[] | null>(null);
   const [cargando, setCargando] = useState(false);
-  const acciones = f.tipo === "DESCARGAS" ? ["DESCARGAR", "DESCARGA_BLOQUEADA"] : f.tipo === "VISTAS" ? ["VER"] : f.tipo === "ALERTAS" ? ["ACCESO_DENEGADO", "DESCARGA_BLOQUEADA", "ALERTA_INTEGRIDAD"] : undefined;
+  const acciones = f.tipo === "DESCARGAS" ? ["DESCARGAR", "DESCARGA_BLOQUEADA"] : f.tipo === "VISTAS" ? ["VER"] : f.tipo === "ALERTAS" ? ["ACCESO_DENEGADO", "DESCARGA_BLOQUEADA", "ALERTA_INTEGRIDAD"] : f.tipo === "AVISOS" ? ["ABRIR_AVISO", "MARCAR_AVISO_LEIDO"] : undefined;
   const buscar = useCallback(async () => {
     setCargando(true);
     try {
@@ -207,7 +207,7 @@ export function QuienDescargo({ usuario }: { usuario: string }) {
           <Campo label="Usuario">
             <input className={claseInput} value={f.usuario} onChange={(e) => setF({ ...f, usuario: e.target.value })} placeholder="Nombre" onKeyDown={(e) => e.key === "Enter" && buscar()} />
           </Campo>
-          <Campo label="Documento">
+          <Campo label={f.tipo === "AVISOS" ? "Aviso (N° o texto)" : "Documento"}>
             <input className={claseInput} value={f.documento} onChange={(e) => setF({ ...f, documento: e.target.value })} placeholder="Código o nombre" onKeyDown={(e) => e.key === "Enter" && buscar()} />
           </Campo>
           <Campo label="Desde">
@@ -221,6 +221,7 @@ export function QuienDescargo({ usuario }: { usuario: string }) {
               <option value="DESCARGAS">Descargas</option>
               <option value="VISTAS">Vistas</option>
               <option value="ALERTAS">Alertas y accesos denegados</option>
+              <option value="AVISOS">Avisos de la campana abiertos</option>
               <option value="TODO">Todas las acciones</option>
             </select>
           </Campo>

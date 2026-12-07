@@ -10,9 +10,9 @@ import { useEffect, useState } from "react";
 import { createClient } from "./supabase/client";
 import { getVistaSede } from "./storage";
 
-export const MODULOS_NOTIF = ["LOGISTICA", "PRODUCCION", "ALMACEN", "FINANZAS"] as const;
+export const MODULOS_NOTIF = ["LOGISTICA", "PRODUCCION", "ALMACEN", "FINANZAS", "VENTAS"] as const;
 export type ModuloNotif = (typeof MODULOS_NOTIF)[number];
-export const NOMBRE_MODULO_NOTIF: Record<string, string> = { LOGISTICA: "Logística", PRODUCCION: "Producción", ALMACEN: "Almacén", FINANZAS: "Finanzas", VENTAS: "Ventas" };
+export const NOMBRE_MODULO_NOTIF: Record<string, string> = { LOGISTICA: "Logística", PRODUCCION: "Producción", ALMACEN: "Almacén", FINANZAS: "Finanzas", VENTAS: "Comercial", DOCUMENTOS: "Gestión documentaria" };
 
 export interface NotifFlujo {
   id: string;
@@ -30,6 +30,9 @@ export interface NotifFlujo {
   datos?: Record<string, unknown> | null;
   /** Sede del aviso (SQL 20261201_secocha_fase2.sql); sin la columna, undefined. */
   sede_id?: string | null;
+  /** Quién lo abrió primero y cuándo (SQL 20270121); sin la columna, undefined. */
+  leida_por_nombre?: string | null;
+  leida_at?: string | null;
 }
 
 interface Estado {
@@ -47,15 +50,20 @@ const avisar = () => oyentes.forEach((f) => f(estado));
 
 const COLUMNAS = "id,created_at,modulo,tipo,titulo,mensaje,asignado_a,codigo_expediente,fase,href,leida,datos";
 let conSede = true;
+/** Columnas de "quién lo abrió" (SQL 20270121). */
+let conApertura = true;
 
 async function recargar(): Promise<void> {
   const consulta = (cols: string) =>
     createClient().from("notificaciones").select(cols).not("tipo", "is", null).order("created_at", { ascending: false }).limit(LIMITE);
-  let { data, error } = await consulta(conSede ? `${COLUMNAS},sede_id` : COLUMNAS);
-  // Sin la columna sede_id (falta 20261201_secocha_fase2.sql): se lee como antes
-  if (error && conSede && (error.code === "42703" || /sede_id/i.test(error.message))) {
-    conSede = false;
-    ({ data, error } = await consulta(COLUMNAS));
+  const columnas = () => [COLUMNAS, conSede && "sede_id", conApertura && "leida_por_nombre,leida_at"].filter(Boolean).join(",");
+  let { data, error } = await consulta(columnas());
+  // Sin la columna sede_id (falta 20261201_secocha_fase2.sql) o sin leida_por_nombre (falta 20270121): se lee como antes
+  for (let i = 0; i < 2 && error && error.code === "42703"; i++) {
+    if (conApertura && /leida_por_nombre|leida_at/i.test(error.message)) conApertura = false;
+    else if (conSede && /sede_id/i.test(error.message)) conSede = false;
+    else break;
+    ({ data, error } = await consulta(columnas()));
   }
   // REQ de Almacén: abren Tesorería > NUEVOS REQ (el SQL 20261117 guarda solo /dashboard/compras)
   const items = ((data ?? []) as unknown as NotifFlujo[]).map((n) => (n.tipo === "REQ_ALMACEN" ? { ...n, href: "/dashboard/compras?tab=nuevos" } : n));
@@ -110,10 +118,40 @@ export const reqsConAviso = (items: NotifFlujo[]): Set<string> =>
 
 export async function marcarLeidas(ids: string[]): Promise<void> {
   if (!ids.length) return;
-  // Se marca en pantalla al instante; la base confirma y Realtime recarga
+  // Se marca en pantalla al instante; la base confirma (y desde el SQL 20270121 registra quién lo hizo) y Realtime recarga
   const set = new Set(ids);
   estado = { ...estado, items: estado.items.map((n) => (set.has(n.id) ? { ...n, leida: true } : n)) };
   avisar();
   const { error } = await createClient().rpc("marcar_notificaciones_leidas", { p_ids: ids });
   if (error) void recargar();
 }
+
+/**
+ * Abrir un aviso de la tabla: lo deja leído para todo el módulo y registra QUIÉN lo abrió (persona, cuenta,
+ * fecha y hora) en notificaciones_aperturas y en el audit_log de Gestión Documentaria (SQL 20270121).
+ * Cada apertura queda registrada, también si el aviso ya lo había abierto otra persona.
+ * Sin ese SQL, solo se marca como leído (como antes).
+ */
+export async function abrirAviso(n: NotifFlujo): Promise<void> {
+  if (!n.leida) {
+    estado = { ...estado, items: estado.items.map((x) => (x.id === n.id ? { ...x, leida: true } : x)) };
+    avisar();
+  }
+  const { error } = await createClient().rpc("registrar_apertura_aviso", { p_id: n.id });
+  if (error) {
+    if (!n.leida) await marcarLeidas([n.id]);
+    else console.warn("No se registró la apertura del aviso (¿falta correr 20270121_avisos_modulo_aperturas.sql?)", error.message);
+  }
+}
+
+/** Abrir un aviso calculado en pantalla (stock, facturas, REQ…): solo registra quién lo abrió (SQL 20270121). */
+export async function abrirAvisoCalculado(clave: string, titulo: string, modulo: string): Promise<void> {
+  const { error } = await createClient().rpc("registrar_apertura_aviso", { p_clave: clave, p_titulo: titulo, p_modulo: modulo });
+  if (error) console.warn("No se registró la apertura del aviso (¿falta correr 20270121_avisos_modulo_aperturas.sql?)", error.message);
+}
+
+/** "Abierto por Ana Pérez · 07/12 09:50" para avisos ya leídos (SQL 20270121). */
+export const abiertoPor = (n: NotifFlujo): string =>
+  n.leida && n.leida_por_nombre
+    ? `Abierto por ${n.leida_por_nombre}${n.leida_at ? ` · ${new Date(n.leida_at).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" })}` : ""}`
+    : "";
