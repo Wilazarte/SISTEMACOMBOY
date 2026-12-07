@@ -302,17 +302,32 @@ export function nivelDeAccion(sesion: Sesion | null, modulo: ModuloInicio, slug:
   return "edicion";
 }
 
-/** Nivel del submódulo cuya pantalla es la ruta actual ("edicion" si la ruta no es de ningún submódulo). */
-export function nivelDeRuta(sesion: Sesion | null, ruta: string): string {
+/**
+ * Nivel del submódulo cuya pantalla es la ruta actual. Mira también el ?tab= de la URL: varias funciones comparten
+ * /dashboard/compras y se distinguen por su pestaña. Gana la coincidencia más específica; sin coincidencia = "edicion".
+ */
+export function nivelDeRuta(sesion: Sesion | null, ruta: string, search = ""): string {
   if (!sesion) return "edicion";
   const pura = (ruta.split("?")[0] ?? "").replace(/\/$/, "");
+  const actual = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);
+  let mejor: { puntos: number; nivel: string } | null = null;
   for (const modulo of Object.keys(CLAVES_ACCESO) as ModuloInicio[]) {
-    for (const a of ACCIONES_INICIO[modulo as Exclude<ModuloInicio, "soporte">] ?? []) {
-      const base = (a.destino.split("?")[0] ?? "").replace(/\/$/, "");
-      if (base && (pura === base || pura.startsWith(`${base}/`))) return nivelDeAccion(sesion, modulo, a.slug);
+    if (modulo === "soporte") continue;
+    for (const a of ACCIONES_INICIO[modulo] ?? []) {
+      const [dBase = "", dQuery = ""] = a.destino.split("?");
+      const base = dBase.replace(/\/$/, "");
+      if (!base || !(pura === base || pura.startsWith(`${base}/`))) continue;
+      let puntos = 0;
+      let coincide = true;
+      new URLSearchParams(dQuery).forEach((valor, clave) => {
+        if (actual.get(clave) === valor) puntos += 1;
+        else coincide = false;
+      });
+      if (!coincide) continue;
+      if (!mejor || puntos > mejor.puntos) mejor = { puntos, nivel: nivelDeAccion(sesion, modulo, a.slug) };
     }
   }
-  return "edicion";
+  return mejor?.nivel ?? "edicion";
 }
 
 export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio): AccionInicio[] {

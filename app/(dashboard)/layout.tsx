@@ -93,7 +93,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const ir = useIr();
   const { sesion, listo } = useSesion();
   // Solo lectura por submódulo (Soporte › Accesos): la pantalla se muestra pero no se puede cambiar
-  const soloLectura = nivelDeRuta(sesion, path ?? "") === "lectura";
+  const [queryUrl, setQueryUrl] = useState("");
+  useEffect(() => {
+    const leer = () => setQueryUrl(window.location.search);
+    leer();
+    window.addEventListener("popstate", leer);
+    return () => window.removeEventListener("popstate", leer);
+  }, [path]);
+  const soloLectura = nivelDeRuta(sesion, path ?? "", queryUrl) === "lectura";
   const datos = useDatos(!!sesion);
   const prefs = usePrefs();
   const notifs = useNotificaciones(sesion);
