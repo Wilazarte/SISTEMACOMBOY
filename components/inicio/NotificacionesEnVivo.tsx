@@ -41,11 +41,14 @@ export function NotificacionesEnVivo({ sesion, modulo }: { sesion: Sesion | null
     ? flujo.items
         // SOPORTE ve todos; cada módulo, los suyos (RLS ya filtra; esto ordena lo que ve SOPORTE en otros INICIO)
         .filter((n) => modulo === "soporte" || n.modulo === clave)
+        // Los REQ de Almacén los revisa Logística desde el 2026-12-07 (arquitectura de 4 módulos): la base aún los avisa a
+        // FINANZAS (SQL 20261117), pero en el INICIO de Finanzas ya no se muestran; Logística los ve calculados (abajo)
+        .filter((n) => !(modulo === "finanzas" && n.tipo === "REQ_ALMACEN"))
         .map((n) => ({
           id: n.id,
           titulo: n.titulo,
           detalle: (n.tipo === "REQ_ALMACEN"
-            ? ["Almacén → Tesorería", n.mensaje, hace(n.created_at)]
+            ? ["Almacén → Logística", n.mensaje, hace(n.created_at)]
             : [NOMBRE_MODULO_NOTIF[n.modulo] ?? n.modulo, n.codigo_expediente, hace(n.created_at)]
           ).filter(Boolean).join(" · "),
           href: n.href ?? "",
@@ -53,9 +56,9 @@ export function NotificacionesEnVivo({ sesion, modulo }: { sesion: Sesion | null
           fecha: n.created_at,
         }))
     : [];
-  // Avisos calculados: todos, si aún no se corrió el SQL 20261107; si ya está, solo los REQ de Almacén → Tesorería
-  // que la base todavía no avisó (sin el SQL 20261117), para que Finanzas siempre vea cada REQ pendiente.
-  const veReqs = modulo === "finanzas" || modulo === "soporte";
+  // Avisos calculados: todos, si aún no se corrió el SQL 20261107; si ya está, solo los REQ de Almacén → Logística
+  // que la base todavía no avisó, para que Logística (quien los revisa desde 2026-12-07) siempre vea cada REQ pendiente.
+  const veReqs = modulo === "logistica" || modulo === "soporte";
   const calc: Aviso[] = calculadas
     // REQ de Secocha ↔ Almacén de Arequipa: siempre calculados (no tienen aviso en la base)
     .filter((n) => !flujo.disponible || (veReqs && n.clave.startsWith("req:")) || ((modulo === "almacen" || veReqs) && n.clave.startsWith("reqaqp:")))

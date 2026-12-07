@@ -4,6 +4,7 @@
 // =====================================================================
 
 import { HOME_PERFIL, RUTA_NO_AUTORIZADO, esSoporteReal, homePlantaDe, isAdmin, perfilPlanta, permisosPlanta } from "./permisosPlanta";
+import { esRutaErpComercial, rutaEnSuModulo } from "./modulosERP";
 
 /** Roles con permisos definidos en el ERP. Cualquier otro rol de la tabla perfiles se trata como solo lectura. */
 export type RolAuth = "creador" | "tesoreria" | "almacen" | "planilla" | "gerencia" | "sucursal" | "ventas";
@@ -61,8 +62,9 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   if (ruta === "/soporte" || ruta.startsWith("/soporte/")) return esSoporteReal(sesion);
   // Módulo Creador: por rol, no por módulos (gerencia tiene "*" pero no debe entrar)
   if (ruta === RUTA_CREADOR || ruta.startsWith(`${RUTA_CREADOR}/`)) return puedeEditarAsistencia(sesion);
-  // Accesos al sistema (cuentas por persona, 2026-12-05): solo SOPORTE
-  if (ruta === "/dashboard/accesos" || ruta.startsWith("/dashboard/accesos/")) return isAdmin(sesion);
+  // Accesos al sistema (cuentas por persona, 2026-12-05): solo SOPORTE real. El administrador de Secocha ve todo el ERP
+  // en modo Secocha, pero no administra cuentas (regla ADMIN = solo SOPORTE, auditoría 2026-12-07)
+  if (ruta === "/dashboard/accesos" || ruta.startsWith("/dashboard/accesos/")) return esSoporteReal(sesion);
   // Producción: también Almacén (registra las órdenes de producción y el QC)
   if (ruta === RUTA_PRODUCCION || ruta.startsWith(`${RUTA_PRODUCCION}/`)) if (sesion.rol === "almacen") return true;
   if (ruta === RUTA_NO_AUTORIZADO) return true;
@@ -74,10 +76,15 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // GERENCIA es visor (pedido de Williams, 2026-10-29): solo su Dashboard Gerencia, ningún módulo;
   // las reuniones y el chat grupal están dentro de /gerencia
   if (sesion.rol === "gerencia") return ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`);
+  // Arquitectura de 4 módulos (Williams 2026-12-07): las pantallas del módulo asignado al usuario (Comercial, Logística
+  // con Almacén, Producción o Finanzas) se abren aunque su perfil antiguo no las tenga en perfiles.modulos
+  if (rutaEnSuModulo(sesion, ruta)) return true;
   // Dashboard Gerencia: además de GERENCIA (arriba), solo SOPORTE
   if (ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`)) return isAdmin(sesion);
   // Expedientes 26W (/erp/lotes, /erp/expediente/…): el flujo pasa por las 4 áreas de la planta; cada una actúa solo en sus fases.
   // VENTAS no participa del flujo de fabricación (Williams, 2026-11-16: módulo propio solo de ventas)
+  // ERP Comercial (/erp/crm, /erp/competencia, /erp/whatsapp…): es del módulo Comercial (regla de arriba) y de SOPORTE
+  if (esRutaErpComercial(ruta)) return isAdmin(sesion);
   if (ruta === RUTA_ERP || ruta.startsWith(`${RUTA_ERP}/`)) {
     const p = perfilPlanta(sesion);
     return !!p && p !== "gerencia" && p !== "ventas";
