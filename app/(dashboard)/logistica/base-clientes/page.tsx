@@ -1,10 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { Clientes } from "@/app/(dashboard)/dashboard/ventas/maestros";
-import { useCargaCondiciones } from "@/app/(dashboard)/dashboard/ventas/comun";
-
-/** Logística · Base de clientes (la misma de Ventas; compartida Arequipa + Secocha). */
-export default function BaseClientesPage() {
-  useCargaCondiciones();
-  return <Clientes logistica />;
+// La base de clientes pasó a Comercial (2026-12-07). Este enlace antiguo sigue funcionando.
+export default function BaseClientesRedirect() {
+  redirect("/ventas/base-clientes");
 }
