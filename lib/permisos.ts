@@ -81,6 +81,8 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   if (sesion.rol === "gerencia") return ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`);
   // Arquitectura de 4 módulos (Williams 2026-12-07): las pantallas del módulo asignado al usuario (Comercial, Logística
   // con Almacén, Producción o Finanzas) se abren aunque su perfil antiguo no las tenga en perfiles.modulos
+  // Planilla es parte de Finanzas pero no ve pagos a proveedores ni costos (solo su INICIO /finanzas y Planilla)
+  if (sesion.rol === "planilla" && ruta.startsWith("/finanzas/") && /^\/finanzas\/(pagos-oc|programacion-pagos|costos-produccion)/.test(ruta)) return false;
   if (rutaEnSuModulo(sesion, ruta)) return true;
   // Dashboard Gerencia: además de GERENCIA (arriba), solo SOPORTE
   if (ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`)) return isAdmin(sesion);

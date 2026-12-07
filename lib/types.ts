@@ -211,6 +211,8 @@ export interface OrdenCompra {
   recepciones?: RecepcionOC[];
   /** Almacén cerró la recepción con faltante (lo que no llegó ya no se espera). */
   recepcionCerrada?: { fecha: string; motivo: string; persona?: string };
+  /** Finanzas programó la fecha de pago (Programación de pagos, fase 3). Sin esto se usa la forma de pago. */
+  pagoProgramado?: { fecha: string; nota?: string; persona?: string };
 }
 
 /** Una entrega recibida en Almacén contra una OC. */

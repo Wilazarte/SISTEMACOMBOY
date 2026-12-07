@@ -155,6 +155,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "pago-bancarizacion", label: "Pagar OC y Bancarización · Fase 5", grupo: EXP, destino: LOTES, fase: 5 },
 
     { slug: "solicitudes-pago", label: "Solicitudes de pago (OC de Logística por pagar)", grupo: "Pagos", destino: "/finanzas/pagos-oc" },
+    { slug: "programacion-pagos", label: "Programación de pagos (calendario de OC por pagar)", grupo: "Pagos", destino: "/finanzas/programacion-pagos" },
     { slug: "ordenes-oc-os", label: "Pagar OC / OS (bancarizar voucher)", grupo: "Pagos", destino: `${C}?tab=ordenes` },
     { slug: "facturas", label: "Facturas · Pagar proveedor (CxP)", grupo: "Pagos", destino: `${C}?tab=facturas` },
     { slug: "registrar-gasto", label: "Registrar gasto (Cajas)", grupo: "Pagos", destino: `${C}?tab=registrar` },

@@ -52,7 +52,6 @@ export const FUNCIONES_NUEVAS: FuncionNueva[] = [
   { slug: "documentos-fabricacion", modulo: "produccion", grupo: "Documentos técnicos", titulo: "Documentos de fabricación", descripcion: "Planos y lista de piezas por modelo, con versión vigente.", beneficio: "Se fabrica siempre con el plano correcto." },
 
   // ---------------- FINANZAS ----------------
-  { slug: "programacion-pagos", modulo: "finanzas", grupo: "Pagos", titulo: "Programación de pagos", descripcion: "Calendario semanal de las OC por pagar según su forma de pago y la caja disponible.", beneficio: "Paga a tiempo sin quedarse sin caja.", conecta: "Logística (OC)" },
   { slug: "conciliacion-bancaria", modulo: "finanzas", grupo: "Contabilidad", titulo: "Conciliación bancaria", descripcion: "Cruce del estado de cuenta del banco con los pagos y cobros del sistema.", beneficio: "Encuentra diferencias el mismo mes." },
   { slug: "cierre-mensual", modulo: "finanzas", grupo: "Contabilidad", titulo: "Cierre contable mensual", descripcion: "Lista de pasos del cierre (cajas, compras, ventas, planilla, IGV) con responsable y fecha.", beneficio: "Cierres completos y a tiempo." },
   { slug: "calendario-tributario", modulo: "finanzas", grupo: "Impuestos y declaraciones", titulo: "Calendario tributario", descripcion: "Vencimientos de SUNAT según el último dígito del RUC con avisos previos.", beneficio: "Evita multas por declarar tarde." },

@@ -1924,6 +1924,33 @@ export function bancarizarOC(ocId: string, b: Bancarizacion, rol: Rol): OrdenCom
 }
 
 // ---------------------------------------------------------------------
+// Programación de pagos (fase 3, Williams 2026-12-07): fecha en que Finanzas pagará cada OC
+// ---------------------------------------------------------------------
+
+const DIAS_FORMA_PAGO: Record<string, number> = { CONTADO: 0, "ADELANTO 50%": 0, "CREDITO 15 DIAS": 15, "CREDITO 30 DIAS": 30, "CREDITO 60 DIAS": 60 };
+
+/** Vencimiento según la forma de pago de la OC (contado = el día de la OC). */
+export const vencimientoOC = (oc: OrdenCompra): string => sumarDias(oc.fecha, DIAS_FORMA_PAGO[String(oc.formaPago)] ?? 0);
+
+/** Fecha en que se pagará: la que programó Finanzas o, si no, el vencimiento por forma de pago. */
+export const fechaPagoOC = (oc: OrdenCompra): string => oc.pagoProgramado?.fecha ?? vencimientoOC(oc);
+
+/** Finanzas programa (o reprograma) el pago de una OC por pagar. No paga ni mueve cajas. */
+export function programarPagoOC(ocId: string, fecha: string, nota: string, rol: Rol): void {
+  if (!puede(rol, "fac.pagar")) throw new ErpError("Solo Finanzas programa los pagos.");
+  const oc = getOrdenes().find((o) => o.id === ocId);
+  if (!oc) throw new ErpError("OC no encontrada.");
+  if (oc.estado !== "EMITIDA" || oc.bancarizacion) throw new ErpError(`La ${oc.numero} ya está pagada.`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new ErpError("Indique la fecha de pago.");
+  const { persona } = personaActual();
+  actualizarOC(ocId, (o) => ({
+    ...o,
+    pagoProgramado: { fecha, ...(nota.trim() ? { nota: nota.trim() } : {}), ...(persona ? { persona } : {}) },
+    historial: [...o.historial, evento(rol, o.pagoProgramado ? "Pago reprogramado" : "Pago programado", `${fechaPE(fecha)}${nota.trim() ? ` · ${nota.trim()}` : ""}`)],
+  }));
+}
+
+// ---------------------------------------------------------------------
 // Guía de transporte de compras de fuera de Arequipa (Logística › Seguimiento, Williams 2026-12-07)
 // ---------------------------------------------------------------------
 
