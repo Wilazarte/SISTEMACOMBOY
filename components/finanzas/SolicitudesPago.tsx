@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, Clock, FileText, Wallet } from "lucide-react";
 import { ErpStatsCard, ErpTable, ErpTd } from "@/components/erp";
-import { KEYS, fechaPE, soles, useStore } from "@/lib/storage";
+import { KEYS, estadoRecepcionOC, fechaPE, soles, useStore } from "@/lib/storage";
 import { irA } from "@/lib/navegacion";
 import type { OrdenCompra } from "@/lib/types";
 import { responsableDe } from "@/lib/quien";
@@ -21,6 +21,8 @@ const diasDesde = (iso: string): number => {
   const t = Date.parse(iso.slice(0, 10));
   return Number.isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86_400_000));
 };
+
+const TEXTO_RECEPCION = { SIN_RECEPCION: "Por llegar", PARCIAL: "Parcial", COMPLETA: "Completa", CERRADA_CON_FALTANTE: "Cerrada con faltante" } as const;
 
 const emitidaPor = (o: OrdenCompra): string => responsableDe(o.historial?.[0]) ?? "-";
 
@@ -72,7 +74,7 @@ export function SolicitudesPago({ modo }: { modo: "finanzas" | "logistica" }) {
 
       <ErpTable
         tarjetas
-        head={["OC", "Fecha", "Proveedor", "RUC", "Forma de pago", "Total", vista === "pendientes" ? "Días esperando" : "Pagada", "Emitida por", ...(modo === "finanzas" && vista === "pendientes" ? ["Acción"] : [])]}
+        head={["OC", "Fecha", "Proveedor", "RUC", "Forma de pago", "Total", vista === "pendientes" ? "Días esperando" : "Pagada", "Emitida por", "Recepción en almacén", ...(modo === "finanzas" && vista === "pendientes" ? ["Acción"] : [])]}
         empty={lista.length === 0}
         vacio={vista === "pendientes" ? "No hay OC por pagar." : "Aún no hay OC pagadas."}
       >
@@ -90,6 +92,7 @@ export function SolicitudesPago({ modo }: { modo: "finanzas" | "logistica" }) {
                 {vista === "pendientes" ? `${dias} día${dias === 1 ? "" : "s"}` : fechaPE(o.bancarizacion?.fecha ?? o.fecha)}
               </ErpTd>
               <ErpTd>{emitidaPor(o)}</ErpTd>
+              <ErpTd>{TEXTO_RECEPCION[estadoRecepcionOC(o)]}</ErpTd>
               {modo === "finanzas" && vista === "pendientes" && (
                 <ErpTd>
                   <button type="button" onClick={pagar} className="inline-flex items-center gap-1.5 rounded-lg grad-azul px-3 py-1 text-[12px] font-bold text-white">

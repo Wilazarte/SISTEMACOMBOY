@@ -28,6 +28,9 @@ import {
   observarIngreso,
   puede,
   registrarIngresoAlmacen,
+  cerrarRecepcionOC,
+  estadoRecepcionOC,
+  lineasRecepcionOC,
   sedeIngresoOC,
   soles,
   uid,
@@ -644,12 +647,28 @@ function RegistrarIngreso({ rol, stock, ordenes }: { rol: Rol; stock: StockItem[
       }),
     );
 
+  const [cerrarMotivo, setCerrarMotivo] = useState<string | null>(null);
+  const ocElegida = ordenes.find((o) => o.id === ocId);
+  const lineasOC = ocElegida ? lineasRecepcionOC(ocElegida) : [];
+  const parcial = ocElegida ? estadoRecepcionOC(ocElegida) === "PARCIAL" : false;
+
+  // Recepción contra la OC (fase 3): carga solo lo PENDIENTE de cada línea; si llegó menos, se corrige la cantidad
   const elegirOC = (id: string) => {
     setOcId(id);
     const oc = ordenes.find((o) => o.id === id);
     if (!oc) return;
     if (!sede) setSede(sedeIngresoOC(oc));
-    setFilas(oc.items.map((i) => ({ id: uid(), nombre: i.nombre.toUpperCase(), unidad: i.unidad, cantidad: String(i.cantidad) })));
+    const pend = lineasRecepcionOC(oc).filter((l) => l.pendiente > 0);
+    setFilas(pend.map((l) => ({ id: uid(), nombre: l.nombre.toUpperCase(), unidad: l.unidad, cantidad: String(l.pendiente) })));
+  };
+
+  const cerrarFaltante = () => {
+    if (!ocElegida || cerrarMotivo === null) return;
+    if (ejecutar(() => cerrarRecepcionOC(ocElegida.id, cerrarMotivo, rol), `Recepción de la ${ocElegida.numero} cerrada con faltante`)) {
+      setCerrarMotivo(null);
+      setOcId("");
+      setFilas([filaIngreso()]);
+    }
   };
 
   const guardar = () => {
@@ -686,12 +705,42 @@ function RegistrarIngreso({ rol, stock, ordenes }: { rol: Rol; stock: StockItem[
               <Select value={sede} onChange={(e) => setSede(e.target.value)} placeholder="Seleccione…" options={sedes.map((s) => ({ value: s, label: s }))} />
             </Field>
             <Field label="Orden de compra" hint="Opcional: carga sus productos">
-              <Select value={ocId} onChange={(e) => elegirOC(e.target.value)} placeholder="Sin OC" options={ocs.map((o) => ({ value: o.id, label: `${o.numero} · ${o.proveedor}` }))} />
+              <Select value={ocId} onChange={(e) => elegirOC(e.target.value)} placeholder="Sin OC" options={ocs.map((o) => ({ value: o.id, label: `${o.numero} · ${o.proveedor}${estadoRecepcionOC(o) === "PARCIAL" ? " · PARCIAL" : ""}` }))} />
             </Field>
             <Field label="Lote / guía del proveedor">
               <Input value={lote} onChange={(e) => setLote(e.target.value)} placeholder="Opcional" />
             </Field>
           </div>
+
+          {ocElegida && (
+            <div className="rounded-lg border border-plomo-200 p-3">
+              <p className="mb-2 text-xs font-semibold uppercase text-plomo-600">
+                Recepción contra la {ocElegida.numero} · {parcial ? "parcial: llegó una parte" : (ocElegida.recepciones?.length ?? 0) === 0 ? "primera entrega" : "completa"}
+              </p>
+              <Table head={["Producto", "Pedido", "Recibido", "Pendiente"]} empty={lineasOC.length === 0}>
+                {lineasOC.map((l) => (
+                  <tr key={l.nombre}>
+                    <Td className="font-semibold text-fg">{l.nombre}</Td>
+                    <Td>
+                      {l.pedido} {l.unidad}
+                    </Td>
+                    <Td>{l.recibido}</Td>
+                    <Td className={l.pendiente > 0 ? "font-semibold text-rojo" : ""}>{l.pendiente}</Td>
+                  </tr>
+                ))}
+              </Table>
+              <p className="mt-2 text-xs text-plomo-500">
+                Escriba lo que realmente llegó. Si llega menos, la OC queda parcial y aparece de nuevo para la siguiente entrega. No se puede recibir más de lo pendiente.
+              </p>
+              {parcial && (
+                <div className="mt-2 flex justify-end">
+                  <Button variant="danger" size="sm" onClick={() => setCerrarMotivo("")}>
+                    Cerrar con faltante (ya no llegará)
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
 
           <datalist id="productos-ingreso">
             {productos.map((p) => (
@@ -735,6 +784,23 @@ function RegistrarIngreso({ rol, stock, ordenes }: { rol: Rol; stock: StockItem[
         </div>
       </Card>
       )}
+
+      <Modal open={cerrarMotivo !== null} onClose={() => setCerrarMotivo(null)} title={`Cerrar recepción con faltante · ${ocElegida?.numero ?? ""}`}>
+        <div className="space-y-3">
+          <p className="text-sm text-plomo-600">Lo que falta ya no se esperará. Queda en el historial de la OC con su nombre y el motivo.</p>
+          <Field label="Motivo *">
+            <Textarea value={cerrarMotivo ?? ""} onChange={(e) => setCerrarMotivo(e.target.value)} placeholder="Ej. El proveedor no tiene stock de 2 pernos; se compran en otra OC" />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setCerrarMotivo(null)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" onClick={cerrarFaltante}>
+              Cerrar recepción
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <Card>
         <CardHeader title="Últimos ingresos" subtitle="Movimientos de ingreso del kardex" />

@@ -207,6 +207,19 @@ export interface OrdenCompra {
   fotosGuia?: FotoGuia[];
   /** Compra de fuera de Arequipa: guía de la agencia de transporte (Logística › Seguimiento, Williams 2026-12-07). */
   transporte?: TransporteCompra;
+  /** Recepciones de Almacén contra esta OC (fase 3, 2026-12-07): puede llegar en varias entregas. */
+  recepciones?: RecepcionOC[];
+  /** Almacén cerró la recepción con faltante (lo que no llegó ya no se espera). */
+  recepcionCerrada?: { fecha: string; motivo: string; persona?: string };
+}
+
+/** Una entrega recibida en Almacén contra una OC. */
+export interface RecepcionOC {
+  fecha: string;
+  sede: string;
+  lote?: string;
+  persona?: string;
+  items: { nombre: string; unidad: string; cantidad: number; productoId?: string }[];
 }
 
 /**
