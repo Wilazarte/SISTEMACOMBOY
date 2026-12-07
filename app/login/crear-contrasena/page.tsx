@@ -43,6 +43,8 @@ export default function CrearContrasenaPage() {
         window.history.replaceState(null, "", window.location.pathname);
         const { data } = await sb.auth.getUser();
         if (!data.user) {
+          // Sin token ni error de Supabase: el enlace llegó incompleto o ya se usó (correo o antivirus lo abrieron antes).
+          setError(access_token || code ? "" : "El enlace llegó incompleto o ya se usó. Abra el último enlace del correo, en este mismo navegador.");
           setEstado("sin-enlace");
           return;
         }
@@ -134,7 +136,7 @@ export default function CrearContrasenaPage() {
 }
 
 function traducir(m: string): string {
-  if (/expired|invalid|otp/i.test(m)) return "El enlace no es válido o ya venció.";
+  if (/expired|invalid|otp/i.test(m)) return "El enlace no es válido o ya venció. Cada enlace sirve una sola vez.";
   if (/same.*password|different from the old/i.test(m)) return "Use una contraseña distinta de la anterior.";
   if (/weak|short|at least/i.test(m)) return "La contraseña es muy débil: use al menos 8 caracteres con letras y números.";
   return m;
