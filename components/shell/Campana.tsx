@@ -5,7 +5,7 @@ import { Bell, BellOff, Boxes, ClipboardList, Factory, FolderOpen, Laptop, Packa
 import { cn } from "@/components/ui";
 import { useSesion } from "@/lib/auth";
 import type { Notificacion, TipoNotif } from "@/lib/notificaciones";
-import { MODULOS_NOTIF, NOMBRE_MODULO_NOTIF, marcarLeidas, useNotifFlujo, type NotifFlujo } from "@/lib/notificacionesFlujo";
+import { MODULOS_NOTIF, NOMBRE_MODULO_NOTIF, abiertoPor, abrirAviso, abrirAvisoCalculado, marcarLeidas, useNotifFlujo, type NotifFlujo } from "@/lib/notificacionesFlujo";
 import { perfilPlanta } from "@/lib/permisosPlanta";
 import { guardarPrefs } from "@/lib/preferencias";
 import { useIr } from "./ir";
@@ -13,11 +13,13 @@ import { useIr } from "./ir";
 const ICONO: Record<TipoNotif, LucideIcon> = { despacho: Truck, requerimiento: ClipboardList, factura: Receipt, qc: PackageCheck, stock: Boxes, sucursal: Store, producto: PackagePlus, expediente: FolderOpen, activo: Laptop };
 const ICONO_MODULO: Record<string, LucideIcon> = { LOGISTICA: Truck, PRODUCCION: Factory, ALMACEN: Boxes, FINANZAS: Wallet };
 
-type Pestana = "TODOS" | (typeof MODULOS_NOTIF)[number];
+type Pestana = string;
 
 /**
  * Campana: avisos calculados en vivo ("vistas" en las preferencias) + avisos del flujo v3.0 guardados en la tabla
- * notificaciones (leída en la base). Cuenta lo no leído asignado al usuario o a su módulo; SOPORTE ve todo, por pestañas.
+ * notificaciones (leída en la base). Los avisos van al MÓDULO en general (principal y adicionales del usuario) y
+ * cada apertura queda registrada con la persona que lo abrió (SQL 20270121, gestión documentaria). Con más de un
+ * módulo (o SOPORTE) hay pestañas por módulo.
  */
 export function Campana({ notifs, vistas }: { notifs: Notificacion[]; vistas: string[] }) {
   const ir = useIr();
@@ -32,6 +34,9 @@ export function Campana({ notifs, vistas }: { notifs: Notificacion[]; vistas: st
   const sinLeer = flujo.items.filter((n) => !n.leida);
   const nuevas = notifs.filter((n) => !visto.has(n.clave)).length + sinLeer.length;
   const delFlujo = pestana === "TODOS" ? flujo.items : flujo.items.filter((n) => n.modulo === pestana);
+  // Pestañas: SOPORTE ve todos los módulos; los demás, los módulos de sus avisos (principal + adicionales)
+  const modulosAvisos = soporte ? [...MODULOS_NOTIF] : Array.from(new Set(flujo.items.map((n) => n.modulo)));
+  const conPestanas = flujo.disponible && (soporte || modulosAvisos.length > 1);
   const calculados = pestana === "TODOS" ? notifs : [];
 
   useEffect(() => {
@@ -84,9 +89,9 @@ export function Campana({ notifs, vistas }: { notifs: Notificacion[]; vistas: st
               </button>
             )}
           </div>
-          {soporte && flujo.disponible && (
+          {conPestanas && (
             <div className="flex gap-1 overflow-x-auto border-b border-plomo-200 px-3 py-2" role="tablist" aria-label="Notificaciones por módulo">
-              {(["TODOS", ...MODULOS_NOTIF] as Pestana[]).map((m) => {
+              {["TODOS", ...modulosAvisos].map((m) => {
                 const n = m === "TODOS" ? sinLeer.length : sinLeer.filter((x) => x.modulo === m).length;
                 return (
                   <button
@@ -96,7 +101,7 @@ export function Campana({ notifs, vistas }: { notifs: Notificacion[]; vistas: st
                     onClick={() => setPestana(m)}
                     className={cn("shrink-0 rounded-md px-2 py-1 text-[12px] font-semibold transition", pestana === m ? "grad-azul" : "text-fg-2 hover:bg-plomo-50")}
                   >
-                    {m === "TODOS" ? "Todos" : NOMBRE_MODULO_NOTIF[m]}
+                    {m === "TODOS" ? "Todos" : NOMBRE_MODULO_NOTIF[m] ?? m}
                     {n > 0 && <span className="ml-1 opacity-80">({n})</span>}
                   </button>
                 );
@@ -109,7 +114,7 @@ export function Campana({ notifs, vistas }: { notifs: Notificacion[]; vistas: st
                 key={n.id}
                 n={n}
                 onAbrir={() => {
-                  if (!n.leida) void marcarLeidas([n.id]);
+                  void abrirAviso(n);
                   setAbierta(false);
                   if (n.href) ir(n.href);
                 }}
@@ -128,6 +133,7 @@ export function Campana({ notifs, vistas }: { notifs: Notificacion[]; vistas: st
                     key={n.clave}
                     onClick={() => {
                       marcar([n.clave]);
+                      void abrirAvisoCalculado(n.clave, n.titulo, n.modulo);
                       setAbierta(false);
                       ir(n.href);
                     }}
@@ -164,8 +170,9 @@ function ItemFlujo({ n, onAbrir }: { n: NotifFlujo; onAbrir: () => void }) {
       <span className="min-w-0 flex-1">
         <span className={cn("block text-[13px] leading-snug", n.leida ? "font-medium text-fg-2" : "font-semibold text-fg")}>{n.titulo}</span>
         {n.mensaje && <span className="mt-0.5 block truncate text-xs text-plomo-500">{n.mensaje}</span>}
+        {abiertoPor(n) && <span className="mt-0.5 block truncate text-[11px] font-medium text-fg-2">{abiertoPor(n)}</span>}
         <span className="mt-0.5 block text-[11px] text-plomo-500">
-          <span className="font-semibold text-[#00f2fe]">Flujo v3.0</span>{n.fase ? ` · fase ${n.fase}` : ""} · para {NOMBRE_MODULO_NOTIF[n.modulo] ?? n.modulo} · {new Date(n.created_at).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" })}
+          {n.fase ? <><span className="font-semibold text-[#00f2fe]">Flujo v3.0</span> · fase {n.fase} · </> : ""}para {NOMBRE_MODULO_NOTIF[n.modulo] ?? n.modulo} · {new Date(n.created_at).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" })}
         </span>
       </span>
       {!n.leida && <span className="mt-2 h-2 w-2 shrink-0 rounded-full grad-fuego ring-[3px] ring-[#ff2a5f]/20" aria-label="Sin leer" />}

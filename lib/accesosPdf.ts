@@ -101,11 +101,19 @@ ${POLITICAS}
 </body></html>`;
 }
 
-/** Abre el formulario en una ventana para imprimir / guardar como PDF. */
+/**
+ * Imprime el formulario (o "Guardar como PDF") sin abrir otra ventana: se dibuja en un marco oculto de la
+ * misma página, así el navegador no lo bloquea como ventana emergente (Williams 2026-12-07). El HTML llama
+ * a window.print() al cargar, dentro del marco.
+ */
 export function imprimirFormularioAcceso(a: AccesoSistema): void {
-  const w = window.open("", "_blank");
-  if (!w) throw new Error("El navegador bloqueó la ventana. Permita las ventanas emergentes para imprimir.");
-  w.document.open();
-  w.document.write(htmlFormularioAcceso(a));
-  w.document.close();
+  document.getElementById("marco-formulario-acceso")?.remove();
+  const f = document.createElement("iframe");
+  f.id = "marco-formulario-acceso";
+  f.title = `Formulario de acceso ${a.nombre_completo}`;
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  f.srcdoc = htmlFormularioAcceso(a);
+  document.body.appendChild(f);
+  // se quita después: el diálogo de impresión puede seguir abierto un rato
+  setTimeout(() => f.remove(), 120_000);
 }

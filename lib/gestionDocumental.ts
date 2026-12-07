@@ -460,6 +460,8 @@ export const ACCION_TEXTO: Record<string, string> = {
   CONSULTAR_AUDITORIA: "Consultó auditoría",
   EXPORTAR_REPORTE: "Exportó reporte",
   CONSULTAR_HISTORIA: "Consultó trazabilidad de proceso",
+  ABRIR_AVISO: "Abrió aviso de la campana",
+  MARCAR_AVISO_LEIDO: "Marcó aviso como leído",
 };
 /** Acciones críticas (se pintan en burdeos). */
 export const ACCION_CRITICA = new Set(["RECHAZAR", "ELIMINAR_LOGICA", "ACCESO_DENEGADO", "DESCARGA_BLOQUEADA", "ALERTA_INTEGRIDAD", "VENCER"]);
