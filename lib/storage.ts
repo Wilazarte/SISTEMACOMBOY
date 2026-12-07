@@ -1734,7 +1734,8 @@ function validarOrdenCompra(data: Pick<OrdenCompra, "cotizacionId" | "tiempoEntr
   if (!coti) throw new ErpError("Seleccione una cotización.");
   exigirRucSunat(coti.ruc, "del proveedor");
   if (coti.estado === "CON_OC") throw new ErpError("Esta cotización ya tiene Orden de Compra.");
-  if (getOrdenes().some((o) => o.reqId === coti.reqId))
+  // Cotización sin REQ (Williams 2026-12-07): varias pueden no tener REQ; solo se compara si el REQ existe
+  if (coti.reqId && getOrdenes().some((o) => o.reqId === coti.reqId))
     throw new ErpError(`El ${coti.reqNumero} ya tiene una Orden de Compra emitida con otra cotización.`);
   if (!data.tiempoEntrega.trim()) throw new ErpError("Indique el tiempo de entrega.");
   return coti;
@@ -1872,11 +1873,12 @@ export async function crearOrdenCompra(
         : c
     )
   );
-  actualizarProcesado(coti.reqId, (r) => ({
-    ...r,
-    estado: "COMPRADO",
-    historial: [...r.historial, evento(rol, "Orden de compra emitida", `${oc.numero} · ${oc.proveedor}`)],
-  }));
+  if (coti.reqId)
+    actualizarProcesado(coti.reqId, (r) => ({
+      ...r,
+      estado: "COMPRADO",
+      historial: [...r.historial, evento(rol, "Orden de compra emitida", `${oc.numero} · ${oc.proveedor}`)],
+    }));
   return oc;
 }
 

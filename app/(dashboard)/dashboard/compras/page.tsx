@@ -1519,7 +1519,7 @@ function Cotizaciones({
             </>
           )}
           <div className="flex justify-end border-t border-plomo-100 px-5 py-4">
-            <Button onClick={guardar} disabled={!reqId}>
+            <Button onClick={guardar} disabled={!items.length}>
               <FileCheck2 size={16} /> Guardar cotización
             </Button>
           </div>
