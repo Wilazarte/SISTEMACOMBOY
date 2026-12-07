@@ -101,6 +101,19 @@ Deno.serve(async (req) => {
   const EXTRA_PERMITIDOS = ["ventas", "logistica", "produccion", "finanzas", "almacen", "planilla"];
   const modulosExtra = [...new Set((Array.isArray(body.modulos_extra) ? body.modulos_extra : []).map((v) => String(v).trim()))]
     .filter((k) => EXTRA_PERMITIDOS.includes(k) && k !== datos.modulo);
+  // Permisos por submódulo (Williams 2026-12-07): solo módulos que tiene el usuario, solo niveles válidos.
+  // Se guarda lo que NO es "edicion" (lo demás es edición por defecto). SQL 20270123_permisos_submodulos.sql.
+  const NIVELES_OK = ["lectura", "ninguno"];
+  const conPermisos = "permisos_submodulos" in body;
+  const permisosSubmodulos: Record<string, Record<string, string>> = {};
+  const rawPermisos = body.permisos_submodulos && typeof body.permisos_submodulos === "object" ? (body.permisos_submodulos as Record<string, unknown>) : {};
+  for (const [modulo, subs] of Object.entries(rawPermisos)) {
+    if (![datos.modulo, ...modulosExtra].includes(modulo) || !subs || typeof subs !== "object") continue;
+    const limpio: Record<string, string> = {};
+    for (const [slug, nivel] of Object.entries(subs as Record<string, unknown>))
+      if (/^[a-z0-9-]{1,60}$/.test(slug) && NIVELES_OK.includes(String(nivel))) limpio[slug] = String(nivel);
+    if (Object.keys(limpio).length) permisosSubmodulos[modulo] = limpio;
+  }
   const errores: string[] = [];
   if (!/^\d{8}$/.test(datos.dni)) errores.push("El DNI debe tener 8 dígitos.");
   if (!datos.nombre_completo) errores.push("Falta el nombre completo.");
@@ -120,6 +133,7 @@ Deno.serve(async (req) => {
   // Solo se envían las columnas nuevas si hay módulos adicionales (así funciona aunque falte el SQL 20270120)
   const extraPerfil = (antes: unknown[] = []) => (modulosExtra.length || antes.length ? { roles_extra: rolesExtra } : {});
   const extraAcceso = (antes: unknown[] = []) => (modulosExtra.length || antes.length ? { modulos_extra: modulosExtra } : {});
+  const extraPermisos = () => (conPermisos ? { permisos_submodulos: permisosSubmodulos } : {});
 
   if (accion === "crear" || accion === "actualizar") {
     if (errores.length) return json({ error: errores.join(" ") }, 400);
@@ -147,6 +161,7 @@ Deno.serve(async (req) => {
       email: datos.correo,
       rol: mod.rol,
       ...extraPerfil(),
+      ...extraPermisos(),
       nombre: datos.nombre_completo,
       nombre_completo: datos.nombre_completo,
       modulos: rutasTodas,
@@ -163,7 +178,7 @@ Deno.serve(async (req) => {
 
     const { data: fila, error: errFila } = await admin
       .from("accesos_sistema")
-      .insert({ ...datos, ...extraAcceso(), modulo: datos.modulo, user_id: uid, estado: "pendiente_firma", creado_por: actor, modificado_por: actor })
+      .insert({ ...datos, ...extraAcceso(), ...extraPermisos(), modulo: datos.modulo, user_id: uid, estado: "pendiente_firma", creado_por: actor, modificado_por: actor })
       .select("*")
       .single();
     if (errFila) {
@@ -190,11 +205,11 @@ Deno.serve(async (req) => {
     const { data: otro } = await admin.from("accesos_sistema").select("id, nombre_completo").or(`dni.eq.${datos.dni},correo.ilike.${datos.correo}`).neq("id", id).neq("estado", "cesada").maybeSingle();
     if (otro) return json({ error: `El DNI o el correo ya están en otro acceso (${otro.nombre_completo}).` }, 409);
     const extrasAntes: unknown[] = Array.isArray(acc.modulos_extra) ? acc.modulos_extra : [];
-    const cambios: Record<string, unknown> = { ...datos, ...extraAcceso(extrasAntes), modificado_por: actor, modificado_at: new Date().toISOString() };
+    const cambios: Record<string, unknown> = { ...datos, ...extraAcceso(extrasAntes), ...extraPermisos(), modificado_por: actor, modificado_at: new Date().toISOString() };
     const { data: fila, error } = await admin.from("accesos_sistema").update(cambios).eq("id", id).select("*").single();
     if (error) return json({ error: error.message }, 500);
     if (acc.user_id) {
-      await cambiarPerfil({ nombre: datos.nombre_completo, nombre_completo: datos.nombre_completo, correo: datos.correo, email: datos.correo, rol: mod!.rol, ...extraPerfil(extrasAntes), modulos: rutasTodas, modulo_asignado: mod!.moduloAsignado });
+      await cambiarPerfil({ nombre: datos.nombre_completo, nombre_completo: datos.nombre_completo, correo: datos.correo, email: datos.correo, rol: mod!.rol, ...extraPerfil(extrasAntes), ...extraPermisos(), modulos: rutasTodas, modulo_asignado: mod!.moduloAsignado });
       if (datos.correo !== acc.correo) await admin.auth.admin.updateUserById(acc.user_id, { email: datos.correo, email_confirm: true });
     }
     const cambiados = ["nombre_completo", "correo", "puesto", "celular", "fecha_inicio", "fecha_cese", "modulo", "dni"].filter((k) => String((acc as Record<string, unknown>)[k] ?? "") !== String((datos as Record<string, unknown>)[k] ?? ""));

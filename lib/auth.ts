@@ -107,6 +107,8 @@ async function cargarSesionServidor(): Promise<Sesion | null> {
     permisos: Array.isArray(data.permisos) ? data.permisos : [],
     // Módulos adicionales (SQL 20270120_multi_modulo.sql); sin la columna, ninguno
     rolesExtra: Array.isArray(data.roles_extra) ? (data.roles_extra as RolAuth[]) : [],
+    // Niveles por submódulo (SQL 20270123); sin la columna o sin registro = edición
+    permisosSubmodulos: data.permisos_submodulos && typeof data.permisos_submodulos === "object" ? (data.permisos_submodulos as Record<string, Record<string, string>>) : {},
   };
 }
 

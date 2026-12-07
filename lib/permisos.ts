@@ -37,6 +37,8 @@ export interface Sesion {
    * más de un módulo). El rol principal (rol) decide su INICIO; estos suman las pantallas de sus módulos.
    */
   rolesExtra?: RolAuth[];
+  /** Nivel por submódulo (perfiles.permisos_submodulos, SQL 20270123): módulo → slug → edicion | lectura | ninguno. */
+  permisosSubmodulos?: Record<string, Record<string, string>>;
 }
 
 /** INICIO de cada módulo del usuario (principal + adicionales): /logistica, /ventas, /finanzas… */
