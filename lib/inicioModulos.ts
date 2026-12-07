@@ -302,6 +302,19 @@ export function nivelDeAccion(sesion: Sesion | null, modulo: ModuloInicio, slug:
   return "edicion";
 }
 
+/** Nivel del submódulo cuya pantalla es la ruta actual ("edicion" si la ruta no es de ningún submódulo). */
+export function nivelDeRuta(sesion: Sesion | null, ruta: string): string {
+  if (!sesion) return "edicion";
+  const pura = (ruta.split("?")[0] ?? "").replace(/\/$/, "");
+  for (const modulo of Object.keys(CLAVES_ACCESO) as ModuloInicio[]) {
+    for (const a of ACCIONES_INICIO[modulo as Exclude<ModuloInicio, "soporte">] ?? []) {
+      const base = (a.destino.split("?")[0] ?? "").replace(/\/$/, "");
+      if (base && (pura === base || pura.startsWith(`${base}/`))) return nivelDeAccion(sesion, modulo, a.slug);
+    }
+  }
+  return "edicion";
+}
+
 export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio): AccionInicio[] {
   if (!sesion) return [];
   const permisos = permisosPlanta(sesion);

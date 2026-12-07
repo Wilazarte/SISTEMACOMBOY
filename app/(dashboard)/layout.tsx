@@ -20,7 +20,7 @@ import { detenerCatalogo, iniciarCatalogo } from "@/lib/productos";
 import { cargarSedes, elegirSedeErp, esUsuarioDeSede, getSedeActual, olvidarSedes, useSedes } from "@/lib/sedes";
 import { RUTA_GERENCIA, RUTA_SUCURSAL, inicioDe, soloSecocha, logout, puedeVer, useSesion, veTesoreria } from "@/lib/auth";
 import { RUTA_NO_AUTORIZADO, esAdminSede, homeAsignado, homePlantaDe, isAdmin } from "@/lib/permisosPlanta";
-import { RUTA_INICIO, TITULO_INICIO, buscarAccion, esModuloInicio, esRutaProduccion, type ModuloInicio } from "@/lib/inicioModulos";
+import { RUTA_INICIO, TITULO_INICIO, buscarAccion, esModuloInicio, esRutaProduccion, nivelDeRuta, type ModuloInicio } from "@/lib/inicioModulos";
 import { registrarNavegador } from "@/lib/navegacion";
 import { contarDatosLocales, subirDatosLocales } from "@/lib/migracion";
 import { useNotificaciones } from "@/lib/notificaciones";
@@ -92,6 +92,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const ir = useIr();
   const { sesion, listo } = useSesion();
+  // Solo lectura por submódulo (Soporte › Accesos): la pantalla se muestra pero no se puede cambiar
+  const soloLectura = nivelDeRuta(sesion, path ?? "") === "lectura";
   const datos = useDatos(!!sesion);
   const prefs = usePrefs();
   const notifs = useNotificaciones(sesion);
@@ -426,7 +428,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             </>
           }
         >
-          {children}
+          <>
+            {soloLectura && (
+              <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+                Solo lectura: puede ver esta pantalla, pero no cambiarla. Lo define Soporte › Accesos.
+              </div>
+            )}
+            <div {...(soloLectura ? ({ inert: "" } as Record<string, string>) : {})}>{children}</div>
+          </>
         </ModuloContenido>
       )}
     </ModuloLayout>
