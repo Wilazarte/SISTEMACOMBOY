@@ -43,7 +43,9 @@ const POLITICAS = `
 
 /** HTML imprimible del formulario de acceso. Se abre en ventana nueva y se imprime o guarda como PDF. */
 export function htmlFormularioAcceso(a: AccesoSistema): string {
-  const modulo = MODULOS_ACCESO.find((m) => m.value === a.modulo)?.label ?? a.modulo;
+  const nombreMod = (v: string) => MODULOS_ACCESO.find((m) => m.value === v)?.label ?? v;
+  const extras = (a.modulos_extra ?? []).map(nombreMod);
+  const modulo = nombreMod(a.modulo) + (extras.length ? ` (principal) + ${extras.join(", ")}` : "");
   const fila = (k: string, v: string) => `<tr><th>${k}</th><td>${esc(v || "—")}</td></tr>`;
   return `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <title>Acceso al sistema · ${esc(a.nombre_completo)}</title>

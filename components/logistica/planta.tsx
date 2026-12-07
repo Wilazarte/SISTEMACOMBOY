@@ -103,6 +103,8 @@ export function AccesosModulos({ sesion, actual }: { sesion: Sesion | null; /** 
       {MODULOS_PLANTA.map((m) => {
         const esActual = m.id === actual;
         const permitido = !!sesion && puedeVer(sesion, m.home);
+        // Usuario con varios módulos (no SOPORTE): solo ve los suyos, sin candados de los demás
+        if (!permitido && !permisosPlanta(sesion).canViewOtherModules) return null;
         return (
           <button
             key={m.id}

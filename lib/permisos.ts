@@ -32,7 +32,23 @@ export interface Sesion {
    * Ej.: "req.editar_almacen" = Tesorería puede editar los REQ de Almacén (Lizbeth, pedido de Williams 2026-11-17).
    */
   permisos?: string[];
+  /**
+   * Roles de los módulos ADICIONALES del usuario (perfiles.roles_extra, Williams 2026-12-07: un usuario puede entrar a
+   * más de un módulo). El rol principal (rol) decide su INICIO; estos suman las pantallas de sus módulos.
+   */
+  rolesExtra?: RolAuth[];
 }
+
+/** INICIO de cada módulo del usuario (principal + adicionales): /logistica, /ventas, /finanzas… */
+export function homesDe(sesion: Sesion | null): string[] {
+  return rolesDe(sesion)
+    .map((rol) => perfilPlanta(sesion ? ({ ...sesion, rol: rol as RolAuth, rolesExtra: [] } as Sesion) : null))
+    .filter((p): p is Exclude<NonNullable<ReturnType<typeof perfilPlanta>>, "soporte"> => !!p && p !== "soporte")
+    .map((p) => HOME_PERFIL[p]);
+}
+
+/** Rol principal + roles de los módulos adicionales. */
+export const rolesDe = (sesion: Sesion | null): string[] => (sesion ? [sesion.rol as string, ...((sesion.rolesExtra ?? []) as string[])] : []);
 
 /** Permiso individual de Tesorería para editar requerimientos de Almacén antes de revisarlos. */
 export const PERMISO_EDITAR_REQ_ALMACEN = "req.editar_almacen";
@@ -66,7 +82,7 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // en modo Secocha, pero no administra cuentas (regla ADMIN = solo SOPORTE, auditoría 2026-12-07)
   if (ruta === "/dashboard/accesos" || ruta.startsWith("/dashboard/accesos/")) return esSoporteReal(sesion);
   // Producción: también Almacén (registra las órdenes de producción y el QC)
-  if (ruta === RUTA_PRODUCCION || ruta.startsWith(`${RUTA_PRODUCCION}/`)) if (sesion.rol === "almacen") return true;
+  if (ruta === RUTA_PRODUCCION || ruta.startsWith(`${RUTA_PRODUCCION}/`)) if (rolesDe(sesion).includes("almacen")) return true;
   if (ruta === RUTA_NO_AUTORIZADO) return true;
   // Configuración › Temas de color: todos (cada uno su tema; SOPORTE además el global, por módulo y por usuario)
   if (ruta === RUTA_CONFIGURACION || ruta.startsWith(`${RUTA_CONFIGURACION}/`)) return true;
@@ -82,7 +98,8 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // Arquitectura de 4 módulos (Williams 2026-12-07): las pantallas del módulo asignado al usuario (Comercial, Logística
   // con Almacén, Producción o Finanzas) se abren aunque su perfil antiguo no las tenga en perfiles.modulos
   // Planilla es parte de Finanzas pero no ve pagos a proveedores ni costos (solo su INICIO /finanzas y Planilla)
-  if (sesion.rol === "planilla" && ruta.startsWith("/finanzas/") && /^\/finanzas\/(pagos-oc|programacion-pagos|costos-produccion|r\/|real-vs-presupuesto)/.test(ruta)) return false;
+  // (si además tiene Finanzas completo como módulo adicional, sí los ve)
+  if (sesion.rol === "planilla" && !rolesDe(sesion).some((r) => r === "tesoreria" || r === "finanzas") && ruta.startsWith("/finanzas/") && /^\/finanzas\/(pagos-oc|programacion-pagos|costos-produccion|r\/|real-vs-presupuesto)/.test(ruta)) return false;
   if (rutaEnSuModulo(sesion, ruta)) return true;
   // Dashboard Gerencia: además de GERENCIA (arriba), solo SOPORTE
   if (ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`)) return isAdmin(sesion);
@@ -102,7 +119,7 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // Homes de la planta: solo SOPORTE entra a todas; los moduladores (Finanzas, Logística, Almacén, Producción, Ventas) solo a la suya
   const homePlanta = homePlantaDe(ruta);
   const perfil = perfilPlanta(sesion);
-  if (homePlanta && perfil && perfil !== "soporte") return permisosPlanta(sesion).canViewOtherModules || homePlanta === HOME_PERFIL[perfil];
+  if (homePlanta && perfil && perfil !== "soporte") return permisosPlanta(sesion).canViewOtherModules || homesDe(sesion).includes(homePlanta);
   // Homes de la planta (/almacen, /finanzas, /produccion): quien puede abrir el módulo de trabajo
   const home = Object.keys(HOMES_PLANTA).find((h) => ruta === h || ruta.startsWith(`${h}/`));
   if (home) return HOMES_PLANTA[home].some((r) => puedeVer(sesion, r));

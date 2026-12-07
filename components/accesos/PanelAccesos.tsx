@@ -12,6 +12,7 @@ import {
   ESTADOS_ACCESO,
   actualizarAcceso,
   MODULOS_ACCESO,
+  MODULOS_EXTRA_ACCESO,
   nombreModuloAcceso,
   accionAcceso,
   crearAcceso,
@@ -23,7 +24,7 @@ import {
 } from "@/lib/accesos";
 import { imprimirFormularioAcceso } from "@/lib/accesosPdf";
 
-const VACIO: DatosAcceso = { dni: "", nombre_completo: "", celular: "", correo: "", puesto: "", fecha_inicio: "", fecha_cese: "", modulo: "" };
+const VACIO: DatosAcceso = { dni: "", nombre_completo: "", celular: "", correo: "", puesto: "", fecha_inicio: "", fecha_cese: "", modulo: "", modulos_extra: [] };
 
 const fechaCorta = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 
@@ -79,7 +80,7 @@ export function PanelAccesos() {
     setEditandoId(a.id);
     setTrabajadorId(a.trabajador_id ?? "");
     setErrores([]);
-    setForm({ dni: a.dni, nombre_completo: a.nombre_completo, celular: a.celular, correo: a.correo, puesto: a.puesto, fecha_inicio: a.fecha_inicio, fecha_cese: a.fecha_cese ?? "", modulo: a.modulo });
+    setForm({ dni: a.dni, nombre_completo: a.nombre_completo, celular: a.celular, correo: a.correo, puesto: a.puesto, fecha_inicio: a.fecha_inicio, fecha_cese: a.fecha_cese ?? "", modulo: a.modulo, modulos_extra: a.modulos_extra ?? [] });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const cancelarEdicion = () => {
@@ -190,8 +191,12 @@ export function PanelAccesos() {
           <Field label="Fecha de cese (vacío = indefinida)">
             <Input className={campo} type="date" value={form.fecha_cese} onChange={set("fecha_cese")} />
           </Field>
-          <Field label="Área de trabajo (solo entrará a este módulo)" className="md:col-span-2">
-            <select className={cn(campo, "rounded-lg border px-3 py-2 text-sm")} value={form.modulo} onChange={set("modulo")}>
+          <Field label="Módulo principal (su INICIO al entrar)" className="md:col-span-2">
+            <select
+              className={cn(campo, "rounded-lg border px-3 py-2 text-sm")}
+              value={form.modulo}
+              onChange={(e) => setForm((f) => ({ ...f, modulo: e.target.value, modulos_extra: (f.modulos_extra ?? []).filter((x) => x !== e.target.value) }))}
+            >
               <option value="">— Elija el área —</option>
               {MODULOS_ACCESO.map((m) => (
                 <option key={m.value} value={m.value}>
@@ -200,6 +205,30 @@ export function PanelAccesos() {
               ))}
             </select>
           </Field>
+          {form.modulo && !["secocha", "gerencia"].includes(form.modulo) && (
+            <Field label="Módulos adicionales (opcional: también podrá entrar a estos)" className="md:col-span-2">
+              <div className="flex flex-wrap gap-2">
+                {MODULOS_EXTRA_ACCESO.filter((m) => m.value !== form.modulo).map((m) => {
+                  const marcado = (form.modulos_extra ?? []).includes(m.value);
+                  return (
+                    <label key={m.value} className={cn("inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm", marcado && "btn-sec")}>
+                      <input
+                        type="checkbox"
+                        checked={marcado}
+                        onChange={() =>
+                          setForm((f) => {
+                            const actual = f.modulos_extra ?? [];
+                            return { ...f, modulos_extra: marcado ? actual.filter((x) => x !== m.value) : [...actual, m.value] };
+                          })
+                        }
+                      />
+                      {m.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </Field>
+          )}
         </div>
         {errores.length > 0 && <p className="px-4 text-sm text-red-700">{errores.join(" ")}</p>}
         <div className="flex items-center gap-2 px-4 pb-4">
@@ -241,7 +270,10 @@ export function PanelAccesos() {
                     <td className="px-3 py-2 font-medium">{a.nombre_completo}<div className="text-xs text-slate-500">{a.puesto}</div></td>
                     <td className="px-3 py-2">{a.dni}</td>
                     <td className="px-3 py-2">{a.correo}</td>
-                    <td className="px-3 py-2">{nombreModuloAcceso(a.modulo)}</td>
+                    <td className="px-3 py-2">
+                      {nombreModuloAcceso(a.modulo)}
+                      {(a.modulos_extra ?? []).length > 0 && <div className="text-xs text-slate-500">+ {(a.modulos_extra ?? []).map(nombreModuloAcceso).join(", ")}</div>}
+                    </td>
                     <td className="px-3 py-2">{fechaCorta(a.fecha_inicio)} · {fechaCorta(a.fecha_cese)}</td>
                     <td className="px-3 py-2"><span className={cn("rounded-full px-2 py-0.5 text-xs", est.clase)}>{est.nombre}</span></td>
                     <td className="px-3 py-2">

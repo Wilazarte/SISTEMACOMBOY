@@ -105,6 +105,8 @@ async function cargarSesionServidor(): Promise<Sesion | null> {
     iniciales: data.avatar_iniciales ?? undefined,
     moduloAsignado: data.modulo_asignado ?? undefined,
     permisos: Array.isArray(data.permisos) ? data.permisos : [],
+    // Módulos adicionales (SQL 20270120_multi_modulo.sql); sin la columna, ninguno
+    rolesExtra: Array.isArray(data.roles_extra) ? (data.roles_extra as RolAuth[]) : [],
   };
 }
 
