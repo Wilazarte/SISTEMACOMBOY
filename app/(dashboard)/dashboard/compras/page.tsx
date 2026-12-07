@@ -104,6 +104,7 @@ import { pdfCotizacion, pdfFactura, pdfOrdenCompra, pdfRequerimiento } from "@/l
 import { asientoOrdenCompra, reasentarOrdenCompra } from "@/lib/contable";
 import { getSesion, puedeVer } from "@/lib/auth";
 import { perfilPlanta } from "@/lib/permisosPlanta";
+import { rolesDe } from "@/lib/permisos";
 import { usePuedeEn } from "@/components/compras/usePuedeEn";
 import { useBloqueoSerie } from "@/lib/bloqueos";
 import PlanillaInterna from "@/components/tesoreria/PlanillaTab";
@@ -156,6 +157,12 @@ const BTN_REQ =
 
 /** Última pestaña abierta de Tesorería / Compras (por navegador). */
 const CLAVE_TAB = "tesoreria-tab-activa";
+
+/** Emitir OC (Williams 2026-12-07): cualquier usuario con acceso a Logística puede generarla, además de quien ya tiene oc.crear. */
+function puedeOC(puedeEn: (permiso: string) => boolean): boolean {
+  const s = getSesion();
+  return puedeEn("oc.crear") || (!!s && !s.soloLectura && rolesDe(s).includes("logistica"));
+}
 
 export default function ComprasPage() {
   const [rol] = useRol();
@@ -963,7 +970,7 @@ function RegistrarCompra({
               value={generarOrden}
               onChange={setGenerarOrden}
               bloqueado={!!(editando?.ordenCompraId || editando?.ordenServicioId)}
-              disabled={!puedeEn("oc.crear")}
+              disabled={!puedeOC(puedeEn)}
               nota={
                 editando?.ordenCompraId || editando?.ordenServicioId
                   ? `Vinculada a ${editando.ordenCompraNumero ?? editando.ordenServicioNumero}: al guardar se actualiza con los datos corregidos.`
@@ -1027,7 +1034,7 @@ function RegistrarCompra({
                       </Button>
                     </span>
                     {/* Una sola orden por gasto: sin botón si ya tiene OC u OS vigente */}
-                    {g.tipoGasto !== "PLANILLA" && !g.ocId && !gastosConOS.has(g.id) && puedeEn("oc.crear") && (
+                    {g.tipoGasto !== "PLANILLA" && !g.ocId && !gastosConOS.has(g.id) && puedeOC(puedeEn) && (
                       <span className="tip" data-tip="Generar orden de servicio desde este gasto">
                         <Button size="sm" variant="ghost" onClick={() => onGenerarOS(g.id)} aria-label="Generar OS">
                           <Wrench size={15} />
@@ -1558,7 +1565,7 @@ function Cotizaciones({
                   <Button size="sm" variant="secondary" onClick={() => pdfCotizacion(c)}>
                     <FileText size={14} /> Ver PDF
                   </Button>
-                  {c.estado === "REGISTRADA" && puedeEn("oc.crear") && (
+                  {c.estado === "REGISTRADA" && puedeOC(puedeEn) && (
                     <Button size="sm" onClick={() => onOC(c.id)}>
                       Generar OC
                     </Button>
@@ -1663,7 +1670,7 @@ function Ordenes({
       toast(`El total leído (${soles(datos.total)}) no coincide con la cotización ${elegida.numero} (${soles(elegida.total)}). Revise antes de emitir.`, "error");
   };
   // Solo TESORERÍA y CREADOR (oc.crear) emiten la OC; el resto ve el formulario en solo lectura.
-  const habilitado = puedeEn("oc.crear");
+  const habilitado = puedeOC(puedeEn);
 
   useEffect(() => {
     const sede = reqs.find((r) => r.id === coti?.reqId)?.sede;
@@ -1854,7 +1861,7 @@ function Ordenes({
                   <Button size="sm" variant="secondary" onClick={() => pdfOrdenCompra(o)}>
                     <FileText size={14} /> Ver PDF
                   </Button>
-                  {puedeEn("oc.crear") &&
+                  {puedeOC(puedeEn) &&
                     (() => {
                       const bloqueo = motivoNoEditableOC(o, facturasOC);
                       return (
