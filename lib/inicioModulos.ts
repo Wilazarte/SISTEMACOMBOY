@@ -190,9 +190,9 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
   // COMERCIAL (clave "ventas", ruta /ventas): clientes, precios, pedidos, facturación, cobranza y nuevos equipos.
   // No participa del flujo 26W de fabricación. Emite la orden de despacho que Logística envía.
   ventas: [
-    { slug: "clientes", label: "Clientes (ventas)", grupo: "Clientes y seguimiento", destino: `${V}?tab=clientes` },
-    { slug: "base-clientes", label: "Base de clientes (contactos, RUC, asesor)", grupo: "Clientes y seguimiento", destino: "/ventas/base-clientes" },
-    { slug: "crm", label: "Pipeline de oportunidades (CRM)", grupo: "Clientes y seguimiento", destino: "/erp/crm" },
+    { slug: "clientes", label: "Clientes (ventas)", grupo: "CRM", destino: `${V}?tab=clientes` },
+    { slug: "base-clientes", label: "Base de clientes (contactos, RUC, asesor)", grupo: "CRM", destino: "/ventas/base-clientes" },
+    { slug: "crm", label: "Pipeline de oportunidades (CRM)", grupo: "CRM", destino: "/erp/crm" },
     { slug: "competencia", label: "Competencia y precios de mercado", grupo: "Clientes y seguimiento", destino: "/erp/competencia" },
     { slug: "whatsapp", label: "WhatsApp comercial (campañas y ofertas)", grupo: "Clientes y seguimiento", destino: "/erp/whatsapp" },
 
