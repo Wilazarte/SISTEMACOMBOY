@@ -235,7 +235,10 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
 };
 
 /** Botón de una función nueva en preparación (abre su ficha en /funciones-nuevas/{slug}). */
-const accionNueva = (f: FuncionNueva): AccionInicio => ({ slug: f.slug, label: `${f.titulo} · en preparación`, grupo: f.grupo, destino: `/funciones-nuevas/${f.slug}`, nueva: true });
+const accionNueva = (f: FuncionNueva): AccionInicio =>
+  f.destino
+    ? { slug: f.slug, label: f.titulo, grupo: f.grupo, destino: f.destino }
+    : { slug: f.slug, label: `${f.titulo} · en preparación`, grupo: f.grupo, destino: `/funciones-nuevas/${f.slug}`, nueva: true };
 
 /** Las funciones nuevas van al final de su grupo, antes de Documentos. */
 function conNuevas(modulo: Exclude<ModuloInicio, "soporte">, base: AccionInicio[]): AccionInicio[] {

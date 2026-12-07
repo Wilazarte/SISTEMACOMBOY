@@ -1,6 +1,7 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeftRight, Hammer, Target } from "lucide-react";
 import { funcionNueva } from "@/lib/funcionesNuevas";
 import { MODULOS_ERP, type ModuloERP } from "@/lib/modulosERP";
@@ -14,6 +15,12 @@ const MODULO: Record<string, ModuloERP> = { ventas: "comercial", logistica: "log
 export default function FuncionNuevaPage() {
   const { slug } = useParams<{ slug: string }>();
   const f = funcionNueva(slug);
+  const router = useRouter();
+  // Ya programada: va directo a su pantalla (enlaces antiguos a la ficha)
+  useEffect(() => {
+    if (f?.destino) router.replace(f.destino);
+  }, [f, router]);
+  if (f?.destino) return null;
   if (!f) return <p className="p-6 text-white">Función no encontrada.</p>;
   return (
     <div className="w-full max-w-3xl space-y-4 text-white">
