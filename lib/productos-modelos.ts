@@ -69,3 +69,24 @@ export function similitud(a: string, b: string): number {
 export const UMBRAL_DUPLICADO = 0.8;
 /** Umbral para sugerencias al escribir y en "Posibles duplicados". */
 export const UMBRAL_SUGERENCIA = 0.45;
+
+// ---------------------------------------------------------------------
+// Quién crea productos directo (Williams 2026-12-07): el alta es automática para quien tiene permiso de
+// EDICIÓN en el submódulo Catálogo de productos (Soporte › Usuarios y accesos) o es creador / admin.
+// Los demás usuarios con acceso mandan una solicitud que aprueba alguien con permiso.
+// La misma regla está en Supabase: public.es_admin_productos() (supabase/migrations/20270124_crear_producto_permiso.sql).
+// Sin permiso explícito = solicitud (a diferencia de los demás submódulos, donde "sin configurar" es edición).
+// ---------------------------------------------------------------------
+export const SLUG_CATALOGO_PRODUCTOS = "catalogo-productos";
+
+export interface PerfilProductos {
+  rol?: string | null;
+  soloLectura?: boolean | null;
+  permisosSubmodulos?: Record<string, Record<string, string>> | null;
+}
+
+export function puedeCrearProductos(p: PerfilProductos | null | undefined): boolean {
+  if (!p || p.soloLectura) return false;
+  if (p.rol === "creador" || p.rol === "admin") return true;
+  return Object.values(p.permisosSubmodulos ?? {}).some((modulo) => modulo?.[SLUG_CATALOGO_PRODUCTOS] === "edicion");
+}
