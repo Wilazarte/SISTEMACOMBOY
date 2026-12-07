@@ -1,7 +1,8 @@
 -- 20270126: Logística puede emitir la OC (número OC-xxx-2026).
 -- Antes, siguiente_numero('OC') solo dejaba a creador y tesorería, así que Logística veía
 -- "Su usuario no puede emitir órdenes de compra" aunque RLS ya le permitiera escribir (20270125).
--- Solo cambia la condición de la serie OC; el resto de la función queda igual que en 20261223.
+-- Parte de la versión del paso 99 (sql-pendientes-2026-11-23): solo cambia la condición de la serie OC.
+-- No toca siguiente_numero_cpe (sede/sucursal).
 -- Correr después de 20270125. Se puede ejecutar varias veces.
 
 create or replace function public.siguiente_numero(serie text) returns integer
@@ -35,6 +36,9 @@ begin
   returning (data ->> serie)::integer into n;
   return n;
 end $function$;
+
+revoke all on function public.siguiente_numero(text) from public, anon;
+grant execute on function public.siguiente_numero(text) to authenticated;
 
 -- Verificación: debe mostrar 'logistica' dentro de la condición de OC.
 select position('logistica' in pg_get_functiondef('public.siguiente_numero(text)'::regprocedure)) > 0 as oc_logistica_ok;
