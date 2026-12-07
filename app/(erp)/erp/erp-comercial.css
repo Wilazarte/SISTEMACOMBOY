@@ -1,35 +1,32 @@
-/* ERP Comercial + WhatsApp (antes COMBOY-ERP): tema oscuro shadcn.
-   Todo vive bajo .erp-comercial (app/(erp)/erp/layout.tsx) para no tocar el diseño del resto del sistema.
-   Los colores los lee tailwind.config.ts (erpColores) como hsl(var(--x) / alpha). */
+/* ERP Comercial + WhatsApp: mismo diseño que el ERP principal (tema "Pizarra", Williams 2026-12-07).
+   Colores lisos, sin degradados. Todo vive bajo .erp-comercial (app/(erp)/erp/layout.tsx).
+   Los colores los lee tailwind.config.ts (erpColores) como rgb(var(--x) / alpha). Valores en canales RGB. */
 .erp-comercial {
-  --background: 222 47% 5%;
-  --foreground: 210 40% 96%;
-  --card: 222 40% 8%;
-  --card-foreground: 210 40% 96%;
-  --popover: 222 40% 8%;
-  --popover-foreground: 210 40% 96%;
-  --primary: 217 91% 60%;
-  --primary-foreground: 222 47% 6%;
-  --secondary: 217 33% 15%;
-  --secondary-foreground: 210 40% 96%;
-  --muted: 217 33% 13%;
-  --muted-foreground: 215 20% 62%;
-  --accent: 217 33% 17%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 72% 51%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 217 33% 16%;
-  --input: 217 33% 20%;
-  --ring: 217 91% 60%;
-  --erp-radius-lg: 0.65rem;
-  --erp-radius-md: calc(0.65rem - 2px);
-  --erp-radius-sm: calc(0.65rem - 4px);
-  color-scheme: dark;
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
-  background-image: radial-gradient(circle at 15% 0%, hsl(217 91% 60% / 0.08), transparent 40%),
-    radial-gradient(circle at 90% 10%, hsl(142 70% 45% / 0.05), transparent 35%);
-  background-attachment: fixed;
+  --background: 204 208 207;          /* #CCD0CF fondo */
+  --foreground: 6 20 27;              /* #06141B texto */
+  --card: 255 255 255;                /* #FFFFFF tarjetas */
+  --card-foreground: 6 20 27;
+  --popover: 255 255 255;
+  --popover-foreground: 6 20 27;
+  --primary: 93 107 107;              /* #5D6B6B botón principal */
+  --primary-foreground: 255 255 255;
+  --secondary: 221 211 211;           /* #DDD3D3 botón secundario */
+  --secondary-foreground: 6 20 27;
+  --muted: 213 229 229;               /* #D5E5E5 fondos suaves (pantalla) */
+  --muted-foreground: 74 92 106;      /* #4A5C6A texto secundario */
+  --accent: 189 215 216;              /* #BDD7D8 aprobar / resaltado */
+  --accent-foreground: 6 20 27;
+  --destructive: 180 35 24;           /* rojo legible para texto (anular = #F7CBCA de fondo) */
+  --destructive-foreground: 255 255 255;
+  --border: 184 192 194;              /* #B8C0C2 */
+  --input: 184 192 194;
+  --ring: 37 55 69;                   /* #253745 */
+  --erp-radius-lg: 0.5rem;
+  --erp-radius-md: calc(0.5rem - 2px);
+  --erp-radius-sm: calc(0.5rem - 4px);
+  color-scheme: light;
+  background-color: rgb(var(--background));
+  color: rgb(var(--foreground));
   -webkit-font-smoothing: antialiased;
 }
 
@@ -37,7 +34,7 @@
 .erp-comercial *,
 .erp-comercial *::before,
 .erp-comercial *::after {
-  border-color: hsl(var(--border));
+  border-color: rgb(var(--border));
 }
 
 .erp-comercial ::-webkit-scrollbar {
@@ -45,13 +42,14 @@
   height: 8px;
 }
 .erp-comercial ::-webkit-scrollbar-thumb {
-  background: hsl(217 33% 22%);
+  background: #9BA8AB;
   border-radius: 8px;
 }
 .erp-comercial ::-webkit-scrollbar-track {
   background: transparent;
 }
 
+/* WhatsApp conserva su fondo oscuro propio (pantalla de chat) */
 .erp-comercial .wa-pattern {
   background-color: #0b141a;
   background-image: radial-gradient(hsl(200 20% 20% / 0.35) 1px, transparent 1px);

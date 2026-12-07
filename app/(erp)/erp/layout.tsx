@@ -23,7 +23,7 @@ export default async function ErpComercialLayout({ children }: { children: React
       return 0;
     });
   return (
-    <div className="erp-comercial dark min-h-screen font-sans">
+    <div className="erp-comercial min-h-screen font-sans">
       <div className="flex min-h-screen">
         <Sidebar waConectado={waConfigurado()} noLeidos={noLeidos} />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -31,7 +31,7 @@ export default async function ErpComercialLayout({ children }: { children: React
           <main className="print-area flex-1 px-4 py-6 md:px-8">{children}</main>
         </div>
       </div>
-      <Toaster theme="dark" richColors position="top-right" />
+      <Toaster theme="light" richColors position="top-right" />
     </div>
   );
 }

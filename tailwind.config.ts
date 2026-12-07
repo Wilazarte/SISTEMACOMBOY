@@ -8,9 +8,9 @@ const escala = (familia: string, tonos: number[]) => Object.fromEntries(tonos.ma
 // Temas de color (app/themes.css): variables en hex; la opacidad (/10, /60…) se aplica con color-mix
 const t = (nombre: string) => `color-mix(in srgb, var(--${nombre}) calc(<alpha-value> * 100%), transparent)`;
 
-// ERP Comercial (app/(erp)/erp): tokens shadcn en HSL. Las variables solo existen dentro de .erp-comercial
+// ERP Comercial (app/(erp)/erp): tokens shadcn en canales RGB (tema Pizarra). Las variables solo existen dentro de .erp-comercial
 // (app/(erp)/erp/erp-comercial.css), así que no cambian nada en el resto del sistema.
-const h = (nombre: string) => `hsl(var(--${nombre}) / <alpha-value>)`;
+const h = (nombre: string) => `rgb(var(--${nombre}) / <alpha-value>)`;
 const erpColores = {
   border: h("border"),
   input: h("input"),
