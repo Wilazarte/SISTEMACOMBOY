@@ -1,7 +1,7 @@
 // Códigos de documento: TIPO-correlativo-año (BOL-002-2026). El correlativo es GLOBAL por tipo
 // (atómico en Supabase con siguiente_numero), no por trabajador ni por cliente.
 
-export type TipoCodigo = "BOL" | "RCT" | "OC" | "GST" | "OD" | "NP";
+export type TipoCodigo = "BOL" | "RCT" | "OC" | "GST" | "OD" | "NP" | "AE";
 
 export const generarCodigo = (tipo: TipoCodigo, corr: number, anio: number = new Date().getFullYear()): string =>
   `${tipo}-${String(corr).padStart(3, "0")}-${anio}`;
