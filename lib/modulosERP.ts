@@ -86,7 +86,7 @@ function rutasDeUnModulo(sesion: Sesion | null): string[] {
       return [
         "/ventas",
         "/dashboard/ventas",
-        "/logistica/base-clientes",
+        "/ventas/base-clientes",
         "/logistica/precios-venta",
         "/logistica/solicitudes-productos",
         "/logistica/catalogo-productos",
