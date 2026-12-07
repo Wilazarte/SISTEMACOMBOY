@@ -2,7 +2,7 @@
    SISTEMA DE TEMAS DE COLOR (Williams 2026-11-22)
    Solo colores: ningún tamaño, margen, posición ni texto cambia entre temas.
 
-   Uso: ErpLayout pone data-tema="comboy|oscuro|claro|rosas|cielo|menta" en su <div> raíz
+   Uso: ErpLayout pone data-tema="petroleo|noche|comboy|oscuro|claro|rosas|cielo|menta" en su <div> raíz
    (ver components/temas/TemaProvider.tsx y lib/temas.ts). Prioridad: módulo > usuario > global.
 
    Variables pedidas (todas en hex):
@@ -502,6 +502,177 @@
   color: var(--text);
 }
 
+/* PETRÓLEO Y COBRE · Predeterminado desde 2026-12-07 (paleta de Williams: #0A0F14 #0F3D3E #2E6F73 #7FB3B8 #EADCC8 #C6601F)
+   Colores lisos, sin degradados: los *-img son un solo color. */
+.tema-planta.tema-login[data-tema="petroleo"] {
+  color-scheme: light;
+  /* Variables pedidas */
+  --bg: #EADCC8;
+  --sidebar-bg: #0A0F14;
+  --card-bg: #FFFFFF;
+  --text: #0A0F14;
+  --text-muted: #2E6F73;
+  --accent: #C6601F;
+  --accent-2: #2E6F73;
+  --border: #D8C8AF;
+  --icon-bg: #7FB3B8;
+  --button-bg: #C6601F;
+  /* Derivadas del tema */
+  --sidebar-text: #EADCC8;
+  --accent-ink: #A84F17;
+  --accent-hover: #A84F17;
+  --secundario: #0F3D3E;
+  --icon-fg: #0A0F14;
+  --on-accent: #FFFFFF;
+  --on-sel: #FFFFFF;
+  --fuerte: #0A0F14;
+  --soft: #F5EEE3;
+  --thead-bg: #DCEBEC;
+  --input-border: #B9A88E;
+  --logo-placa: #EADCC8;
+  --pie-bg: #EADCC8;
+  --fondo-img: linear-gradient(#EADCC8, #EADCC8);
+  --fondo-luz-1: transparent;
+  --fondo-luz-2: transparent;
+  --barra-color: #0F3D3E;
+  --barra-img: linear-gradient(#0F3D3E, #0F3D3E);
+  --barra-destello: transparent;
+  --chat-color: #0F3D3E;
+  --chat-img: linear-gradient(#0F3D3E, #0F3D3E);
+  --btn-img: linear-gradient(#C6601F, #C6601F);
+  --btn-img-hover: linear-gradient(#A84F17, #A84F17);
+  --btn-sombra: transparent;
+  --sel-img: linear-gradient(#0F3D3E, #0F3D3E);
+  --onda-1: #2E6F73;
+  --onda-2: #C6601F;
+  --onda-3: #0A0F14;
+  --sec-1: 46 111 115;
+  --sec-2: 198 96 31;
+  --sec-3: 15 61 62;
+  --sec-4: 94 151 156;
+  --sec-5: 168 79 23;
+  --sec-6: 10 15 20;
+  --graf-azul: 46 111 115;
+  --graf-rojo: 198 96 31;
+  --graf-cian: 127 179 184;
+  /* Tokens de Tailwind (canales r g b) */
+  --canvas: 234 220 200;
+  --surface: 255 255 255;
+  --fg: 10 15 20;
+  --fg-2: 46 111 115;
+  --corp: 198 96 31;
+  --vino-900: 168 79 23;
+  --vino: 198 96 31;
+  --rojo: 198 96 31;
+  --rojo-soft: 248 232 220;
+  --rojo-tenue: 236 196 170;
+  --azul-900: 15 61 62;
+  --azul-700: 46 111 115;
+  --azul-500: 74 120 124;
+  --plomo-50: 250 246 240;
+  --plomo-100: 245 238 227;
+  --plomo-200: 216 200 175;
+  --plomo-500: 74 100 102;
+  --plomo-600: 46 111 115;
+  --slate-100: 245 238 227; --slate-200: 234 220 200; --slate-300: 216 200 175; --slate-400: 120 140 142;
+  --slate-600: 46 80 82; --slate-700: 15 61 62; --slate-900: 10 15 20;
+  --blue-50: 228 240 241; --blue-200: 180 210 213; --blue-600: 46 111 115; --blue-800: 15 61 62;
+  --sb: 10 15 20;
+  --sb-borde: 15 61 62;
+  --sb-activo: 198 96 31;
+  --barra-tenue: rgba(255, 255, 255, 0.85);
+  --card-vidrio: var(--card-bg);
+  --glass-bg: var(--card-bg);
+  --glass-borde: var(--border);
+  --cian: var(--secundario);
+  color: var(--text);
+}
+
+/* AZUL NOCHE Y ÁMBAR (paleta de Williams: #0B132B #1C2541 #3A506B #5BC0DE #F4D6B0 #D97706). Colores lisos. */
+.tema-planta.tema-login[data-tema="noche"] {
+  color-scheme: light;
+  /* Variables pedidas */
+  --bg: #F4D6B0;
+  --sidebar-bg: #0B132B;
+  --card-bg: #FFFFFF;
+  --text: #0B132B;
+  --text-muted: #3A506B;
+  --accent: #D97706;
+  --accent-2: #3A506B;
+  --border: #E3C49D;
+  --icon-bg: #5BC0DE;
+  --button-bg: #D97706;
+  /* Derivadas del tema */
+  --sidebar-text: #F4D6B0;
+  --accent-ink: #A85C04;
+  --accent-hover: #B86405;
+  --secundario: #1C2541;
+  --icon-fg: #0B132B;
+  --on-accent: #0B132B;
+  --on-sel: #FFFFFF;
+  --fuerte: #0B132B;
+  --soft: #FBEEDD;
+  --thead-bg: #DDF1F8;
+  --input-border: #C9A77D;
+  --logo-placa: #F4D6B0;
+  --pie-bg: #F4D6B0;
+  --fondo-img: linear-gradient(#F4D6B0, #F4D6B0);
+  --fondo-luz-1: transparent;
+  --fondo-luz-2: transparent;
+  --barra-color: #1C2541;
+  --barra-img: linear-gradient(#1C2541, #1C2541);
+  --barra-destello: transparent;
+  --chat-color: #1C2541;
+  --chat-img: linear-gradient(#1C2541, #1C2541);
+  --btn-img: linear-gradient(#D97706, #D97706);
+  --btn-img-hover: linear-gradient(#B86405, #B86405);
+  --btn-sombra: transparent;
+  --sel-img: linear-gradient(#1C2541, #1C2541);
+  --onda-1: #3A506B;
+  --onda-2: #D97706;
+  --onda-3: #0B132B;
+  --sec-1: 58 80 107;
+  --sec-2: 217 119 6;
+  --sec-3: 28 37 65;
+  --sec-4: 52 150 180;
+  --sec-5: 168 92 4;
+  --sec-6: 11 19 43;
+  --graf-azul: 58 80 107;
+  --graf-rojo: 217 119 6;
+  --graf-cian: 91 192 222;
+  /* Tokens de Tailwind (canales r g b) */
+  --canvas: 244 214 176;
+  --surface: 255 255 255;
+  --fg: 11 19 43;
+  --fg-2: 58 80 107;
+  --corp: 217 119 6;
+  --vino-900: 184 100 5;
+  --vino: 217 119 6;
+  --rojo: 217 119 6;
+  --rojo-soft: 252 236 214;
+  --rojo-tenue: 240 200 150;
+  --azul-900: 11 19 43;
+  --azul-700: 58 80 107;
+  --azul-500: 90 110 135;
+  --plomo-50: 253 247 239;
+  --plomo-100: 251 238 221;
+  --plomo-200: 227 196 157;
+  --plomo-500: 90 110 135;
+  --plomo-600: 58 80 107;
+  --slate-100: 251 238 221; --slate-200: 244 214 176; --slate-300: 227 196 157; --slate-400: 120 132 150;
+  --slate-600: 58 80 107; --slate-700: 28 37 65; --slate-900: 11 19 43;
+  --blue-50: 228 244 250; --blue-200: 175 222 238; --blue-600: 58 80 107; --blue-800: 28 37 65;
+  --sb: 11 19 43;
+  --sb-borde: 28 37 65;
+  --sb-activo: 217 119 6;
+  --barra-tenue: rgba(255, 255, 255, 0.85);
+  --card-vidrio: var(--card-bg);
+  --glass-bg: var(--card-bg);
+  --glass-borde: var(--border);
+  --cian: var(--secundario);
+  color: var(--text);
+}
+
 /* ---------------------------------------------------------------------
    Ajustes por tema que no salen solo de las variables
    --------------------------------------------------------------------- */
@@ -566,3 +737,35 @@
 
 /* Selector de temas (popover de la cabecera): siempre con los colores del tema activo */
 .tema-login .selector-tema { background-color: var(--card-bg); color: var(--text); border-color: var(--border); }
+
+/* AZUL NOCHE: texto azul noche sobre los botones ámbar (más legible que el blanco) */
+.tema-login[data-tema="noche"] :is(.bg-corp, .grad-fuego, .bg-tema-acento) :is(.text-white, .text-fg),
+.tema-login[data-tema="noche"] :is(.bg-corp, .grad-fuego, .bg-tema-acento).text-white { color: var(--on-accent); }
+
+/* =====================================================================
+   DISEÑO PLANO (Williams 2026-12-07): sin el diseño estético abstracto en los cuadros.
+   Fuera manchas de luz, arcos, trazos diagonales, retículas, ondas, cristal esmerilado y degradados:
+   cada cuadro, barra y botón lleva un solo color entero del tema. Vale para todos los temas.
+   ===================================================================== */
+.tema-login .fondo-login { background-image: none !important; background-color: var(--bg); }
+/* Cuadros / secciones: tarjeta lisa, franja superior de un solo color, sin trazo geométrico en la esquina */
+.tema-login .seccion {
+  background-image: linear-gradient(rgb(var(--sec)), rgb(var(--sec))) !important;
+  background-size: 100% 3px !important;
+  background-repeat: no-repeat !important;
+}
+.tema-login .seccion::after { display: none !important; }
+.tema-login .seccion-titulo::before { box-shadow: none !important; }
+.tema-login .chat-rojo.seccion { background-image: none !important; background-color: var(--chat-color); }
+/* Barras: color liso */
+.tema-login .cabecera-roja { background-image: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tema-login .barra-accesos { background-image: none !important; background-color: var(--barra-color); }
+.tema-login :is(.glass-card, .glass-blur, .glass-barra, .btn-glass, .aviso-glass) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Botones: color entero, sin degradado */
+.tema-login .bg-corp,
+.tema-login .bg-corp:hover { background-image: none !important; background-color: var(--button-bg); }
+.tema-login .bg-corp:hover { background-color: var(--accent-hover); }
+.tema-login .grad-azul { background-image: none !important; background-color: var(--secundario); color: var(--on-sel); }
+.tema-login .grad-fuego { background-image: none !important; background-color: var(--accent); color: var(--on-accent); }
+.tema-login .aviso-critico::before { background: var(--accent) !important; }
+.tema-login .texto-azul { background-image: none !important; -webkit-text-fill-color: currentColor; }
