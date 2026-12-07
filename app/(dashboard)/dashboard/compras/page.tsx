@@ -1333,8 +1333,18 @@ function Cotizaciones({
     if (datos.moneda === "USD") toast("Cotización en dólares: los precios se pusieron tal cual (US$). Páselos a soles antes de guardar.", "error");
     const leidos = datos.items ?? [];
     if (!leidos.length) return toast("No se leyeron precios: escríbalos a mano.", "error");
-    if (!items.length) return toast("Elija primero el requerimiento y vuelva a escanear para poner los precios.", "error");
     const factor = datos.itemsConIgv === false ? 1.18 : 1;
+    // Sin requerimiento (Williams 2026-12-07): los productos salen del escaneo y el precio se puede editar en la tabla
+    if (!reqId) {
+      const propios: ItemPrecio[] = leidos.map((l) => {
+        const precioUnit = r2(l.precioUnit * factor);
+        return { itemReqId: uid(), nombre: l.descripcion, cantidad: l.cantidad, unidad: l.unidad || "UND", marca: "", precioUnit, subtotal: r2(precioUnit * l.cantidad) };
+      });
+      setItems(propios);
+      toast(`Se leyeron ${propios.length} producto(s). Revise los precios en la tabla y dé Guardar.`);
+      return;
+    }
+    if (!items.length) return toast("El requerimiento no tiene productos para poner precios.", "error");
     const usados = new Set<number>();
     let puestos = 0;
     const nuevos = items.map((it, k) => {
@@ -1435,7 +1445,7 @@ function Cotizaciones({
               <Select
                 value={reqId}
                 onChange={(e) => setReqId(e.target.value)}
-                placeholder={reqs.length ? "Seleccione REQ…" : "No hay REQ aceptados"}
+                placeholder={reqs.length ? "Opcional: sin REQ" : "No hay REQ aceptados"}
                 options={reqs.map((r) => ({ value: r.id, label: `${r.numero} · ${r.sede} · ${r.estado}` }))}
               />
               {(() => {

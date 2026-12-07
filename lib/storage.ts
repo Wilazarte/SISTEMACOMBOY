@@ -1501,10 +1501,12 @@ export function crearCotizacion(
     Partial<Pick<Cotizacion, "archivos" | "listaId" | "listaNumero" | "proveedorId" | "asesorVentas">>,
   rol: Rol
 ): Cotizacion {
-  const req = getProcesados().find((r) => r.id === data.reqId);
-  if (!req) throw new ErpError("Seleccione un requerimiento válido.");
-  if (req.estado !== "ACEPTADO" && req.estado !== "COTIZADO")
+  // Sin requerimiento (Williams 2026-12-07): la cotización se registra igual, con sus propios productos
+  const req = data.reqId ? getProcesados().find((r) => r.id === data.reqId) : undefined;
+  if (data.reqId && !req) throw new ErpError("Seleccione un requerimiento válido.");
+  if (req && req.estado !== "ACEPTADO" && req.estado !== "COTIZADO")
     throw new ErpError(`El ${req.numero} está ${req.estado}; solo se cotizan REQ aceptados.`);
+  if (!data.items.length) throw new ErpError("Agregue al menos un producto con su precio.");
   if (!data.proveedor.trim()) throw new ErpError("Ingrese el proveedor.");
   if (!rucValido(data.ruc)) throw new ErpError("RUC inválido (11 dígitos con dígito verificador correcto).");
   exigirRucSunat(data.ruc, "del proveedor");
@@ -1524,15 +1526,15 @@ export function crearCotizacion(
     items,
     preciosConIgv: true,
     id: uid(),
-    reqNumero: req.numero,
+    reqNumero: req?.numero ?? "",
     subtotal,
     igv,
     total,
     estado: "REGISTRADA",
-    historial: [evento(rol, "Cotización registrada", `${data.proveedor} · ${req.numero}`)],
+    historial: [evento(rol, "Cotización registrada", `${data.proveedor}${req ? ` · ${req.numero}` : " · sin requerimiento"}`)],
   };
   escribir(KEYS.COTIZACIONES, [coti, ...getCotizaciones()]);
-  if (req.estado === "ACEPTADO") {
+  if (req && req.estado === "ACEPTADO") {
     actualizarProcesado(req.id, (r) => ({
       ...r,
       estado: "COTIZADO",
