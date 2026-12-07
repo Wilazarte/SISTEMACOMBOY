@@ -263,9 +263,9 @@ function numeroCelda(tok: string): number | undefined {
 const cuadra = (a: number, b: number, c: number) => Math.abs(a * b - c) <= Math.max(0.05, c * 0.01);
 
 /** Fin del detalle: subtotales, IGV, total, "SON: …". */
-const FIN_DETALLE = /(SUB\s*-?\s*TOTAL|OP(\.|ERACION)?\s*GRAVADA|VALOR\s+(DE\s+)?VENTA|\bTOTAL\b|(^|[^A-Z0-9])[I1L|]\.?\s*[G6]\.?\s*[VY]\b|(^|\D)18\s*%|^SON\s*:|IMPORTE\s+EN\s+LETRAS)/;
+const FIN_DETALLE = /(SUB\s*-?\s*TOTAL|BASE\s+IMPONIBLE|OP(\.|ERACION)?\s*GRAVADA|VALOR\s+(DE\s+)?VENTA|\bTOTAL\b|(^|[^A-Z0-9])[I1L|]\.?\s*[G6]\.?\s*[VY]\b|(^|\D)18\s*%|^SON\s*:|IMPORTE\s+EN\s+LETRAS)/;
 /** Líneas de cabecera que no son artículos. */
-const NO_ITEM = /(R\.?\s*U\.?\s*C|FECHA|VALIDEZ|TIEMPO\s+DE\s+ENTREGA|PLAZO|FORMA\s+DE\s+PAGO|ATENCI[OÓ]N|GARANT[IÍ]A|CTA\.?\s|CUENTA|CCI\b|SE[NÑ]OR|CLIENTE|DIRECCI|TELEF|CORREO|EMAIL|VENDEDOR|CAJERO|TICKET|FACTURA|BOLETA|MONEDA|GUIA|ORDEN|PEDIDO|CONDICI|RETENC|PERCEPC|DETRACC|REDONDEO|ANTICIPO|DESCUENTO|NETO\s+(RECIBIDO|A\s+PAGAR))/;
+const NO_ITEM = /(NOTA\s*:|R\.?\s*U\.?\s*C|FECHA|VALIDEZ|TIEMPO\s+DE\s+ENTREGA|PLAZO|FORMA\s+DE\s+PAGO|ATENCI[OÓ]N|GARANT[IÍ]A|CTA\.?\s|CUENTA|CCI\b|SE[NÑ]OR|CLIENTE|DIRECCI|TELEF|CORREO|EMAIL|VENDEDOR|CAJERO|TICKET|FACTURA|BOLETA|MONEDA|GUIA|ORDEN|PEDIDO|CONDICI|RETENC|PERCEPC|DETRACC|REDONDEO|ANTICIPO|DESCUENTO|NETO\s+(RECIBIDO|A\s+PAGAR))/;
 
 /** Una línea de detalle: [código] cantidad [unidad] descripción [cantidad] p.unit importe. */
 /** Columnas numéricas de la tabla de detalle, a la derecha de la descripción (según la cabecera). */
