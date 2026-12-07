@@ -105,6 +105,7 @@ import { ALMACENES, ALMACEN_DEFECTO, SEDES, UNIDADES } from "@/lib/empresa";
 import { pdfCotizacion, pdfFactura, pdfOrdenCompra, pdfRequerimiento } from "@/lib/pdf";
 import { asientoOrdenCompra, reasentarOrdenCompra } from "@/lib/contable";
 import { getSesion, puedeVer } from "@/lib/auth";
+import { perfilPlanta } from "@/lib/permisosPlanta";
 import { usePuedeEn } from "@/components/compras/usePuedeEn";
 import { useBloqueoSerie } from "@/lib/bloqueos";
 import PlanillaInterna from "@/components/tesoreria/PlanillaTab";
@@ -1939,7 +1940,8 @@ function Ordenes({
                         </span>
                       );
                     })()}
-                  {o.estado === "EMITIDA" && puedeEn("fac.pagar") && (
+                  {/* Williams 2026-12-07: Logística no bancariza. La OC la paga Finanzas (Solicitudes de pago) y vuelve como "pagada" */}
+                  {o.estado === "EMITIDA" && puedeEn("fac.pagar") && perfilPlanta(getSesion()) !== "logistica" && (
                     <Button
                       size="sm"
                       variant="success"

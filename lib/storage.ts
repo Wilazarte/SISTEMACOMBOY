@@ -2048,7 +2048,7 @@ function cerrarProcesoOC(oc: OrdenCompra, comprobante: string, rol: Rol): void {
 function validarOCParaComprobante(oc: OrdenCompra): void {
   if (oc.estado !== "EMITIDA" && oc.estado !== "BANCARIZADA") throw new ErpError(`La ${oc.numero} ya tiene comprobante.`);
   if (oc.estado === "EMITIDA" && requiereBancarizacion(oc.total, oc.ruc))
-    throw new ErpError(`Registre primero la bancarización de la ${oc.numero} (total mayor a S/ ${TOPE_BANCARIZACION} o proveedor con RUC).`);
+    throw new ErpError(`La ${oc.numero} aún no está pagada: Finanzas la paga (bancarización) y recién ahí se registra la factura (total mayor a S/ ${TOPE_BANCARIZACION} o proveedor con RUC).`);
 }
 
 /** Datos de pago que la factura hereda de la OC bancarizada. */
