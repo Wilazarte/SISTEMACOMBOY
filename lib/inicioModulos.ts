@@ -262,12 +262,14 @@ export const ACCIONES_SOPORTE: AccionInicio[] = [
   { slug: "gerencia", label: "Dashboard Gerencia", grupo: "Módulos", destino: "/gerencia" },
   { slug: "secocha", label: "Secocha (sucursal)", grupo: "Módulos", destino: "/secocha" },
   { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
+  // Usuarios primero (Williams 2026-12-07: "no se ven las funciones de soporte, por ejemplo crear usuario")
+  { slug: "accesos", label: "Usuarios y accesos: crear usuario, área asignada, suspender o cesar", grupo: "Soporte", destino: "/dashboard/accesos" },
   { slug: "resumen", label: "Dashboard general (resumen)", grupo: "Soporte", destino: "/dashboard?vista=resumen" },
-  { slug: "creador", label: "Creador (usuarios, asistencia)", grupo: "Soporte", destino: "/dashboard/creador" },
+  { slug: "creador", label: "Creador: edición manual de asistencia", grupo: "Soporte", destino: "/dashboard/creador" },
   { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
   { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   { slug: "conflictos", label: "Conflictos de sincronización (apps sin señal)", grupo: "Soporte", destino: "/soporte/conflictos" },
-  { slug: "accesos", label: "Accesos al sistema (cuentas por persona)", grupo: "Soporte", destino: "/dashboard/accesos" },
+
 ];
 
 export const accionesDe = (modulo: ModuloInicio): AccionInicio[] => (modulo === "soporte" ? ACCIONES_SOPORTE : ACCIONES_INICIO[modulo]);

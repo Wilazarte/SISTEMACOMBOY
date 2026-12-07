@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FolderOpen, Video } from "lucide-react";
 import { useSesion } from "@/lib/auth";
 import { recargarExpedientes, useExpedientes } from "@/lib/expedientes";
-import { SALA_MODULO, TITULO_INICIO, accionesPermitidas, type ModuloInicio } from "@/lib/inicioModulos";
+import { SALA_MODULO, TITULO_INICIO, accionesPermitidas, urlBoton, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
 import { irA } from "@/lib/navegacion";
 import { urlSala } from "@/lib/presencia";
 import { enSucursal, recargarDatos, type StoreKey, KEYS } from "@/lib/storage";
@@ -107,6 +107,9 @@ export function InicioModulo({ modulo }: { modulo: ModuloInicio }) {
         </div>
       </header>
 
+      {/* SOPORTE (Williams 2026-12-07): sus funciones a la vista, no solo en la barra lateral (crear usuario, etc.) */}
+      {modulo === "soporte" && <FuncionesSoporte acciones={acciones} />}
+
       {/* KPIs del módulo en una fila (Williams 2026-11-16: la columna izquierda queda solo para los avisos) */}
       <FilaKpis key={modulo} modulo={modulo} />
 
@@ -156,3 +159,44 @@ function TarjetaKpi({ k, i }: { k: KpiInicio; i: number }) {
 }
 
 export default InicioModulo;
+
+/** Botones de las funciones de SOPORTE agrupados (Soporte, Módulos, Puente, Documentos…). */
+function FuncionesSoporte({ acciones }: { acciones: AccionInicio[] }) {
+  const grupos = useMemo(() => {
+    const m = new Map<string, AccionInicio[]>();
+    for (const a of acciones) m.set(a.grupo, [...(m.get(a.grupo) ?? []), a]);
+    // El grupo Soporte (usuarios y accesos) va primero
+    return [...m.entries()].sort(([a], [b]) => (a === "Soporte" ? -1 : b === "Soporte" ? 1 : 0));
+  }, [acciones]);
+  if (acciones.length === 0) return null;
+  return (
+    <section className="seccion rounded-xl border glass-card glass-blur p-5" style={estiloSeccion(0)}>
+      <h2 className="seccion-titulo mb-3 text-[13px] font-bold uppercase tracking-wide">Funciones de Soporte</h2>
+      <div className="space-y-3">
+        {grupos.map(([g, lista]) => (
+          <div key={g}>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">{g}</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {lista.map((a) => {
+                const I = iconoInicio(a.label);
+                return (
+                  <button
+                    key={a.slug}
+                    type="button"
+                    onClick={() => abrirEnPestana(urlBoton("soporte", a))}
+                    className="flex items-center gap-2.5 rounded-lg border btn-glass px-3 py-2.5 text-left text-[13px] font-semibold hover-cian"
+                  >
+                    <span className="icono-tema flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+                      <I size={16} />
+                    </span>
+                    <span className="min-w-0">{a.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

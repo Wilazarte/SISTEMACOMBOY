@@ -28,6 +28,7 @@ import {
   ArrowLeftRight,
   type LucideIcon,
 } from "lucide-react";
+import { esSoporteReal } from "@/lib/permisosPlanta";
 import { GRUPO_EXPEDIENTE, RUTA_INICIO, TITULO_INICIO, accionesPermitidas, urlBoton, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
 import { puedeVer, type Sesion } from "@/lib/auth";
 import { enSucursal } from "@/lib/storage";
@@ -119,6 +120,11 @@ function seccionesSecocha(sesion: Sesion): Seccion[] {
     { id: "planilla", label: "Planilla", icono: Users, modulo: "finanzas", grupos: finanzas.filter(([g]) => g === "Planilla y personal") },
   ];
   const secciones = lista.filter((x) => x.grupos.length > 0);
+  // SOPORTE en modo Secocha conserva sus funciones (usuarios y accesos, creador, puente…)
+  if (esSoporteReal(sesion)) {
+    const soporte = de("soporte");
+    if (soporte.length > 0) secciones.push({ id: "soporte", label: "Soporte", icono: Settings, modulo: "soporte", grupos: soporte });
+  }
   if (puedeVer(sesion, "/gerencia")) secciones.push({ id: "dashboard", label: "Dashboard", icono: BarChart3, modulo: "soporte", grupos: [], href: "/gerencia" });
   return secciones;
 }
