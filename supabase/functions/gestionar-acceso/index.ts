@@ -240,7 +240,10 @@ Deno.serve(async (req) => {
 
   if (accion === "enlace") {
     if (acc.estado === "cesada") return json({ error: "Una cuenta cesada no recibe enlaces." }, 409);
-    const redirect = Deno.env.get("ACCESO_URL_REDIRECT") ?? "https://erp.comboyvid.com";
+    // Pantalla del ERP donde la persona crea su contraseña (app/login/crear-contrasena). La URL debe estar en
+    // Supabase › Authentication › URL Configuration › Redirect URLs; si no, Supabase usa el "Site URL".
+    const base = (Deno.env.get("ACCESO_URL_REDIRECT") ?? "https://erp.comboyvid.com").replace(/\/+$/, "");
+    const redirect = base.endsWith("/crear-contrasena") ? base : `${base}/login/crear-contrasena`;
     const { data: enlace, error } = await admin.auth.admin.generateLink({ type: "recovery", email: acc.correo, options: redirect ? { redirectTo: redirect } : undefined });
     if (error || !enlace?.properties?.action_link) return json({ error: `No se pudo generar el enlace: ${error?.message ?? "sin respuesta"}` }, 500);
     await bitacora(id, "enlace", "Enlace para crear contraseña generado");
