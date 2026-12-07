@@ -72,7 +72,7 @@ export function InicioModulo({ modulo }: { modulo: ModuloInicio }) {
   return (
     <div className="w-full space-y-4 text-white">
       {/* Acceso rápido a los 4 módulos (solo SOPORTE): fila discreta arriba, no compite con las acciones del módulo */}
-      {permisosPlanta(sesion).canViewOtherModules && <AccesosModulos sesion={sesion} actual={modulo === "soporte" ? undefined : (modulo as ModuloPlanta)} />}
+      {(permisosPlanta(sesion).canViewOtherModules || (sesion?.rolesExtra?.length ?? 0) > 0) && <AccesosModulos sesion={sesion} actual={modulo === "soporte" ? undefined : (modulo as ModuloPlanta)} />}
 
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.08] glass-card glass-blur px-5 py-4">
         <div>

@@ -64,7 +64,7 @@ export async function middleware(req: NextRequest) {
   // "*": modulo_asignado y activo (20261106_perfiles_asignacion.sql) son opcionales hasta correr su SQL
   const { data: p } = await sb.from("perfiles").select("*").eq("id", uid).maybeSingle();
   if (!p || p.activo === false) return ir(enSecocha ? RUTA_LOGIN_SUCURSAL : LOGIN);
-  const sesion: Sesion = { usuario: p.usuario, rol: p.rol as RolAuth, nombre: p.nombre, modulos: p.modulos ?? [], soloLectura: !!p.solo_lectura, moduloAsignado: p.modulo_asignado ?? undefined };
+  const sesion: Sesion = { usuario: p.usuario, rol: p.rol as RolAuth, nombre: p.nombre, modulos: p.modulos ?? [], soloLectura: !!p.solo_lectura, moduloAsignado: p.modulo_asignado ?? undefined, rolesExtra: Array.isArray(p.roles_extra) ? (p.roles_extra as RolAuth[]) : [] };
 
   // Perfiles asignados (pedido de Williams, 2026-10-30): quien no es SOPORTE entra solo a su módulo;
   // /dashboard y cualquier ruta sin permiso lo llevan a su INICIO (/almacen, /finanzas, /logistica, /produccion, /ventas)

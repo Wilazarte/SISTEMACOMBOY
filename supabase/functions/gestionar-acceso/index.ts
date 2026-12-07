@@ -4,7 +4,7 @@
 //
 // Acciones (body JSON, POST):
 //   { accion: "listar" }
-//   { accion: "crear", dni, nombre_completo, celular, correo, puesto, fecha_inicio, fecha_cese?, modulo, trabajador_id? }
+//   { accion: "crear", dni, nombre_completo, celular, correo, puesto, fecha_inicio, fecha_cese?, modulo, modulos_extra?, trabajador_id? }
 //   { accion: "actualizar", id, ...mismos campos }
 //   { accion: "firma", id }        SOPORTE confirma que el formulario firmado (y con huella) está archivado → activa
 //   { accion: "suspender", id }    / { accion: "reactivar", id }  / { accion: "cesar", id }
@@ -96,6 +96,11 @@ Deno.serve(async (req) => {
     modulo: texto("modulo"),
     trabajador_id: texto("trabajador_id") || null,
   };
+  // Módulos adicionales (Williams 2026-12-07: un usuario puede entrar a más de un módulo). El principal (modulo) da su
+  // INICIO; los adicionales suman sus rutas y su rol en perfiles.roles_extra (SQL 20270120_multi_modulo.sql).
+  const EXTRA_PERMITIDOS = ["ventas", "logistica", "produccion", "finanzas", "almacen", "planilla"];
+  const modulosExtra = [...new Set((Array.isArray(body.modulos_extra) ? body.modulos_extra : []).map((v) => String(v).trim()))]
+    .filter((k) => EXTRA_PERMITIDOS.includes(k) && k !== datos.modulo);
   const errores: string[] = [];
   if (!/^\d{8}$/.test(datos.dni)) errores.push("El DNI debe tener 8 dígitos.");
   if (!datos.nombre_completo) errores.push("Falta el nombre completo.");
@@ -107,6 +112,14 @@ Deno.serve(async (req) => {
   if (datos.fecha_cese && datos.fecha_cese < datos.fecha_inicio) errores.push("La fecha de cese no puede ser anterior al inicio.");
   const mod = MODULOS[datos.modulo];
   if (!mod) errores.push("Elija el módulo que se le asigna.");
+  if (mod && modulosExtra.length && !EXTRA_PERMITIDOS.includes(datos.modulo))
+    errores.push("Secocha y Gerencia no llevan módulos adicionales.");
+  // Rutas y roles de todos los módulos del usuario (principal + adicionales)
+  const rolesExtra = mod ? [...new Set(modulosExtra.map((k) => MODULOS[k].rol))].filter((r) => r !== mod.rol) : [];
+  const rutasTodas = mod ? [...new Set([...mod.modulos, ...modulosExtra.flatMap((k) => MODULOS[k].modulos)])] : [];
+  // Solo se envían las columnas nuevas si hay módulos adicionales (así funciona aunque falte el SQL 20270120)
+  const extraPerfil = (antes: unknown[] = []) => (modulosExtra.length || antes.length ? { roles_extra: rolesExtra } : {});
+  const extraAcceso = (antes: unknown[] = []) => (modulosExtra.length || antes.length ? { modulos_extra: modulosExtra } : {});
 
   if (accion === "crear" || accion === "actualizar") {
     if (errores.length) return json({ error: errores.join(" ") }, 400);
@@ -133,9 +146,10 @@ Deno.serve(async (req) => {
       correo: datos.correo,
       email: datos.correo,
       rol: mod.rol,
+      ...extraPerfil(),
       nombre: datos.nombre_completo,
       nombre_completo: datos.nombre_completo,
-      modulos: mod.modulos,
+      modulos: rutasTodas,
       modulo_asignado: mod.moduloAsignado,
       avatar_iniciales: iniciales,
       solo_lectura: false,
@@ -149,7 +163,7 @@ Deno.serve(async (req) => {
 
     const { data: fila, error: errFila } = await admin
       .from("accesos_sistema")
-      .insert({ ...datos, modulo: datos.modulo, user_id: uid, estado: "pendiente_firma", creado_por: actor, modificado_por: actor })
+      .insert({ ...datos, ...extraAcceso(), modulo: datos.modulo, user_id: uid, estado: "pendiente_firma", creado_por: actor, modificado_por: actor })
       .select("*")
       .single();
     if (errFila) {
@@ -157,7 +171,7 @@ Deno.serve(async (req) => {
       await admin.auth.admin.deleteUser(uid);
       return json({ error: `No se pudo guardar el acceso: ${errFila.message}` }, 500);
     }
-    await bitacora(fila.id, "crear", `Acceso creado para ${datos.nombre_completo} (DNI ${datos.dni}), módulo ${datos.modulo}`);
+    await bitacora(fila.id, "crear", `Acceso creado para ${datos.nombre_completo} (DNI ${datos.dni}), módulo ${datos.modulo}${modulosExtra.length ? ` + ${modulosExtra.join(", ")}` : ""}`);
     return json({ acceso: fila });
   }
 
@@ -175,14 +189,16 @@ Deno.serve(async (req) => {
     if (acc.estado === "cesada") return json({ error: "Una cuenta cesada no se modifica. Cree un acceso nuevo." }, 409);
     const { data: otro } = await admin.from("accesos_sistema").select("id, nombre_completo").or(`dni.eq.${datos.dni},correo.ilike.${datos.correo}`).neq("id", id).neq("estado", "cesada").maybeSingle();
     if (otro) return json({ error: `El DNI o el correo ya están en otro acceso (${otro.nombre_completo}).` }, 409);
-    const cambios: Record<string, unknown> = { ...datos, modificado_por: actor, modificado_at: new Date().toISOString() };
+    const extrasAntes: unknown[] = Array.isArray(acc.modulos_extra) ? acc.modulos_extra : [];
+    const cambios: Record<string, unknown> = { ...datos, ...extraAcceso(extrasAntes), modificado_por: actor, modificado_at: new Date().toISOString() };
     const { data: fila, error } = await admin.from("accesos_sistema").update(cambios).eq("id", id).select("*").single();
     if (error) return json({ error: error.message }, 500);
     if (acc.user_id) {
-      await cambiarPerfil({ nombre: datos.nombre_completo, nombre_completo: datos.nombre_completo, correo: datos.correo, email: datos.correo, rol: mod!.rol, modulos: mod!.modulos, modulo_asignado: mod!.moduloAsignado });
+      await cambiarPerfil({ nombre: datos.nombre_completo, nombre_completo: datos.nombre_completo, correo: datos.correo, email: datos.correo, rol: mod!.rol, ...extraPerfil(extrasAntes), modulos: rutasTodas, modulo_asignado: mod!.moduloAsignado });
       if (datos.correo !== acc.correo) await admin.auth.admin.updateUserById(acc.user_id, { email: datos.correo, email_confirm: true });
     }
     const cambiados = ["nombre_completo", "correo", "puesto", "celular", "fecha_inicio", "fecha_cese", "modulo", "dni"].filter((k) => String((acc as Record<string, unknown>)[k] ?? "") !== String((datos as Record<string, unknown>)[k] ?? ""));
+    if ([...extrasAntes].sort().join(",") !== [...modulosExtra].sort().join(",")) cambiados.push(`módulos adicionales (${modulosExtra.join(", ") || "ninguno"})`);
     await bitacora(id, "actualizar", cambiados.length ? `Cambió: ${cambiados.join(", ")}` : "Sin cambios de datos");
     return json({ acceso: fila });
   }

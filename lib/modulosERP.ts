@@ -62,6 +62,22 @@ export function moduloERPDe(sesion: Sesion | null): ModuloERP | null {
  * - Planilla (rol planilla) es parte de Finanzas pero solo abre Planilla.
  */
 export function rutasDelModulo(sesion: Sesion | null): string[] {
+  if (!sesion) return [];
+  // Módulos adicionales (perfiles.roles_extra, Williams 2026-12-07): se suman las rutas de cada uno
+  const extras = (sesion.rolesExtra ?? []).filter((r) => r !== sesion.rol);
+  if (extras.length === 0) return rutasDeUnModulo(sesion);
+  const todas = [sesion.rol, ...extras].flatMap((rol) => rutasDeUnModulo({ ...sesion, rol, rolesExtra: [] }));
+  return [...new Set(todas)];
+}
+
+/** Módulos del usuario: el principal y los adicionales (sin repetir). */
+export function modulosERPDe(sesion: Sesion | null): ModuloERP[] {
+  if (!sesion) return [];
+  const lista = [sesion.rol, ...(sesion.rolesExtra ?? [])].map((rol) => moduloERPDe({ ...sesion, rol, rolesExtra: [] }));
+  return [...new Set(lista.filter((m): m is ModuloERP => !!m))];
+}
+
+function rutasDeUnModulo(sesion: Sesion | null): string[] {
   const m = moduloERPDe(sesion);
   if (!m || !sesion) return [];
   const rol = sesion.rol as string;
