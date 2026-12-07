@@ -7,6 +7,7 @@ import { precioCompraDe, ultimosPreciosCompra } from "@/lib/catalogoPrecios";
 import { isAdmin, perfilPlanta } from "@/lib/permisosPlanta";
 import { BotonFiltros, BotonNuevo } from "@/components/ui/BotonFiltros";
 import { SolicitarProducto } from "@/components/productos/ProductoInput";
+import { puedeCrearProductos } from "@/lib/productos-modelos";
 import { FiltroCategoria, GestionCategorias, SelectCategoria, contarCategorias, pasaCategoria } from "@/components/productos/Categorias";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
 import { getSesion } from "@/lib/auth";
@@ -17,7 +18,6 @@ import {
   aprobarSolicitud,
   crearProducto,
   editarProducto,
-  esAdminProductos,
   normalizarNombre,
   rechazarSolicitud,
   resolverSolicitudCon,
@@ -36,11 +36,12 @@ export type Tab = "catalogo" | "categorias" | "solicitudes" | "duplicados";
 
 /**
  * Catálogo de Productos (módulo LOGÍSTICA desde 2026-12-01; antes pestaña de Ventas): contadores + sub-pestañas Catálogo | Solicitudes | Posibles duplicados.
- * Antes era la página /dashboard/productos (ahora redirige aquí). Solo el administrador crea, aprueba o unifica.
+ * Antes era la página /dashboard/productos (ahora redirige aquí). Crea, aprueba o unifica quien tiene permiso de edición.
  */
 export function CatalogoProductos({ inicial = "catalogo" }: { inicial?: Tab }) {
   const { productos, solicitudes, disponible, listo } = useCatalogo();
-  const admin = esAdminProductos(getSesion()?.rol) && !getSesion()?.soloLectura;
+  // Crea, aprueba y unifica quien tiene permiso de edición en Catálogo de productos (o creador / admin)
+  const admin = puedeCrearProductos(getSesion());
   const [tab, setTab] = useState<Tab>(inicial);
   const pendientes = solicitudes.filter((s) => s.estado === "pendiente");
   const duplicados = useMemo(() => posiblesDuplicados(productos), [productos]);
@@ -56,7 +57,7 @@ export function CatalogoProductos({ inicial = "catalogo" }: { inicial?: Tab }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-serif text-xl font-bold leading-tight tracking-tight text-fg">Catálogo de Productos</h2>
-          <p className="mt-1 text-[13px] text-plomo-500">Un producto físico = un solo nombre y SKU en Taller, sedes y sucursal. Solo el administrador crea o unifica.</p>
+          <p className="mt-1 text-[13px] text-plomo-500">Un producto físico = un solo nombre y SKU en Taller, sedes y sucursal. Crea o unifica quien tiene permiso de edición en Catálogo de productos.</p>
         </div>
         {!admin && <span className="rounded-lg bg-plomo-100 px-3 py-1.5 text-xs font-semibold text-plomo-600">Consulta · para un producto nuevo use “Solicitar”</span>}
       </div>

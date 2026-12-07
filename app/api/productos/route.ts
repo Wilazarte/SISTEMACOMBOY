@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { UMBRAL_DUPLICADO, normalizarNombre, type ProductoMaestro } from "@/lib/productos-modelos";
+import { UMBRAL_DUPLICADO, normalizarNombre, puedeCrearProductos, type ProductoMaestro } from "@/lib/productos-modelos";
 
 type Similar = Pick<ProductoMaestro, "id" | "sku" | "nombre_display" | "nombre_normalizado" | "unidad"> & { similitud: number };
 
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
 
 /**
  * POST /api/productos  { nombre, unidad, marca?, categoria?, descripcion?, forzar?, solicitudId? }
- * Alta en el catálogo maestro (solo administrador: creador / admin).
+ * Alta en el catálogo maestro (quien tiene permiso de edición en Catálogo de productos, o creador / admin).
  * 409 PRODUCTO_YA_EXISTE  -> mismo nombre normalizado (o alias): se devuelve el producto a usar.
  * 409 PRODUCTO_SIMILAR    -> parecido > 80 % (pg_trgm): "¿Quisiste decir…?"; se crea igual con forzar: true.
  */
@@ -40,9 +40,9 @@ export async function POST(req: Request) {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: "SIN_SESION", mensaje: "Sesión vencida: vuelva a iniciar sesión." }, { status: 401 });
-  const { data: perfil } = await sb.from("perfiles").select("rol").eq("id", user.id).maybeSingle();
-  if (!["creador", "admin"].includes(perfil?.rol ?? ""))
-    return NextResponse.json({ error: "SOLO_ADMIN", mensaje: 'Solo el administrador crea productos en el catálogo maestro. Use "Solicitar nuevo producto".' }, { status: 403 });
+  const { data: perfil } = await sb.from("perfiles").select("rol, solo_lectura, permisos_submodulos").eq("id", user.id).maybeSingle();
+  if (!puedeCrearProductos({ rol: perfil?.rol, soloLectura: perfil?.solo_lectura, permisosSubmodulos: perfil?.permisos_submodulos }))
+    return NextResponse.json({ error: "SOLO_ADMIN", mensaje: 'No tiene permiso para crear productos. Use "Solicitar nuevo producto maestro".' }, { status: 403 });
 
   // Mismo nombre normalizado o alias: no se crea, se sugiere el existente
   const { data: idExistente, error: eExiste } = await sb.rpc("producto_de_nombre", { nombre: norm });

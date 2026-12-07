@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PackagePlus } from "lucide-react";
-import { Button, Field, Input, Modal, Select, Textarea, cn, ejecutarAsync } from "@/components/ui";
+import { Button, Field, Input, Modal, Select, Textarea, cn, ejecutarAsync, toast } from "@/components/ui";
 import { UNIDADES } from "@/lib/empresa";
 import { RUTA_SUCURSAL, getSesion, puedeVer } from "@/lib/auth";
 import { KEYS, r2, useStore } from "@/lib/storage";
-import { buscarProducto, normalizarNombre, solicitarProducto, sugerencias, sugerirCategoriaVigente, useCatalogo, type ProductoMaestro } from "@/lib/productos";
+import { buscarProducto, crearProducto, normalizarNombre, solicitarProducto, sugerencias, sugerirCategoriaVigente, useCatalogo, type ProductoMaestro } from "@/lib/productos";
+import { puedeCrearProductos } from "@/lib/productos-modelos";
 import { SelectCategoria } from "@/components/productos/Categorias";
 import type { StockItem } from "@/lib/types";
 import type { StockLocal } from "@/lib/sucursal-modelos";
@@ -112,11 +113,11 @@ export function ProductoInput({
             </button>
           ))}
           <button type="button" onClick={() => setSolicitar(true)} className="flex items-center gap-1 text-amber-400 hover:underline">
-            <PackagePlus size={12} /> Solicitar nuevo producto maestro
+            <PackagePlus size={12} /> {puedeCrearProductos(getSesion()) ? "Crear producto nuevo" : "Solicitar nuevo producto maestro"}
           </button>
         </div>
       )}
-      {solicitar && <SolicitarProducto nombre={texto} modulo={modulo} onClose={() => setSolicitar(false)} />}
+      {solicitar && <SolicitarProducto nombre={texto} modulo={modulo} onClose={() => setSolicitar(false)} onCreado={(nuevo) => onChange(nuevo.nombre_normalizado, nuevo)} />}
     </div>
   );
 }
@@ -185,21 +186,61 @@ export function UnidadProducto({
   );
 }
 
-/** Pedido de producto nuevo: va a aprobación en Ventas › Catálogo de productos (no se crea directo). */
-export function SolicitarProducto({ nombre, modulo, motivo, onClose }: { nombre: string; modulo?: string; motivo?: string; onClose: () => void }) {
+/**
+ * Producto nuevo fuera del catálogo. Quien tiene permiso (Soporte › Usuarios y accesos › Catálogo de productos en
+ * Edición, o creador / admin) lo crea al instante. Los demás lo envían como solicitud: lo aprueba alguien con
+ * permiso en Logística › Solicitudes de productos (aviso en la campana).
+ */
+export function SolicitarProducto({
+  nombre,
+  modulo,
+  motivo,
+  onClose,
+  onCreado,
+}: {
+  nombre: string;
+  modulo?: string;
+  motivo?: string;
+  onClose: () => void;
+  /** Se llama con el producto recién creado (solo si el usuario tiene permiso). */
+  onCreado?: (producto: ProductoMaestro) => void;
+}) {
+  const puede = puedeCrearProductos(getSesion());
   const [f, setF] = useState({ nombre, unidad: "UND", marca: "", categoria: sugerirCategoriaVigente(nombre) ?? "", motivo: motivo ?? "" });
   const [enviando, setEnviando] = useState(false);
-  const enviar = async () => {
+  const [similar, setSimilar] = useState<string | null>(null);
+
+  const crearDirecto = async (forzar: boolean) => {
     setEnviando(true);
-    const ok = await ejecutarAsync(() => solicitarProducto({ ...f, modulo, usuario: getSesion()?.usuario }), "Solicitud enviada: se autoriza en Ventas › Catálogo de productos");
+    try {
+      const r = await crearProducto({ nombre: f.nombre, unidad: f.unidad, marca: f.marca, categoria: f.categoria }, { forzar });
+      if (r.ok) {
+        toast(`Producto creado: ${r.producto.sku} · ${r.producto.nombre_normalizado}`, "ok");
+        onCreado?.(r.producto);
+        onClose();
+      } else if (r.error === "PRODUCTO_SIMILAR") setSimilar(r.mensaje);
+      else toast(r.mensaje, "error");
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const enviar = async () => {
+    if (puede) return crearDirecto(false);
+    setEnviando(true);
+    const ok = await ejecutarAsync(
+      () => solicitarProducto({ ...f, modulo, usuario: getSesion()?.usuario }),
+      "Solicitud enviada: la aprueba quien tiene permiso en Logística › Solicitudes de productos"
+    );
     setEnviando(false);
     if (ok) onClose();
   };
+
   return (
-    <Modal open onClose={onClose} title="Solicitar nuevo producto maestro">
+    <Modal open onClose={onClose} title={puede ? "Crear producto nuevo" : "Solicitar nuevo producto maestro"}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nombre *" className="sm:col-span-2" hint="Revise antes que no exista con otro nombre (marca, medida, presentación).">
-          <Input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} />
+          <Input value={f.nombre} onChange={(e) => { setSimilar(null); setF({ ...f, nombre: e.target.value }); }} />
         </Field>
         <Field label="Unidad">
           <Select value={f.unidad} onChange={(e) => setF({ ...f, unidad: e.target.value })} options={UNIDADES.map((u) => ({ value: u, label: u }))} />
@@ -210,20 +251,33 @@ export function SolicitarProducto({ nombre, modulo, motivo, onClose }: { nombre:
         <Field label="Categoría" className="sm:col-span-2">
           <SelectCategoria value={f.categoria} onChange={(v) => setF({ ...f, categoria: v })} />
         </Field>
-        <Field label="Para qué se necesita" className="sm:col-span-2">
-          <Textarea value={f.motivo} onChange={(e) => setF({ ...f, motivo: e.target.value })} />
-        </Field>
+        {!puede && (
+          <Field label="Para qué se necesita" className="sm:col-span-2">
+            <Textarea value={f.motivo} onChange={(e) => setF({ ...f, motivo: e.target.value })} />
+          </Field>
+        )}
         {sugerencias(f.nombre, 3).length > 0 && (
           <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200 sm:col-span-2">
             Parecidos en el catálogo: {sugerencias(f.nombre, 3).map((s) => `${s.p.nombre_normalizado} (${s.p.sku})`).join(" · ")}
+          </div>
+        )}
+        {similar && (
+          <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-xs text-red-200 sm:col-span-2">
+            <p>{similar}</p>
+            <p className="mt-1">Si de todos modos es un producto distinto, créelo igual.</p>
           </div>
         )}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
+          {similar && (
+            <Button variant="ghost" onClick={() => crearDirecto(true)} disabled={enviando}>
+              Crear de todos modos
+            </Button>
+          )}
           <Button onClick={enviar} disabled={enviando}>
-            <PackagePlus size={15} /> {enviando ? "Enviando…" : "Enviar para autorización"}
+            <PackagePlus size={15} /> {enviando ? "Guardando…" : puede ? "Crear producto" : "Enviar para autorización"}
           </Button>
         </div>
       </div>
