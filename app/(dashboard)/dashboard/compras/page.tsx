@@ -1397,7 +1397,8 @@ function Cotizaciones({
       setProveedor("");
       setRuc("");
       setNumero("");
-      setItems((p) => p.map((i) => ({ ...i, precioUnit: 0, subtotal: 0 })));
+      if (reqId) setItems((p) => p.map((i) => ({ ...i, precioUnit: 0, subtotal: 0 })));
+      else setItems([]);
     }
   };
 
@@ -1495,7 +1496,72 @@ function Cotizaciones({
               <EstadoRuc ruc={ruc} onValidado={(r) => setProveedor(r.razon_social)} />
             </Field>
           </div>
-          {items.length > 0 && (
+          {!reqId && (
+            <div className="space-y-3 px-5 pb-2">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-plomo-500">Sin requerimiento: escriba los productos a mano o escanee la cotización. Ingrese los precios CON IGV incluido.</p>
+                <Button size="sm" variant="secondary" onClick={() => setItems((p) => [...p, { itemReqId: uid(), nombre: "", cantidad: 1, unidad: "UND", marca: "", precioUnit: 0, subtotal: 0 }])}>
+                  <Plus size={14} /> Agregar producto
+                </Button>
+              </div>
+              {items.length > 0 && (
+                <Table head={["Producto", "Und.", "Cant.", "P. Unit. (inc. IGV)", "Importe", ""]}>
+                  {items.map((i, k) => (
+                    <tr key={i.itemReqId}>
+                      <Td>
+                        <ProductoInput
+                          value={i.nombre}
+                          modulo="Logística · Cotización manual"
+                          onChange={(nombre, p) => setItems((prev) => prev.map((x, j) => (j === k ? { ...x, nombre, ...(p ? { unidad: p.unidad } : {}) } : x)))}
+                        />
+                      </Td>
+                      <Td>
+                        <UnidadProducto nombre={i.nombre} value={i.unidad} onChange={(u) => setItems((prev) => prev.map((x, j) => (j === k ? { ...x, unidad: u } : x)))} modulo="Logística" />
+                      </Td>
+                      <Td>
+                        <Input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={i.cantidad || ""}
+                          onChange={(e) => {
+                            const c = parseFloat(e.target.value) || 0;
+                            setItems((prev) => prev.map((x, j) => (j === k ? { ...x, cantidad: c, subtotal: r2(c * x.precioUnit) } : x)));
+                          }}
+                          className="w-24 text-right"
+                        />
+                      </Td>
+                      <Td>
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={i.precioUnit || ""}
+                          onChange={(e) => {
+                            const v = parseFloat(e.target.value) || 0;
+                            setItems((prev) => prev.map((x, j) => (j === k ? { ...x, precioUnit: v, subtotal: r2(v * x.cantidad) } : x)));
+                          }}
+                          className="w-32 text-right"
+                        />
+                      </Td>
+                      <Td className="text-right font-medium">{soles(r2(i.cantidad * (i.precioUnit || 0)))}</Td>
+                      <Td>
+                        <button
+                          onClick={() => setItems((prev) => prev.filter((_, j) => j !== k))}
+                          className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          aria-label="Eliminar producto"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </Td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+              {items.length > 0 && <Totales subtotal={subtotal} igv={igv} total={total} />}
+            </div>
+          )}
+          {reqId && items.length > 0 && (
             <>
               <Table head={["Producto", "Marca", "Cant.", "Und.", "P. Unit. (inc. IGV)", "Importe"]}>
                 {items.map((i, k) => (
@@ -1526,7 +1592,7 @@ function Cotizaciones({
             </>
           )}
           <div className="flex justify-end border-t border-plomo-100 px-5 py-4">
-            <Button onClick={guardar} disabled={!items.length}>
+            <Button onClick={guardar} disabled={!items.length || (!reqId && items.some((i) => !i.nombre.trim() || !(i.cantidad > 0)))}>
               <FileCheck2 size={16} /> Guardar cotización
             </Button>
           </div>
