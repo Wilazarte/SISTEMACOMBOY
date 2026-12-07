@@ -105,6 +105,7 @@ import { ALMACENES, ALMACEN_DEFECTO, SEDES, UNIDADES } from "@/lib/empresa";
 import { pdfCotizacion, pdfFactura, pdfOrdenCompra, pdfRequerimiento } from "@/lib/pdf";
 import { asientoOrdenCompra, reasentarOrdenCompra } from "@/lib/contable";
 import { getSesion, puedeVer } from "@/lib/auth";
+import { usePuedeEn } from "@/components/compras/usePuedeEn";
 import { useBloqueoSerie } from "@/lib/bloqueos";
 import PlanillaInterna from "@/components/tesoreria/PlanillaTab";
 import { DeclaracionesJuradas } from "@/components/tesoreria/DeclaracionesJuradas";
@@ -159,6 +160,7 @@ const CLAVE_TAB = "tesoreria-tab-activa";
 
 export default function ComprasPage() {
   const [rol] = useRol();
+  const puedeEn = usePuedeEn(rol);
   const pendientes = useStore<Requerimiento[]>(KEYS.REQS_PENDIENTES, []);
   const procesados = useStore<Requerimiento[]>(KEYS.REQS_PROCESADOS, []);
   const cotizaciones = useStore<Cotizacion[]>(KEYS.COTIZACIONES, []);
@@ -201,7 +203,7 @@ export default function ComprasPage() {
 
   // Listas por proveedor (Williams 2026-11-26): con Tesorería abierta, los REQ nuevos se juntan solos por proveedor
   const listasProv = useStore<ListaProveedor[]>(KEYS.LISTAS_PROVEEDOR, [], veCompras);
-  const revisaReq = veCompras && puede(rol, "req.revisar");
+  const revisaReq = veCompras && puedeEn("req.revisar");
   useEffect(() => {
     if (!revisaReq) return;
     const t = window.setTimeout(() => {
@@ -238,7 +240,7 @@ export default function ComprasPage() {
       {/* Planilla (botón propio del dock) muestra solo su título, isla y contenido */}
       {/* El nombre del módulo ya está en la barra superior (Williams 2026-11-16): el título queda solo para lectores de pantalla */}
       {!enPlanilla && <h1 className="sr-only">Tesorería / Compras</h1>}
-      {!enPlanilla && !puede(rol, "req.revisar") && (
+      {!enPlanilla && !puedeEn("req.revisar") && (
         <div className="flex justify-end">
           <span className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-semibold text-plomo-600">Modo lectura para su rol</span>
         </div>
@@ -330,6 +332,7 @@ function NuevosReq({
   rol: Rol;
   onCotizar: (reqId: string) => void;
 }) {
+  const puedeEn = usePuedeEn(rol);
   // Cada REQ una sola vez (por número), aunque llegue repetido de la caché
   const pendientes = todosPendientes.filter((r, i, arr) => i === arr.findIndex((x) => x.id === r.id || (!!x.numero && x.numero === r.numero)));
   const [rechazo, setRechazo] = useState<Requerimiento | null>(null);
@@ -341,7 +344,7 @@ function NuevosReq({
   const [editReq, setEditReq] = useState<Requerimiento | null>(null);
   const [solicitar, setSolicitar] = useState<string | null>(null);
   const sesion = getSesion();
-  const habilitado = puede(rol, "req.revisar");
+  const habilitado = puedeEn("req.revisar");
   const elegidos = pendientes.filter((r) => marcados.has(r.id)).map((r) => r.id);
   const todos = pendientes.length > 0 && elegidos.length === pendientes.length;
   const marcar = (id: string) =>
@@ -356,7 +359,7 @@ function NuevosReq({
     if (ejecutar(() => void aceptarMultiple(elegidos, rol), plural(elegidos.length, "aceptado"))) setMarcados(new Set());
   };
 
-  const puedeCotizar = puede(rol, "coti.crear");
+  const puedeCotizar = puedeEn("coti.crear");
   const aceptar = (r: Requerimiento) => {
     if (ejecutar(() => aceptarRequerimiento(r.id, rol), `${r.numero} ACEPTADO`) && puedeCotizar) onCotizar(r.id);
   };
@@ -607,6 +610,7 @@ function RegistrarCompra({
   /** "Generar OS" de un gasto: abre Órdenes con el formulario de Orden de Servicio precargado. */
   onGenerarOS: (gastoId: string) => void;
 }) {
+  const puedeEn = usePuedeEn(rol);
   const [modo, setModo] = useState<ModoRegistro>("GASTO");
   // Por defecto VARIOS/SIN DATOS (N° 010101), primera opción de la lista
   const [proveedorId, setProveedorId] = useState(PROVEEDOR_VARIOS_ID);
@@ -678,7 +682,7 @@ function RegistrarCompra({
   };
   // Precios con IGV incluido (Williams 2026-11-14). false solo al editar una compra con factura anterior (sin IGV)
   const [preciosConIgv, setPreciosConIgv] = useState(true);
-  const habilitado = puede(rol, "compra.crear");
+  const habilitado = puedeEn("compra.crear");
   const sesion = getSesion();
   // Edición: el mismo formulario de "Registrar compra" con los datos de la compra
   const [editando, setEditando] = useState<Compra | null>(null);
@@ -959,7 +963,7 @@ function RegistrarCompra({
               value={generarOrden}
               onChange={setGenerarOrden}
               bloqueado={!!(editando?.ordenCompraId || editando?.ordenServicioId)}
-              disabled={!puede(rol, "oc.crear")}
+              disabled={!puedeEn("oc.crear")}
               nota={
                 editando?.ordenCompraId || editando?.ordenServicioId
                   ? `Vinculada a ${editando.ordenCompraNumero ?? editando.ordenServicioNumero}: al guardar se actualiza con los datos corregidos.`
@@ -1023,7 +1027,7 @@ function RegistrarCompra({
                       </Button>
                     </span>
                     {/* Una sola orden por gasto: sin botón si ya tiene OC u OS vigente */}
-                    {g.tipoGasto !== "PLANILLA" && !g.ocId && !gastosConOS.has(g.id) && puede(rol, "oc.crear") && (
+                    {g.tipoGasto !== "PLANILLA" && !g.ocId && !gastosConOS.has(g.id) && puedeEn("oc.crear") && (
                       <span className="tip" data-tip="Generar orden de servicio desde este gasto">
                         <Button size="sm" variant="ghost" onClick={() => onGenerarOS(g.id)} aria-label="Generar OS">
                           <Wrench size={15} />
@@ -1223,6 +1227,7 @@ function RegistrarCompra({
 // ANTECEDENTES
 // =====================================================================
 function Antecedentes({ reqs, ordenes, rol, onCotizar, onIr }: { reqs: Requerimiento[]; ordenes: OrdenCompra[]; rol: Rol; onCotizar: (id: string) => void; onIr: (tab: string) => void }) {
+  const puedeEn = usePuedeEn(rol);
   // Búsqueda y estado: en el panel "Buscar / Filtrar" de la lista (oculto por defecto)
   const [cat, setCat] = useState("");
   useCatalogo(); // vuelve a pintar cuando llega el catálogo (categorías de los ítems)
@@ -1230,7 +1235,7 @@ function Antecedentes({ reqs, ordenes, rol, onCotizar, onIr }: { reqs: Requerimi
   const lista = reqs.filter((r) => docPasaCategoria(catsReq.get(r.id) ?? [], cat));
   return (
     <div>
-      <QuickActions tab="requerimiento" onIr={onIr} puedeCrear={puede(rol, "req.crear")} />
+      <QuickActions tab="requerimiento" onIr={onIr} puedeCrear={puedeEn("req.crear")} />
       <Card id={QA_IDS.listaRequerimientos}>
       <CardHeader
         title="Antecedentes de requerimientos"
@@ -1264,7 +1269,7 @@ function Antecedentes({ reqs, ordenes, rol, onCotizar, onIr }: { reqs: Requerimi
                   <Button size="sm" variant="ghost" onClick={() => pdfRequerimiento(r)} title="PDF">
                     <FileText size={15} />
                   </Button>
-                  {(r.estado === "ACEPTADO" || r.estado === "COTIZADO") && puede(rol, "coti.crear") && (
+                  {(r.estado === "ACEPTADO" || r.estado === "COTIZADO") && puedeEn("coti.crear") && (
                     <Button size="sm" variant="secondary" onClick={() => onCotizar(r.id)}>
                       Cotizar
                     </Button>
@@ -1301,13 +1306,14 @@ function Cotizaciones({
   onOC: (id: string) => void;
   onIr: (tab: string) => void;
 }) {
+  const puedeEn = usePuedeEn(rol);
   const [reqId, setReqId] = useState(preReq ?? "");
   const [proveedor, setProveedor] = useState("");
   const [ruc, setRuc] = useState("");
   const [numero, setNumero] = useState("");
   const [fecha, setFecha] = useState(hoy());
   const [items, setItems] = useState<ItemPrecio[]>([]);
-  const habilitado = puede(rol, "coti.crear");
+  const habilitado = puedeEn("coti.crear");
   // Proveedor de la base (Logística): al elegirlo se jalan RUC, razón social y asesor de ventas
   const baseProv = useStore<Proveedor[]>(KEYS.PROVEEDORES, []);
   const provBase = baseProv.find((p) => p.ruc === ruc && ruc.length === 11);
@@ -1542,7 +1548,7 @@ function Cotizaciones({
                   <Button size="sm" variant="secondary" onClick={() => pdfCotizacion(c)}>
                     <FileText size={14} /> Ver PDF
                   </Button>
-                  {c.estado === "REGISTRADA" && puede(rol, "oc.crear") && (
+                  {c.estado === "REGISTRADA" && puedeEn("oc.crear") && (
                     <Button size="sm" onClick={() => onOC(c.id)}>
                       Generar OC
                     </Button>
@@ -1611,6 +1617,7 @@ function Ordenes({
   /** Órdenes de servicio (misma lista, Tipo doc. OS) y lo que necesita su formulario. */
   servicio: { ordenes: OrdenServicio[]; reqs: Requerimiento[]; gastos: Factura[]; proveedores: Proveedor[]; preGasto?: string };
 }) {
+  const puedeEn = usePuedeEn(rol);
   const [bancarizar, setBancarizar] = useState<OrdenCompra | null>(null);
   const [editar, setEditar] = useState<OrdenCompra | null>(null);
   // Filtro por categoría de los productos de la OC (las OS son servicios: salen solo sin filtro)
@@ -1650,7 +1657,7 @@ function Ordenes({
       toast(`El total leído (${soles(datos.total)}) no coincide con la cotización ${elegida.numero} (${soles(elegida.total)}). Revise antes de emitir.`, "error");
   };
   // Solo TESORERÍA y CREADOR (oc.crear) emiten la OC; el resto ve el formulario en solo lectura.
-  const habilitado = puede(rol, "oc.crear");
+  const habilitado = puedeEn("oc.crear");
 
   useEffect(() => {
     const sede = reqs.find((r) => r.id === coti?.reqId)?.sede;
@@ -1911,7 +1918,7 @@ function Ordenes({
                   <Button size="sm" variant="secondary" onClick={() => pdfOrdenCompra(o)}>
                     <FileText size={14} /> Ver PDF
                   </Button>
-                  {puede(rol, "oc.crear") &&
+                  {puedeEn("oc.crear") &&
                     (() => {
                       const bloqueo = motivoNoEditableOC(o, facturasOC);
                       return (
@@ -1922,7 +1929,7 @@ function Ordenes({
                         </span>
                       );
                     })()}
-                  {o.estado === "EMITIDA" && puede(rol, "fac.pagar") && (
+                  {o.estado === "EMITIDA" && puedeEn("fac.pagar") && (
                     <Button
                       size="sm"
                       variant="success"
@@ -1934,7 +1941,7 @@ function Ordenes({
                       Bancarizar
                     </Button>
                   )}
-                  {(o.estado === "BANCARIZADA" || (o.estado === "EMITIDA" && !requiereBancarizacion(o.total, o.ruc))) && puede(rol, "fac.crear") && (
+                  {(o.estado === "BANCARIZADA" || (o.estado === "EMITIDA" && !requiereBancarizacion(o.total, o.ruc))) && puedeEn("fac.crear") && (
                     <Button size="sm" onClick={() => onFacturar(o.id)}>
                       Registrar factura
                     </Button>
@@ -1989,6 +1996,7 @@ function Ordenes({
 // EDITAR OC (solo sin factura ni pago)
 // =====================================================================
 function EditarOC({ oc, rol, cotizaciones, onClose }: { oc: OrdenCompra; rol: Rol; cotizaciones: Cotizacion[]; onClose: () => void }) {
+  const puedeEn = usePuedeEn(rol);
   const [d, setD] = useState<EdicionOC>(() => ({
     fecha: oc.fecha.slice(0, 10),
     proveedor: oc.proveedor,
@@ -2129,6 +2137,7 @@ function Facturas({
   preOc?: string;
   onIr: (tab: string) => void;
 }) {
+  const puedeEn = usePuedeEn(rol);
   const [editGasto, setEditGasto] = useState<Factura | null>(null);
   const sesion = getSesion();
   const [modo, setModo] = useState<"FACTURA" | "DJ">("FACTURA");
@@ -2211,8 +2220,8 @@ function Facturas({
 
   return (
     <div className="space-y-6">
-      <QuickActions tab="factura" onIr={onIr} onBuscar={() => setShowRegistrar(false)} onNuevo={() => setShowRegistrar(true)} puedeCrear={puede(rol, "fac.crear")} />
-      {puede(rol, "fac.crear") && showRegistrar && (
+      <QuickActions tab="factura" onIr={onIr} onBuscar={() => setShowRegistrar(false)} onNuevo={() => setShowRegistrar(true)} puedeCrear={puedeEn("fac.crear")} />
+      {puedeEn("fac.crear") && showRegistrar && (
         <Card id={QA_IDS.formFactura}>
           <CardHeader
             title={modo === "FACTURA" ? "Registrar factura" : "Declaración jurada de compra"}
@@ -2285,7 +2294,7 @@ function Facturas({
               </>
             ) : (
               <>
-                {!puede(rol, "dj.generar") && (
+                {!puedeEn("dj.generar") && (
                   <div className="flex items-center gap-2 rounded-lg bg-plomo-100 px-3 py-2 text-sm text-azul-700 md:col-span-3">
                     <AlertTriangle size={16} /> Solo Finanzas / Tesorería puede generar una declaración jurada.
                   </div>
@@ -2314,7 +2323,7 @@ function Facturas({
             )}
           </div>
           <div className="flex justify-end border-t border-plomo-100 px-5 py-4">
-            <Button onClick={guardar} disabled={!ocId || enviando || (modo === "DJ" && !puede(rol, "dj.generar"))}>
+            <Button onClick={guardar} disabled={!ocId || enviando || (modo === "DJ" && !puedeEn("dj.generar"))}>
               <Receipt size={16} /> {modo === "FACTURA" ? "Registrar factura" : "Aprobar declaración jurada"}
             </Button>
           </div>
@@ -2354,7 +2363,7 @@ function Facturas({
                   <span className="ml-1.5 text-xs text-plomo-500">{f.esGastoTesoreria ? f.codigo ?? "Gasto" : f.ocNumero}</span>
                   {/* El estado de pago sigue siendo el botón para pagar / revertir */}
                   <button
-                    disabled={!puede(rol, "fac.pagar")}
+                    disabled={!puedeEn("fac.pagar")}
                     onClick={() => (f.estadoPago === "POR_PAGAR" ? abrirPago(f) : ejecutar(() => marcarPago(f.id, false, rol), `${f.numero} revertida a por pagar`))}
                     title={f.estadoPago === "POR_PAGAR" ? "Marcar como pagada (elegir caja)" : "Revertir a por pagar"}
                     className="ml-2 align-middle disabled:cursor-not-allowed"
@@ -2466,6 +2475,7 @@ function Facturas({
 // GUÍAS DE REMISIÓN (drag & drop)
 // =====================================================================
 function Guias({ rol, facturas, guias, preFac }: { rol: Rol; facturas: Factura[]; guias: Guia[]; preFac?: string }) {
+  const puedeEn = usePuedeEn(rol);
   const [facId, setFacId] = useState(preFac ?? "");
   const [numero, setNumero] = useState("");
   const [fecha, setFecha] = useState(hoy());
@@ -2518,7 +2528,7 @@ function Guias({ rol, facturas, guias, preFac }: { rol: Rol; facturas: Factura[]
 
   return (
     <div className="space-y-6">
-      {puede(rol, "guia.crear") && (
+      {puedeEn("guia.crear") && (
         <Card>
           <CardHeader title="Cargar guía de remisión" subtitle="Suba la guía escaneada (PDF o imagen) vinculada a la factura / OC." />
           <div className="grid gap-5 p-5 lg:grid-cols-2">
