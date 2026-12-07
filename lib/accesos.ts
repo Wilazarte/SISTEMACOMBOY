@@ -9,6 +9,7 @@
 // =====================================================================
 
 import { createClient } from "./supabase/client";
+import { ACCIONES_INICIO, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
 
 export type EstadoAcceso = "pendiente_firma" | "activa" | "suspendida" | "cesada";
 
@@ -45,6 +46,38 @@ export const MODULOS_EXTRA_ACCESO = MODULOS_ACCESO.filter((m) => !["secocha", "g
 /** Nombre visible del área asignada (también para cuentas antiguas). */
 export const nombreModuloAcceso = (value: string): string => MODULOS_ACCESO.find((m) => m.value === value)?.label ?? value;
 
+
+/** Nivel de un submódulo para un usuario (Williams 2026-12-07). Sin registro = edición, como hasta hoy. */
+export type NivelPermiso = "edicion" | "lectura" | "ninguno";
+export const NIVELES_PERMISO: { value: NivelPermiso; label: string }[] = [
+  { value: "edicion", label: "Edición" },
+  { value: "lectura", label: "Solo lectura" },
+  { value: "ninguno", label: "Sin acceso" },
+];
+
+/** módulo de acceso → slug del submódulo → nivel. */
+export type PermisosSubmodulos = Record<string, Record<string, NivelPermiso>>;
+
+/** Módulo de acceso → catálogo de botones del INICIO que le corresponde. */
+const CATALOGO_DE_ACCESO: Record<string, Exclude<ModuloInicio, "soporte">> = {
+  logistica: "logistica",
+  almacen: "almacen",
+  finanzas: "finanzas",
+  planilla: "finanzas",
+  produccion: "produccion",
+  ventas: "ventas",
+};
+
+/** Submódulos (botones del INICIO) de un módulo de acceso. Vacío si no tiene catálogo (Secocha, Gerencia). */
+export const submodulosDeAcceso = (modulo: string): AccionInicio[] => {
+  const catalogo = CATALOGO_DE_ACCESO[modulo];
+  return catalogo ? ACCIONES_INICIO[catalogo] : [];
+};
+
+/** Nivel que tiene el usuario en un submódulo. */
+export const nivelSubmodulo = (permisos: PermisosSubmodulos | undefined, modulo: string, slug: string): NivelPermiso =>
+  permisos?.[modulo]?.[slug] ?? "edicion";
+
 export interface AccesoSistema {
   id: string;
   trabajador_id: string | null;
@@ -58,6 +91,8 @@ export interface AccesoSistema {
   modulo: string;
   /** Módulos adicionales (SQL 20270120_multi_modulo.sql). */
   modulos_extra?: string[];
+  /** Nivel por submódulo (SQL 20270123_permisos_submodulos.sql). */
+  permisos_submodulos?: PermisosSubmodulos;
   estado: EstadoAcceso;
   user_id: string | null;
   firma_at: string | null;
@@ -80,6 +115,8 @@ export interface DatosAcceso {
   modulo: string;
   /** Módulos adicionales al principal (vacío = solo el principal). */
   modulos_extra?: string[];
+  /** Nivel por submódulo: lo que se elige en el formulario. */
+  permisos_submodulos?: PermisosSubmodulos;
   trabajador_id?: string;
 }
 

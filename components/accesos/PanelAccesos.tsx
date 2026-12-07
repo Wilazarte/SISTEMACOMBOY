@@ -13,6 +13,10 @@ import {
   actualizarAcceso,
   MODULOS_ACCESO,
   MODULOS_EXTRA_ACCESO,
+  NIVELES_PERMISO,
+  nivelSubmodulo,
+  submodulosDeAcceso,
+  type NivelPermiso,
   nombreModuloAcceso,
   accionAcceso,
   crearAcceso,
@@ -24,7 +28,7 @@ import {
 } from "@/lib/accesos";
 import { imprimirFormularioAcceso } from "@/lib/accesosPdf";
 
-const VACIO: DatosAcceso = { dni: "", nombre_completo: "", celular: "", correo: "", puesto: "", fecha_inicio: "", fecha_cese: "", modulo: "", modulos_extra: [] };
+const VACIO: DatosAcceso = { dni: "", nombre_completo: "", celular: "", correo: "", puesto: "", fecha_inicio: "", fecha_cese: "", modulo: "", modulos_extra: [], permisos_submodulos: {} };
 
 const fechaCorta = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 
@@ -80,7 +84,7 @@ export function PanelAccesos() {
     setEditandoId(a.id);
     setTrabajadorId(a.trabajador_id ?? "");
     setErrores([]);
-    setForm({ dni: a.dni, nombre_completo: a.nombre_completo, celular: a.celular, correo: a.correo, puesto: a.puesto, fecha_inicio: a.fecha_inicio, fecha_cese: a.fecha_cese ?? "", modulo: a.modulo, modulos_extra: a.modulos_extra ?? [] });
+    setForm({ dni: a.dni, nombre_completo: a.nombre_completo, celular: a.celular, correo: a.correo, puesto: a.puesto, fecha_inicio: a.fecha_inicio, fecha_cese: a.fecha_cese ?? "", modulo: a.modulo, modulos_extra: a.modulos_extra ?? [], permisos_submodulos: a.permisos_submodulos ?? {} });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const cancelarEdicion = () => {
@@ -230,6 +234,49 @@ export function PanelAccesos() {
             </Field>
           )}
         </div>
+        {(form.modulo ? [form.modulo, ...(form.modulos_extra ?? [])] : []).some((m) => submodulosDeAcceso(m).length > 0) && (
+          <div className="space-y-3 px-4 md:col-span-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-800">Permisos por submódulo</p>
+              <p className="text-xs text-slate-500">Edición: puede cambiar. Solo lectura: ve la pantalla sin cambiar nada. Sin acceso: el botón no aparece en su INICIO. Por defecto, edición.</p>
+            </div>
+            {[form.modulo, ...(form.modulos_extra ?? [])].map((m) => {
+              const subs = submodulosDeAcceso(m);
+              if (!subs.length) return null;
+              return (
+                <details key={m} open className="rounded-lg border border-slate-200 p-3">
+                  <summary className="cursor-pointer text-sm font-medium text-slate-800">{nombreModuloAcceso(m)}</summary>
+                  <div className="mt-3 grid gap-2 md:grid-cols-2">
+                    {subs.map((a) => (
+                      <div key={a.slug} className="flex items-center justify-between gap-3 text-sm">
+                        <span className="min-w-0 truncate text-slate-700" title={a.label}>{a.label}</span>
+                        <select
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
+                          value={nivelSubmodulo(form.permisos_submodulos, m, a.slug)}
+                          onChange={(e) =>
+                            setForm((f) => {
+                              const todos = { ...(f.permisos_submodulos ?? {}) };
+                              const del = { ...(todos[m] ?? {}) };
+                              const nivel = e.target.value as NivelPermiso;
+                              if (nivel === "edicion") delete del[a.slug];
+                              else del[a.slug] = nivel;
+                              todos[m] = del;
+                              return { ...f, permisos_submodulos: todos };
+                            })
+                          }
+                        >
+                          {NIVELES_PERMISO.map((n) => (
+                            <option key={n.value} value={n.value}>{n.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        )}
         {errores.length > 0 && <p className="px-4 text-sm text-red-700">{errores.join(" ")}</p>}
         <div className="flex items-center gap-2 px-4 pb-4">
           {editandoId ? (
