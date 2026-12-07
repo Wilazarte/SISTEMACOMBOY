@@ -33,7 +33,7 @@ import {
   type DatosGasto,
   subirBaucher,
 } from "@/lib/storage";
-import type { ArchivoGasto, Factura, Bancarizacion, ComprobanteGasto, OrdenAGenerar, Proveedor, Rol, StockItem, TipoGasto } from "@/lib/types";
+import type { ArchivoGasto, Cotizacion, Factura, Bancarizacion, ComprobanteGasto, OrdenAGenerar, Proveedor, Rol, StockItem, TipoGasto } from "@/lib/types";
 import { ProductoInput, UnidadProducto } from "@/components/productos/ProductoInput";
 import { SelectorOrden } from "@/components/compras/SelectorOrden";
 import { EscanearGasto, type ResultadoEscaneo } from "@/components/compras/EscanearGasto";
@@ -103,7 +103,25 @@ const vacio = (): Omit<DatosGasto, "fecha"> => ({
  * Gasto / servicio sin stock (Tesorería): almuerzos de representación, servicios básicos, transporte,
  * compras sin requerimiento… No ingresa a almacén: queda en Facturas como POR PAGAR.
  */
-export function FormGasto({ rol, proveedores, stock = [], onGuardado }: { rol: Rol; proveedores: Proveedor[]; stock?: StockItem[]; onGuardado?: () => void }) {
+export function FormGasto({
+  rol,
+  proveedores,
+  stock = [],
+  onGuardado,
+  cotizacionesOrigen,
+  pagadoPorDefecto = false,
+}: {
+  rol: Rol;
+  proveedores: Proveedor[];
+  stock?: StockItem[];
+  onGuardado?: () => void;
+  /** Logística (Williams 2026-12-07): gasto sin requerimiento, pero con origen obligatorio en una cotización registrada. */
+  cotizacionesOrigen?: Cotizacion[];
+  /** Logística "Registrar gastos pagados": el gasto nace con el pago marcado. */
+  pagadoPorDefecto?: boolean;
+}) {
+  const exigeOrigen = cotizacionesOrigen !== undefined;
+  const [origenId, setOrigenId] = useState("");
   const [d, setD] = useState(vacio);
   // Orden de compra o de servicio opcional por este gasto (solo una)
   const [orden, setOrden] = useState<OrdenAGenerar>("NINGUNA");
@@ -157,7 +175,7 @@ export function FormGasto({ rol, proveedores, stock = [], onGuardado }: { rol: R
     }
   };
   // Bancarización: con ella el gasto queda PAGADO ("Registrar y pagar")
-  const [pagar, setPagar] = useState(false);
+  const [pagar, setPagar] = useState(pagadoPorDefecto);
   const [banc, setBanc] = useState<Bancarizacion>(bancarizacionVacia);
   const [guardando, setGuardando] = useState(false);
   const productos = useMemo(() => {
@@ -286,7 +304,18 @@ export function FormGasto({ rol, proveedores, stock = [], onGuardado }: { rol: R
       .catch((e) => toast((e as Error).message, "error"));
   };
 
+  /** Logística: elegir la cotización de origen copia proveedor, RUC y N° de cotización al gasto. */
+  const elegirOrigen = (id: string) => {
+    setOrigenId(id);
+    const c = cotizacionesOrigen?.find((x) => x.id === id);
+    if (!c) return;
+    setSinCotizacion(false);
+    setD((x) => ({ ...x, proveedor: c.proveedor, ruc: c.ruc, cotizacion: c.numero }));
+    setRevisar(new Set());
+  };
+
   const guardar = async () => {
+    if (exigeOrigen && !origenId) return toast("Elija la cotización de origen: el gasto de Logística debe registrar la cotización.", "error");
     setGuardando(true);
     let id = "";
     let dj: Factura | undefined;
@@ -332,8 +361,9 @@ export function FormGasto({ rol, proveedores, stock = [], onGuardado }: { rol: R
     setLineasAuto(false);
     setFilas([filaOC()]);
     setServicios([servicioVacio()]);
-    setPagar(false);
+    setPagar(pagadoPorDefecto);
     setBanc(bancarizacionVacia());
+    setOrigenId("");
     onGuardado?.();
     // Código global GST-xxx-AAAA (si falla, se vuelve a intentar al generar el PDF)
     try {
@@ -640,6 +670,19 @@ export function FormGasto({ rol, proveedores, stock = [], onGuardado }: { rol: R
         {/* Cotización emitida por el proveedor (o código interno si no la entregó) */}
         <div className="rounded-xl border border-plomo-200 p-4 md:col-span-3">
           <p className="text-sm font-semibold text-fg">Cotización del proveedor</p>
+          {exigeOrigen && (
+            <div className="mt-3 grid gap-4 md:grid-cols-3">
+              <Field label="Cotización de origen *" hint="Obligatoria: sin requerimiento, pero con cotización registrada">
+                <Select
+                  value={origenId}
+                  onChange={(e) => elegirOrigen(e.target.value)}
+                  placeholder="— Elija la cotización —"
+                  options={cotizacionesOrigen!.map((c) => ({ value: c.id, label: `${c.numero} · ${c.proveedor} · ${soles(c.total)}` }))}
+                />
+              </Field>
+              {cotizacionesOrigen!.length === 0 && <p className="text-sm text-amber-700 md:col-span-2">No hay cotizaciones registradas. Regístrelas primero en Logística › Cotizaciones.</p>}
+            </div>
+          )}
           <div className="mt-3 grid gap-4 md:grid-cols-3">
             <Field label={sinCotizacion ? "Código de cotización" : "N° de cotización del proveedor *"} hint={sinCotizacion ? "Se genera solo al guardar (correlativo del año)" : "Tal como figura en la cotización"}>
               <Input

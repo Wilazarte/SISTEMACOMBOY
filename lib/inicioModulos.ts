@@ -95,6 +95,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "cotizaciones", label: "Cotizaciones de proveedores", grupo: "Proveedores y compras", destino: `${C}?tab=cotizaciones` },
     { slug: "ordenes-oc-os", label: "Órdenes de compra y servicio (la OC es la solicitud de pago)", grupo: "Proveedores y compras", destino: `${C}?tab=ordenes` },
     { slug: "solicitud-pago", label: "Estado de pago de mis OC (Finanzas)", grupo: "Proveedores y compras", destino: "/logistica/pagos-oc" },
+    { slug: "gastos-pagados", label: "Registrar gastos pagados (con cotización de origen)", grupo: "Proveedores y compras", destino: "/logistica/gastos-pagados" },
     { slug: "facturas-compra", label: "Facturas de compra", grupo: "Proveedores y compras", destino: `${C}?tab=facturas` },
     { slug: "solicitudes-productos", label: "Solicitudes de productos nuevos (de Comercial)", grupo: "Proveedores y compras", destino: "/logistica/solicitudes-productos" },
 
@@ -282,11 +283,32 @@ export const esRutaProduccion = (path: string): boolean =>
   ["/produccion", "/dashboard/produccion", "/logistica/crear-op", "/erp/lotes", "/erp/expediente"].some((r) => path === r || path.startsWith(`${r}/`));
 
 /** Las acciones que el usuario puede abrir: permiso del perfil y acceso a la pantalla de destino. */
+/** Claves de Soporte › Accesos (permisos por submódulo) que corresponden a cada INICIO. */
+const CLAVES_ACCESO: Record<ModuloInicio, string[]> = {
+  logistica: ["logistica"],
+  almacen: ["almacen"],
+  finanzas: ["finanzas", "planilla"],
+  produccion: ["produccion"],
+  ventas: ["ventas"],
+  soporte: [],
+};
+
+/** Nivel del usuario en un submódulo: "edicion" (por defecto), "lectura" o "ninguno" (Williams 2026-12-07). */
+export function nivelDeAccion(sesion: Sesion | null, modulo: ModuloInicio, slug: string): string {
+  for (const k of CLAVES_ACCESO[modulo] ?? []) {
+    const nivel = sesion?.permisosSubmodulos?.[k]?.[slug];
+    if (nivel) return nivel;
+  }
+  return "edicion";
+}
+
 export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio): AccionInicio[] {
   if (!sesion) return [];
   const permisos = permisosPlanta(sesion);
   return accionesDe(modulo).filter((a) => {
     if (a.externo) return true;
+    // Submódulo sin acceso (Soporte › Accesos): no aparece en el INICIO
+    if (nivelDeAccion(sesion, modulo, a.slug) === "ninguno") return false;
     // Ya dentro de Secocha: sin enlace a la Secocha antigua
     if (enSucursal()) {
       if (modulo === "soporte" && a.slug === "secocha") return false;
