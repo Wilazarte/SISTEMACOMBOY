@@ -2,7 +2,7 @@
    SISTEMA DE TEMAS DE COLOR (Williams 2026-11-22)
    Solo colores: ningún tamaño, margen, posición ni texto cambia entre temas.
 
-   Uso: ErpLayout pone data-tema="petroleo|noche|comboy|oscuro|claro|rosas|cielo|menta" en su <div> raíz
+   Uso: ErpLayout pone data-tema="pizarra|petroleo|noche|comboy|oscuro|claro|rosas|cielo|menta" en su <div> raíz
    (ver components/temas/TemaProvider.tsx y lib/temas.ts). Prioridad: módulo > usuario > global.
 
    Variables pedidas (todas en hex):
@@ -502,7 +502,99 @@
   color: var(--text);
 }
 
-/* PETRÓLEO Y COBRE · Predeterminado desde 2026-12-07 (paleta de Williams: #0A0F14 #0F3D3E #2E6F73 #7FB3B8 #EADCC8 #C6601F)
+/* PIZARRA · Predeterminado desde 2026-12-07 (Williams): sistema con #06141B #11212D #253745 #4A5C6A #9BA8AB #CCD0CF
+   y botones con la paleta pastel #F7CBCA #DDD3D3 #F1F7F7 #D5E5E5 #BDD7D8 #5D6B6B. Colores lisos. */
+.tema-planta.tema-login[data-tema="pizarra"] {
+  color-scheme: light;
+  /* Variables pedidas */
+  --bg: #CCD0CF;
+  --sidebar-bg: #06141B;
+  --card-bg: #FFFFFF;
+  --text: #06141B;
+  --text-muted: #4A5C6A;
+  --accent: #4A5C6A;
+  --accent-2: #253745;
+  --border: #B8C0C2;
+  --icon-bg: #9BA8AB;
+  --button-bg: #5D6B6B;
+  /* Derivadas del tema */
+  --sidebar-text: #CCD0CF;
+  --accent-ink: #253745;
+  --accent-hover: #11212D;
+  --secundario: #253745;
+  --icon-fg: #06141B;
+  --on-accent: #FFFFFF;
+  --on-sel: #FFFFFF;
+  --fuerte: #06141B;
+  --soft: #E6E9E9;
+  --thead-bg: #DCE0E0;
+  --input-border: #9BA8AB;
+  --logo-placa: #CCD0CF;
+  --pie-bg: #CCD0CF;
+  --fondo-img: linear-gradient(#CCD0CF, #CCD0CF);
+  --fondo-luz-1: transparent;
+  --fondo-luz-2: transparent;
+  --barra-color: #11212D;
+  --barra-img: linear-gradient(#11212D, #11212D);
+  --barra-destello: transparent;
+  --chat-color: #253745;
+  --chat-img: linear-gradient(#253745, #253745);
+  --btn-img: linear-gradient(#5D6B6B, #5D6B6B);
+  --btn-img-hover: linear-gradient(#4A5656, #4A5656);
+  --btn-sombra: transparent;
+  --sel-img: linear-gradient(#253745, #253745);
+  --onda-1: #4A5C6A;
+  --onda-2: #253745;
+  --onda-3: #06141B;
+  --sec-1: 37 55 69;
+  --sec-2: 74 92 106;
+  --sec-3: 17 33 45;
+  --sec-4: 93 107 107;
+  --sec-5: 6 20 27;
+  --sec-6: 110 124 128;
+  --graf-azul: 37 55 69;
+  --graf-rojo: 74 92 106;
+  --graf-cian: 155 168 171;
+  /* Tokens de Tailwind (canales r g b) */
+  --canvas: 204 208 207;
+  --surface: 255 255 255;
+  --fg: 6 20 27;
+  --fg-2: 74 92 106;
+  --corp: 93 107 107;
+  --vino-900: 74 86 86;
+  --vino: 93 107 107;
+  --rojo: 122 46 44;
+  --rojo-soft: 247 203 202;
+  --rojo-tenue: 240 179 178;
+  --azul-900: 17 33 45;
+  --azul-700: 37 55 69;
+  --azul-500: 74 92 106;
+  --plomo-50: 241 247 247;
+  --plomo-100: 230 233 233;
+  --plomo-200: 204 208 207;
+  --plomo-500: 74 92 106;
+  --plomo-600: 37 55 69;
+  --slate-100: 230 233 233; --slate-200: 204 208 207; --slate-300: 155 168 171; --slate-400: 120 134 138;
+  --slate-600: 74 92 106; --slate-700: 37 55 69; --slate-900: 6 20 27;
+  --blue-50: 213 229 229; --blue-200: 189 215 216; --blue-600: 37 55 69; --blue-800: 17 33 45;
+  --sb: 6 20 27;
+  --sb-borde: 37 55 69;
+  --sb-activo: 155 168 171;
+  /* Botones con color: paleta pastel de Williams (2026-12-07) #F7CBCA #DDD3D3 #F1F7F7 #D5E5E5 #BDD7D8 #5D6B6B */
+  --btn-pri-bg: #5D6B6B; --btn-pri-fg: #FFFFFF; --btn-pri-hover: #4A5656;
+  --btn-sec-bg: #DDD3D3; --btn-sec-fg: #2F3838; --btn-sec-hover: #CFC2C2;
+  --btn-suave-bg: #D5E5E5; --btn-suave-fg: #2F3838; --btn-suave-hover: #BDD7D8; --btn-suave-hover-fg: #2F3838;
+  --btn-exito-bg: #BDD7D8; --btn-exito-fg: #2F3838; --btn-exito-hover: #A6C9CA;
+  --btn-peligro-bg: #F7CBCA; --btn-peligro-fg: #7A2E2C; --btn-peligro-hover: #F0B3B2;
+  --barra-tenue: rgba(255, 255, 255, 0.85);
+  --card-vidrio: var(--card-bg);
+  --glass-bg: var(--card-bg);
+  --glass-borde: var(--border);
+  --cian: var(--secundario);
+  color: var(--text);
+}
+
+/* PETRÓLEO Y COBRE (2026-12-07) (paleta de Williams: #0A0F14 #0F3D3E #2E6F73 #7FB3B8 #EADCC8 #C6601F)
    Colores lisos, sin degradados: los *-img son un solo color. */
 .tema-planta.tema-login[data-tema="petroleo"] {
   color-scheme: light;
@@ -580,11 +672,12 @@
   --sb: 10 15 20;
   --sb-borde: 15 61 62;
   --sb-activo: 198 96 31;
-  /* Botones con color (Williams 2026-12-07) */
-  --btn-sec-bg: #2E6F73; --btn-sec-fg: #FFFFFF; --btn-sec-hover: #0F3D3E;
-  --btn-suave-bg: #7FB3B8; --btn-suave-fg: #0A0F14; --btn-suave-hover: #2E6F73; --btn-suave-hover-fg: #FFFFFF;
-  --btn-exito-bg: #0F3D3E; --btn-exito-hover: #0A0F14;
-  --btn-peligro-bg: #8A3F10; --btn-peligro-hover: #6E320C;
+  /* Botones con color: paleta pastel de Williams (2026-12-07) #F7CBCA #DDD3D3 #F1F7F7 #D5E5E5 #BDD7D8 #5D6B6B */
+  --btn-pri-bg: #5D6B6B; --btn-pri-fg: #FFFFFF; --btn-pri-hover: #4A5656;
+  --btn-sec-bg: #DDD3D3; --btn-sec-fg: #2F3838; --btn-sec-hover: #CFC2C2;
+  --btn-suave-bg: #D5E5E5; --btn-suave-fg: #2F3838; --btn-suave-hover: #BDD7D8; --btn-suave-hover-fg: #2F3838;
+  --btn-exito-bg: #BDD7D8; --btn-exito-fg: #2F3838; --btn-exito-hover: #A6C9CA;
+  --btn-peligro-bg: #F7CBCA; --btn-peligro-fg: #7A2E2C; --btn-peligro-hover: #F0B3B2;
   --barra-tenue: rgba(255, 255, 255, 0.85);
   --card-vidrio: var(--card-bg);
   --glass-bg: var(--card-bg);
@@ -670,11 +763,12 @@
   --sb: 11 19 43;
   --sb-borde: 28 37 65;
   --sb-activo: 217 119 6;
-  /* Botones con color (Williams 2026-12-07) */
-  --btn-sec-bg: #3A506B; --btn-sec-fg: #FFFFFF; --btn-sec-hover: #1C2541;
-  --btn-suave-bg: #5BC0DE; --btn-suave-fg: #0B132B; --btn-suave-hover: #3A506B; --btn-suave-hover-fg: #FFFFFF;
-  --btn-exito-bg: #1C2541; --btn-exito-hover: #0B132B;
-  --btn-peligro-bg: #8A4B03; --btn-peligro-hover: #6E3C02;
+  /* Botones con color: paleta pastel de Williams (2026-12-07) #F7CBCA #DDD3D3 #F1F7F7 #D5E5E5 #BDD7D8 #5D6B6B */
+  --btn-pri-bg: #5D6B6B; --btn-pri-fg: #FFFFFF; --btn-pri-hover: #4A5656;
+  --btn-sec-bg: #DDD3D3; --btn-sec-fg: #2F3838; --btn-sec-hover: #CFC2C2;
+  --btn-suave-bg: #D5E5E5; --btn-suave-fg: #2F3838; --btn-suave-hover: #BDD7D8; --btn-suave-hover-fg: #2F3838;
+  --btn-exito-bg: #BDD7D8; --btn-exito-fg: #2F3838; --btn-exito-hover: #A6C9CA;
+  --btn-peligro-bg: #F7CBCA; --btn-peligro-fg: #7A2E2C; --btn-peligro-hover: #F0B3B2;
   --barra-tenue: rgba(255, 255, 255, 0.85);
   --card-vidrio: var(--card-bg);
   --glass-bg: var(--card-bg);
@@ -782,33 +876,41 @@
 
 /* =====================================================================
    BOTONES CON COLOR (Williams 2026-12-07: "agrégale colores a los botones, de acuerdo a la paleta")
-   Principal = acento (cobre / ámbar). Secundario = color medio (petróleo / azul acero) con letra blanca.
-   Botones de pantalla (Ver, pestañas, accesos) = color claro de la paleta (#7FB3B8 / #5BC0DE).
-   Confirmar = color oscuro. Peligro = cobre oscuro / ámbar oscuro. Los demás temas usan sus propios colores.
-   Clases dobladas (.btn-sec.btn-sec) para ganar a los fondos blancos que el tema pone a bg-surface.
+   Paleta pastel de botones (Williams 2026-12-07, en Petróleo y Azul noche): Principal y Buscar/Filtrar #5D6B6B,
+   Secundario #DDD3D3, botones de pantalla #D5E5E5 (hover #BDD7D8), Confirmar #BDD7D8, Peligro #F7CBCA.
+   Los demás temas usan sus propios colores.
+   Clases dobladas (.btn-sec.btn-sec.btn-sec) para ganar a los fondos blancos que el tema pone a bg-surface.
    ===================================================================== */
-.tema-planta.tema-login .btn-sec.btn-sec {
+.tema-planta.tema-login:is([data-tema="pizarra"], [data-tema="petroleo"], [data-tema="noche"]) .bg-corp.bg-corp.bg-corp {
+  background-color: var(--btn-pri-bg); color: var(--btn-pri-fg);
+}
+.tema-planta.tema-login:is([data-tema="pizarra"], [data-tema="petroleo"], [data-tema="noche"]) .bg-corp.bg-corp.bg-corp:hover { background-color: var(--btn-pri-hover); }
+.tema-planta.tema-login:is([data-tema="pizarra"], [data-tema="petroleo"], [data-tema="noche"]) .bg-corp.bg-corp.bg-corp :is(.text-white, .text-fg),
+.tema-planta.tema-login:is([data-tema="pizarra"], [data-tema="petroleo"], [data-tema="noche"]) .bg-corp.bg-corp.text-white { color: var(--btn-pri-fg); }
+.tema-planta.tema-login .btn-sec.btn-sec.btn-sec {
   background-color: var(--btn-sec-bg, var(--secundario));
   color: var(--btn-sec-fg, var(--on-accent));
   border-color: transparent;
 }
-.tema-planta.tema-login .btn-sec.btn-sec:hover { background-color: var(--btn-sec-hover, var(--fuerte)); }
-.tema-planta.tema-login .btn-exito.btn-exito { background-color: var(--btn-exito-bg, var(--fuerte)); color: #FFFFFF; }
-.tema-planta.tema-login .btn-exito.btn-exito:hover { background-color: var(--btn-exito-hover, var(--fuerte)); }
-.tema-planta.tema-login .btn-peligro.btn-peligro { background-color: var(--btn-peligro-bg, #B91C1C); color: #FFFFFF; border-color: transparent; }
-.tema-planta.tema-login .btn-peligro.btn-peligro:hover { background-color: var(--btn-peligro-hover, #991B1B); }
-.tema-planta.tema-login .btn-glass.btn-glass {
+.tema-planta.tema-login .btn-sec.btn-sec.btn-sec:hover { background-color: var(--btn-sec-hover, var(--fuerte)); }
+.tema-planta.tema-login .btn-exito.btn-exito.btn-exito { background-color: var(--btn-exito-bg, var(--fuerte)); color: var(--btn-exito-fg, #FFFFFF); }
+.tema-planta.tema-login .btn-exito.btn-exito.btn-exito:hover { background-color: var(--btn-exito-hover, var(--fuerte)); }
+.tema-planta.tema-login .btn-peligro.btn-peligro.btn-peligro { background-color: var(--btn-peligro-bg, #B91C1C); color: var(--btn-peligro-fg, #FFFFFF); border-color: transparent; }
+.tema-planta.tema-login .btn-peligro.btn-peligro.btn-peligro:hover { background-color: var(--btn-peligro-hover, #991B1B); }
+.tema-planta.tema-login .btn-glass.btn-glass.btn-glass {
   background-color: var(--btn-suave-bg, var(--card-bg));
   color: var(--btn-suave-fg, var(--text));
   border-color: transparent;
 }
-.tema-planta.tema-login .btn-glass.btn-glass:hover {
+.tema-planta.tema-login .btn-glass.btn-glass.btn-glass:hover {
   background-color: var(--btn-suave-hover, var(--soft));
   color: var(--btn-suave-hover-fg, var(--text));
   border-color: transparent;
 }
 .tema-planta.tema-login :is(.btn-sec, .btn-exito, .btn-peligro, .btn-glass) [class*="text-"]:not(.icono-tema) { color: inherit; }
-.tema-planta.tema-login .btn-glass .icono-tema { background-color: rgba(255, 255, 255, 0.55); color: var(--btn-suave-fg, var(--text)); }
+.tema-planta.tema-login .btn-glass .icono-tema { background-color: rgba(255, 255, 255, 0.6); color: var(--btn-suave-fg, var(--text)); }
 /* Azul noche: sobre los fondos azules oscuros la letra va blanca (el ámbar sí lleva letra azul noche) */
-.tema-planta.tema-login[data-tema="noche"] :is(.bg-azul-900, .bg-emerald-600, .bg-blue-600, .bg-red-600, .bg-tema-sec, .grad-azul, .btn-exito).text-white,
-.tema-planta.tema-login[data-tema="noche"] :is(.bg-azul-900, .bg-emerald-600, .bg-blue-600, .bg-red-600, .bg-tema-sec, .grad-azul, .btn-exito) :is(.text-white, .text-fg) { color: #FFFFFF; }
+.tema-planta.tema-login[data-tema="noche"] :is(.bg-azul-900, .bg-emerald-600, .bg-blue-600, .bg-red-600, .bg-tema-sec, .grad-azul).text-white,
+.tema-planta.tema-login[data-tema="noche"] :is(.bg-azul-900, .bg-emerald-600, .bg-blue-600, .bg-red-600, .bg-tema-sec, .grad-azul) :is(.text-white, .text-fg) { color: #FFFFFF; }
+.tema-planta.tema-login:is([data-tema="pizarra"], [data-tema="petroleo"], [data-tema="noche"]) .btn-filtros.btn-filtros.btn-filtros[aria-expanded="false"] { background-color: var(--btn-pri-bg); border-color: var(--btn-pri-bg); color: var(--btn-pri-fg); }
+.tema-planta.tema-login:is([data-tema="pizarra"], [data-tema="petroleo"], [data-tema="noche"]) .btn-filtros.btn-filtros.btn-filtros[aria-expanded="true"] { background-color: #F1F7F7; border-color: var(--btn-pri-bg); color: #2F3838; }
