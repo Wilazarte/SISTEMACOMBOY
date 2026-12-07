@@ -200,6 +200,34 @@ export interface OrdenCompra {
   historial: EventoHistorial[];
   /** Fotos de la guía física tomadas con el celular (bucket "guias" de Supabase Storage, ver lib/movil/fotosGuia.ts). */
   fotosGuia?: FotoGuia[];
+  /** Compra de fuera de Arequipa: guía de la agencia de transporte (Logística › Seguimiento, Williams 2026-12-07). */
+  transporte?: TransporteCompra;
+}
+
+/**
+ * Guía de transporte de una compra traída de fuera de Arequipa. El costo del envío se suma al precio de compra
+ * (SQL 20270116: flete prorrateado por línea) para que Comercial vea el costo puesto en Arequipa.
+ */
+export interface TransporteCompra {
+  /** true = la compra viene de otra ciudad y exige guía; false = compra local (Arequipa). */
+  fueraArequipa: boolean;
+  /** Ciudad de origen del envío (Lima, Juliaca…). */
+  origen?: string;
+  codigoGuia?: string;
+  /** Foto o PDF de la guía (Storage tesoreria o base64, igual que los bauchers). */
+  archivo?: string;
+  archivoNombre?: string;
+  pesoKg?: number;
+  paquetes?: number;
+  detalle?: string;
+  empresa?: string;
+  fechaEnvio?: string;
+  /** Costo pagado por el envío. */
+  costo?: number;
+  /** El costo incluye IGV (por defecto sí). */
+  conIgv?: boolean;
+  registradoPor?: string;
+  registradoEn?: string;
 }
 
 /**

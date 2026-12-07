@@ -25,6 +25,7 @@ import {
   Users,
   X,
   Zap,
+  ArrowLeftRight,
   type LucideIcon,
 } from "lucide-react";
 import { GRUPO_EXPEDIENTE, RUTA_INICIO, TITULO_INICIO, accionesPermitidas, urlBoton, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
@@ -76,6 +77,7 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   Calidad: PackageCheck,
   "Máquinas y mantenimiento": Settings,
   "Documentos técnicos": BookOpen,
+  "Puente entre módulos": ArrowLeftRight,
   Módulos: LayoutGrid,
   Soporte: Settings,
 };

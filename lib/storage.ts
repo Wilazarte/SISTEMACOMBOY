@@ -37,6 +37,7 @@ import type {
   PagoCompra,
   OrdenServicio,
   ItemServicio,
+  TransporteCompra,
   Proveedor,
   Requerimiento,
   EstadoReq,
@@ -1913,6 +1914,80 @@ export function bancarizarOC(ocId: string, b: Bancarizacion, rol: Rol): OrdenCom
   return getOrdenes().find((o) => o.id === ocId)!;
 }
 
+// ---------------------------------------------------------------------
+// Guía de transporte de compras de fuera de Arequipa (Logística › Seguimiento, Williams 2026-12-07)
+// ---------------------------------------------------------------------
+
+/** Ciudad base de la empresa: lo que llega de otra ciudad exige guía de la agencia de transporte. */
+export const CIUDAD_BASE = "AREQUIPA";
+
+/**
+ * ¿La compra viene de fuera de Arequipa? Lo decide Logística (transporte.fueraArequipa). Mientras no lo haya marcado,
+ * se sugiere por la dirección del proveedor (si tiene dirección y no dice Arequipa) o el lugar de entrega.
+ */
+export function origenSugeridoOC(oc: OrdenCompra, proveedores: Proveedor[] = getProveedores()): "FUERA" | "LOCAL" | "SIN_DATO" {
+  if (oc.transporte) return oc.transporte.fueraArequipa ? "FUERA" : "LOCAL";
+  const prov = proveedores.find((p) => p.ruc && p.ruc === oc.ruc);
+  const dir = (prov?.direccion ?? "").toUpperCase();
+  if (dir) return dir.includes(CIUDAD_BASE) ? "LOCAL" : "FUERA";
+  return "SIN_DATO";
+}
+
+/** La compra está marcada de fuera de Arequipa y aún no tiene su guía completa. */
+export const faltaGuiaTransporte = (oc: OrdenCompra): boolean => !!oc.transporte?.fueraArequipa && !guiaTransporteCompleta(oc.transporte);
+
+export const guiaTransporteCompleta = (t?: TransporteCompra): boolean =>
+  !!t && (!!t.codigoGuia?.trim() || !!t.archivo) && !!t.empresa?.trim() && !!t.fechaEnvio && (t.pesoKg ?? 0) > 0 && (t.paquetes ?? 0) > 0 && (t.costo ?? -1) >= 0;
+
+/**
+ * Registra (o corrige) el origen y la guía de transporte de una OC. Compra local: solo marca fueraArequipa = false.
+ * De fuera: exige guía (código o archivo), peso, n° de paquetes, empresa, fecha de envío y costo. No toca pagos ni stock.
+ */
+export function registrarTransporteOC(ocId: string, t: TransporteCompra, rol: Rol): OrdenCompra {
+  if (!puede(rol, "oc.crear")) throw new ErpError("Solo Logística registra la guía de transporte de una compra.");
+  const oc = getOrdenes().find((o) => o.id === ocId);
+  if (!oc) throw new ErpError("OC no encontrada.");
+  const sesion = getSesion();
+  const persona = sesion?.nombreCompleto || sesion?.nombre || sesion?.usuario || "";
+  let limpio: TransporteCompra;
+  if (!t.fueraArequipa) {
+    limpio = { fueraArequipa: false, registradoPor: persona, registradoEn: new Date().toISOString() };
+  } else {
+    const codigo = t.codigoGuia?.trim().toUpperCase();
+    if (!codigo && !t.archivo) throw new ErpError("Adjunte la guía o escriba su código.");
+    if (!t.empresa?.trim()) throw new ErpError("Indique la empresa de transporte.");
+    if (!t.fechaEnvio || !/^\d{4}-\d{2}-\d{2}$/.test(t.fechaEnvio)) throw new ErpError("Indique la fecha de envío.");
+    if (t.fechaEnvio > hoy()) throw new ErpError("La fecha de envío no puede ser futura.");
+    if (!((t.pesoKg ?? 0) > 0)) throw new ErpError("Indique el peso (kg).");
+    if (!Number.isInteger(t.paquetes) || !((t.paquetes ?? 0) > 0)) throw new ErpError("Indique el número de paquetes.");
+    if (!(Number.isFinite(t.costo) && (t.costo ?? -1) >= 0)) throw new ErpError("Indique el costo del envío (0 si lo pagó el proveedor).");
+    limpio = {
+      fueraArequipa: true,
+      ...(t.origen?.trim() ? { origen: t.origen.trim().toUpperCase() } : {}),
+      ...(codigo ? { codigoGuia: codigo } : {}),
+      ...(t.archivo ? { archivo: t.archivo, archivoNombre: t.archivoNombre } : {}),
+      pesoKg: Number(t.pesoKg),
+      paquetes: Number(t.paquetes),
+      ...(t.detalle?.trim() ? { detalle: t.detalle.trim() } : {}),
+      empresa: t.empresa.trim().toUpperCase(),
+      fechaEnvio: t.fechaEnvio,
+      costo: Math.round(Number(t.costo) * 100) / 100,
+      conIgv: t.conIgv !== false,
+      registradoPor: persona,
+      registradoEn: new Date().toISOString(),
+    };
+  }
+  const detalle = limpio.fueraArequipa
+    ? `${limpio.empresa} · guía ${limpio.codigoGuia ?? "adjunta"} · ${limpio.paquetes} paquete(s) · ${limpio.pesoKg} kg · S/ ${limpio.costo?.toFixed(2)}${persona ? ` · ${persona}` : ""}`
+    : `Compra local (Arequipa)${persona ? ` · ${persona}` : ""}`;
+  actualizarOC(ocId, (o) => ({
+    ...o,
+    transporte: limpio,
+    historial: [...o.historial, evento(rol, oc.transporte ? "Guía de transporte corregida" : limpio.fueraArequipa ? "Guía de transporte registrada" : "Compra marcada local", detalle)],
+  }));
+  return getOrdenes().find((o) => o.id === ocId)!;
+}
+
 /** La factura (o DJ) cierra el proceso: OC FACTURADA y requerimiento FINALIZADO. Ya no hay guía ni V°B° de almacén. */
 function cerrarProcesoOC(oc: OrdenCompra, comprobante: string, rol: Rol): void {
   actualizarOC(oc.id, (o) => ({
@@ -2920,6 +2995,9 @@ export function registrarIngresoAlmacen(d: { sede: string; ocId?: string; lote?:
   if (filas.some((i) => !(i.cantidad > 0))) throw new ErpError("Todas las cantidades deben ser mayores a 0.");
   const oc = d.ocId ? getOrdenes().find((o) => o.id === d.ocId) : undefined;
   if (d.ocId && !oc) throw new ErpError("OC no encontrada.");
+  // Compra de fuera de Arequipa: no entra a almacén sin su guía de transporte (Williams 2026-12-07)
+  if (oc && faltaGuiaTransporte(oc))
+    throw new ErpError(`La ${oc.numero} viene de fuera de Arequipa: Logística debe registrar primero su guía de transporte (Logística › Seguimiento › Guías de transporte).`);
   const stock = getStock();
   const items = canonizarItems(filas).map((i) => {
     const nombre = i.nombre;

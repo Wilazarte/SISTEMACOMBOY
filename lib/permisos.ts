@@ -73,6 +73,9 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // Gestión Documentaria (/documentos): entra todo perfil, también GERENCIA; cada uno ve solo sus documentos o los que
   // tienen permiso explícito para su rol (lo decide la base: SQL 20261204_gestion_documentaria.sql, gd_nivel)
   if (ruta === RUTA_DOCUMENTOS || ruta.startsWith(`${RUTA_DOCUMENTOS}/`)) return true;
+  // Puente entre módulos (/puente, 2026-12-07): entra todo perfil; la base decide qué ve y qué puede enviar cada módulo
+  // (SQL 20270115_puente_modulos.sql: puente_reglas, puente_enviar). GERENCIA solo mira.
+  if (ruta === RUTA_PUENTE || ruta.startsWith(`${RUTA_PUENTE}/`)) return true;
   // GERENCIA es visor (pedido de Williams, 2026-10-29): solo su Dashboard Gerencia, ningún módulo;
   // las reuniones y el chat grupal están dentro de /gerencia
   if (sesion.rol === "gerencia") return ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`);
@@ -116,6 +119,8 @@ export const RUTA_PRODUCCION = "/dashboard/produccion";
 export const RUTA_CONFIGURACION = "/configuracion";
 /** Gestión Documentaria auditada (módulo independiente). */
 export const RUTA_DOCUMENTOS = "/documentos";
+/** Puente entre módulos (solicitudes y órdenes con límites). */
+export const RUTA_PUENTE = "/puente";
 /** Flujo v3.0: tablero de expedientes 26W y expediente por código. */
 export const RUTA_ERP = "/erp";
 /** Dashboard Gerencia (War Room): GERENCIA y SOPORTE. */

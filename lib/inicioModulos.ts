@@ -112,11 +112,13 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "ordenes-despacho", label: "Órdenes de despacho de Comercial (envío y guía)", grupo: "Despacho y traslados", destino: `${A}?tab=despacho` },
     { slug: "transferencias", label: "Transferencias Planta ↔ Secocha", grupo: "Despacho y traslados", destino: "/logistica/transferencias" },
 
+    { slug: "guias-transporte", label: "Guías de transporte de compras (fuera de Arequipa)", grupo: "Seguimiento", destino: "/logistica/guias-transporte" },
     { slug: "detalle", label: "Panel Logística (detalle)", grupo: "Seguimiento", destino: "/logistica/detalle" },
     { slug: "panel-almacen", label: "Panel Almacén (ubicaciones, movimientos, PT)", grupo: "Seguimiento", destino: "/almacen/panel" },
     { slug: "historial", label: "Historial General", grupo: "Seguimiento", destino: "/logistica/historial" },
     { slug: "infraestructura", label: "Infraestructura Planta", grupo: "Seguimiento", destino: "/logistica/infraestructura" },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
   // ALMACÉN (INICIO /almacen): sigue disponible para el rol almacen; sus funciones también están en Logística y Almacén
@@ -141,6 +143,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
 
     { slug: "panel", label: "Panel Almacén (ubicaciones, movimientos, PT)", grupo: "Seguimiento", destino: "/almacen/panel" },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
   // FINANZAS: paga (solo con OC), lleva la contabilidad, la cobranza, la planilla y los impuestos. Ya no revisa REQ ni
@@ -177,6 +180,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
 
     { slug: "panel", label: "Panel Finanzas (CxC, CxP, IGV, cajas, costeo)", grupo: "Seguimiento", destino: "/finanzas/panel" },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
   // COMERCIAL (clave "ventas", ruta /ventas): clientes, precios, pedidos, facturación, cobranza y nuevos equipos.
@@ -189,6 +193,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "whatsapp", label: "WhatsApp comercial (campañas y ofertas)", grupo: "Clientes y seguimiento", destino: "/erp/whatsapp" },
 
     { slug: "precios-venta", label: "Precios de venta (con IGV, por tipo de cliente)", grupo: "Precios y cotización", destino: "/logistica/precios-venta" },
+    { slug: "precios-compra", label: "Precios de compra con flete (costo puesto en Arequipa)", grupo: "Precios y cotización", destino: "/ventas/precios-compra" },
     { slug: "notas-pedido", label: "Cotización y Nota de pedido", grupo: "Pedidos y despacho", destino: `${V}?tab=notas` },
     { slug: "despachos", label: "Órdenes de despacho (seguimiento)", grupo: "Pedidos y despacho", destino: `${V}?tab=despachos` },
     { slug: "requerimientos-secocha", label: "Requerimientos de Secocha", grupo: "Pedidos y despacho", destino: `${V}?tab=secocha` },
@@ -202,6 +207,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "catalogo-productos", label: "Catálogo de productos (consulta)", grupo: "Nuevos equipos y productos", destino: "/logistica/catalogo-productos" },
     { slug: "fichas-tecnicas", label: "Fichas técnicas de equipos", grupo: "Nuevos equipos y productos", destino: "/erp/fichas" },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
   // PRODUCCION (permisos limitados, Williams 2026-10-30): no emite OP (solo Logística), no ve Finanzas ni Gerencia.
@@ -217,6 +223,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "costo-produccion", label: "Costo de Producción (hoja auditada por equipo)", grupo: "Costos", destino: "/produccion/costos" },
     { slug: "calidad", label: "Control de calidad (QC con firma)", grupo: "Calidad", destino: `${P}?estado=EN_FABRICACION` },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
 };
@@ -248,6 +255,7 @@ export const ACCIONES_SOPORTE: AccionInicio[] = [
   { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
   { slug: "resumen", label: "Dashboard general (resumen)", grupo: "Soporte", destino: "/dashboard?vista=resumen" },
   { slug: "creador", label: "Creador (usuarios, asistencia)", grupo: "Soporte", destino: "/dashboard/creador" },
+  { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
   { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   { slug: "conflictos", label: "Conflictos de sincronización (apps sin señal)", grupo: "Soporte", destino: "/soporte/conflictos" },
   { slug: "accesos", label: "Accesos al sistema (cuentas por persona)", grupo: "Soporte", destino: "/dashboard/accesos" },
