@@ -344,14 +344,12 @@ function Burbuja({ m, mio, url, onFijar, onCarga }: { m: MensajeChat; mio: boole
   return (
     <div id={`chat-msg-${m.id}`} className={`group my-1 flex ${mio ? "justify-end" : "justify-start"} rounded-lg transition-colors`}>
       <div className={`relative max-w-[85%] rounded-xl px-2.5 py-1.5 shadow ${mio ? "rounded-tr-sm bg-[#d6e6ff]" : "rounded-tl-sm bg-white"} ${m.fijado ? "ring-2 ring-[#f59e0b]" : ""}`}>
-        {!mio && (
-          <span className="flex items-baseline gap-1.5">
-            <span className="truncate text-[12px] font-semibold" style={{ color: colorDe(m.usuario) }}>
-              {m.nombre || m.usuario}
-            </span>
-            {m.modulo && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-[#6b7280]">{m.modulo}</span>}
+        <span className="flex items-baseline gap-1.5">
+          <span className="truncate text-[12px] font-semibold" style={{ color: colorDe(m.usuario) }}>
+            {m.nombre || m.usuario}
           </span>
-        )}
+          {m.modulo && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-[#6b7280]">{m.modulo}</span>}
+        </span>
         {m.tipo === "llamada" ? (
           <span className="my-1 flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#dcfce7] text-[#15803d]">

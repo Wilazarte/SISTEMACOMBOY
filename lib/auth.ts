@@ -301,6 +301,9 @@ const NOMBRES: Partial<Record<RolAuth, string>> = {
 };
 export const nombreDe = (s: Sesion): string => (esSoporte(s) && !esAdminSede(s) ? ETIQUETA_SOPORTE : s.nombreCompleto?.trim() || NOMBRES[s.rol] || s.nombre);
 
+/** Nombre de la persona dueña de la cuenta (no el módulo ni el rol): es el que sale en cada mensaje del chat. */
+export const nombreDelChat = (s: Sesion): string => s.nombreCompleto?.trim() || s.nombre || s.usuario;
+
 /** El rol creador se muestra como SOPORTE (Dueño): solo cambia lo que se ve, el rol en la base sigue siendo "creador". */
 export const esSoporte = (s: Sesion | null): boolean => isAdmin(s);
 export const ETIQUETA_SOPORTE = "SOPORTE (Dueño)";
