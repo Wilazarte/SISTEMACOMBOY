@@ -6,6 +6,7 @@ import { ErpStatsCard, ErpTable, ErpTd } from "@/components/erp";
 import { KEYS, fechaPE, soles, useStore } from "@/lib/storage";
 import { irA } from "@/lib/navegacion";
 import type { OrdenCompra } from "@/lib/types";
+import { responsableDe } from "@/lib/quien";
 
 // Solicitudes de pago (Williams, 2026-12-07): "la solicitud de pago de Logística a Finanzas es la orden de compra;
 // Finanzas no paga sin OC". Logística emite la OC (Compras › Órdenes); aquí Finanzas ve las OC por pagar y las paga
@@ -21,7 +22,7 @@ const diasDesde = (iso: string): number => {
   return Number.isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86_400_000));
 };
 
-const emitidaPor = (o: OrdenCompra): string => o.historial?.[0]?.usuario ?? "-";
+const emitidaPor = (o: OrdenCompra): string => responsableDe(o.historial?.[0]) ?? "-";
 
 export function SolicitudesPago({ modo }: { modo: "finanzas" | "logistica" }) {
   const ordenes = useStore<OrdenCompra[]>(KEYS.ORDENES, []);

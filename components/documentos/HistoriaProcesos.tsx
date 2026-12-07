@@ -12,6 +12,7 @@ import { CheckCircle2, ChevronDown, ChevronRight, Circle, Clock3, Eye, FileText,
 import { abrirDoc } from "@/components/doc-viewer";
 import { toast } from "@/components/ui";
 import { abrirArchivo, soles } from "@/lib/storage";
+import { quienHizo } from "@/lib/quien";
 import {
   ETAPAS,
   NOMBRE_PROCESO,
@@ -478,7 +479,7 @@ function Nodo({ d }: { d: DocHistoria }) {
           <ul className="mt-2 space-y-1 border-t border-tema-texto/10 pt-2">
             {d.bitacora.map((e, i) => (
               <li key={i} className="break-words text-[11px] text-tema-texto/80">
-                <span className="text-tema-texto/55">{fechaHistoria(e.fecha)}</span> · <b>{String(e.usuario ?? "")}</b> · {e.accion}
+                <span className="text-tema-texto/55">{fechaHistoria(e.fecha)}</span> · <b>{quienHizo(e)}</b> · {e.accion}
                 {e.detalle && <> · {e.detalle}</>}
               </li>
             ))}

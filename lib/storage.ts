@@ -1003,8 +1003,16 @@ export function useStore<T>(key: StoreKey, fallback: T, activa = true): T {
   return activa ? value : fallback;
 }
 
+/** Persona conectada (nombre completo de su cuenta) para el historial: "quién hizo qué" (fase 2, 2026-12-07). */
+export function personaActual(): { persona?: string; cuenta?: string } {
+  const s = getSesion();
+  if (!s) return {};
+  const persona = (s.nombreCompleto || s.nombre || s.usuario || "").trim();
+  return { ...(persona ? { persona } : {}), ...(s.usuario ? { cuenta: s.usuario } : {}) };
+}
+
 function evento(usuario: Rol, accion: string, detalle?: string): EventoHistorial {
-  return { fecha: new Date().toISOString(), usuario, accion, detalle };
+  return { fecha: new Date().toISOString(), usuario, accion, detalle, ...personaActual() };
 }
 export const nuevoEvento = evento;
 

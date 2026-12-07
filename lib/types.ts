@@ -15,8 +15,13 @@ export type EstadoReq =
 export interface EventoHistorial {
   fecha: string; // ISO
   accion: string;
+  /** Rol de negocio (ALMACEN, TESORERIA…). */
   usuario: Rol;
   detalle?: string;
+  /** Persona que lo hizo (nombre de su cuenta), desde 2026-12-07. Los eventos anteriores no lo tienen. */
+  persona?: string;
+  /** Cuenta con la que entró (perfiles.usuario / correo), desde 2026-12-07. */
+  cuenta?: string;
 }
 
 export interface ItemReq {

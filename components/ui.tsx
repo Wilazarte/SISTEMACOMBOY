@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLA
 import { createPortal } from "react-dom";
 import { AlertCircle, CheckCircle2, Clock, X } from "lucide-react";
 import type { EventoHistorial } from "@/lib/types";
+import { quienHizo } from "@/lib/quien";
 import { IslandMenu, type AccionIsla } from "@/components/layout/IslandMenu";
 
 export const cn = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(" ");
@@ -369,7 +370,7 @@ export function Timeline({ eventos }: { eventos: EventoHistorial[] }) {
             <p className="text-sm font-semibold text-fg">{e.accion}</p>
             {e.detalle && <p className="text-sm text-plomo-600">{e.detalle}</p>}
             <p className="mt-0.5 flex items-center gap-1 text-xs text-plomo-500">
-              <Clock size={11} /> {new Date(e.fecha).toLocaleString("es-PE")} · {e.usuario}
+              <Clock size={11} /> {new Date(e.fecha).toLocaleString("es-PE")} · {quienHizo(e)}
             </p>
           </li>
         );
