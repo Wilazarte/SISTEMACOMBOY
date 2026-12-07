@@ -450,7 +450,11 @@ export function parseFactura(texto: string, hoyISO = new Date().toISOString().sl
     r.igvCuadra = Math.abs(esperado - r.igv) <= 0.05;
   }
   const t = sinTildes(texto).toUpperCase();
-  r.moneda = /DOLAR|US\s*\$|\bUSD\b/.test(t) || (/\$\s*\d/.test(t) && !/S\/\s*\d|\bSOLES\b/.test(t)) ? "USD" : "PEN";
+  // USD solo con marca explícita (US$, USD, DÓLARES). Un "$" suelto lo lee mal el OCR de "S/" y el documento en soles
+  // salía como dólares (Williams 2026-12-07). Si además dice S/ o SOLES, gana soles.
+  const dolares = /\bUS\s*\$|\bUSD\b|\bD[OÓ]LARES\b|\bDOLARES\s+AMERICANOS\b/.test(t);
+  const soles = /S\/\s*\d|\bSOLES\b|NUEVOS\s+SOLES/.test(t);
+  r.moneda = dolares && !soles ? "USD" : "PEN";
   let items = buscarItems(lineas);
   // Recibo por honorarios: un solo servicio, "Por concepto de: …" por el total (no lleva IGV)
   if (r.tipoElectronico === "RHE" && r.total) {
