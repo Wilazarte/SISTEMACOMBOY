@@ -580,6 +580,11 @@
   --sb: 10 15 20;
   --sb-borde: 15 61 62;
   --sb-activo: 198 96 31;
+  /* Botones con color (Williams 2026-12-07) */
+  --btn-sec-bg: #2E6F73; --btn-sec-fg: #FFFFFF; --btn-sec-hover: #0F3D3E;
+  --btn-suave-bg: #7FB3B8; --btn-suave-fg: #0A0F14; --btn-suave-hover: #2E6F73; --btn-suave-hover-fg: #FFFFFF;
+  --btn-exito-bg: #0F3D3E; --btn-exito-hover: #0A0F14;
+  --btn-peligro-bg: #8A3F10; --btn-peligro-hover: #6E320C;
   --barra-tenue: rgba(255, 255, 255, 0.85);
   --card-vidrio: var(--card-bg);
   --glass-bg: var(--card-bg);
@@ -665,6 +670,11 @@
   --sb: 11 19 43;
   --sb-borde: 28 37 65;
   --sb-activo: 217 119 6;
+  /* Botones con color (Williams 2026-12-07) */
+  --btn-sec-bg: #3A506B; --btn-sec-fg: #FFFFFF; --btn-sec-hover: #1C2541;
+  --btn-suave-bg: #5BC0DE; --btn-suave-fg: #0B132B; --btn-suave-hover: #3A506B; --btn-suave-hover-fg: #FFFFFF;
+  --btn-exito-bg: #1C2541; --btn-exito-hover: #0B132B;
+  --btn-peligro-bg: #8A4B03; --btn-peligro-hover: #6E3C02;
   --barra-tenue: rgba(255, 255, 255, 0.85);
   --card-vidrio: var(--card-bg);
   --glass-bg: var(--card-bg);
@@ -769,3 +779,36 @@
 .tema-login .grad-fuego { background-image: none !important; background-color: var(--accent); color: var(--on-accent); }
 .tema-login .aviso-critico::before { background: var(--accent) !important; }
 .tema-login .texto-azul { background-image: none !important; -webkit-text-fill-color: currentColor; }
+
+/* =====================================================================
+   BOTONES CON COLOR (Williams 2026-12-07: "agrégale colores a los botones, de acuerdo a la paleta")
+   Principal = acento (cobre / ámbar). Secundario = color medio (petróleo / azul acero) con letra blanca.
+   Botones de pantalla (Ver, pestañas, accesos) = color claro de la paleta (#7FB3B8 / #5BC0DE).
+   Confirmar = color oscuro. Peligro = cobre oscuro / ámbar oscuro. Los demás temas usan sus propios colores.
+   Clases dobladas (.btn-sec.btn-sec) para ganar a los fondos blancos que el tema pone a bg-surface.
+   ===================================================================== */
+.tema-planta.tema-login .btn-sec.btn-sec {
+  background-color: var(--btn-sec-bg, var(--secundario));
+  color: var(--btn-sec-fg, var(--on-accent));
+  border-color: transparent;
+}
+.tema-planta.tema-login .btn-sec.btn-sec:hover { background-color: var(--btn-sec-hover, var(--fuerte)); }
+.tema-planta.tema-login .btn-exito.btn-exito { background-color: var(--btn-exito-bg, var(--fuerte)); color: #FFFFFF; }
+.tema-planta.tema-login .btn-exito.btn-exito:hover { background-color: var(--btn-exito-hover, var(--fuerte)); }
+.tema-planta.tema-login .btn-peligro.btn-peligro { background-color: var(--btn-peligro-bg, #B91C1C); color: #FFFFFF; border-color: transparent; }
+.tema-planta.tema-login .btn-peligro.btn-peligro:hover { background-color: var(--btn-peligro-hover, #991B1B); }
+.tema-planta.tema-login .btn-glass.btn-glass {
+  background-color: var(--btn-suave-bg, var(--card-bg));
+  color: var(--btn-suave-fg, var(--text));
+  border-color: transparent;
+}
+.tema-planta.tema-login .btn-glass.btn-glass:hover {
+  background-color: var(--btn-suave-hover, var(--soft));
+  color: var(--btn-suave-hover-fg, var(--text));
+  border-color: transparent;
+}
+.tema-planta.tema-login :is(.btn-sec, .btn-exito, .btn-peligro, .btn-glass) [class*="text-"]:not(.icono-tema) { color: inherit; }
+.tema-planta.tema-login .btn-glass .icono-tema { background-color: rgba(255, 255, 255, 0.55); color: var(--btn-suave-fg, var(--text)); }
+/* Azul noche: sobre los fondos azules oscuros la letra va blanca (el ámbar sí lleva letra azul noche) */
+.tema-planta.tema-login[data-tema="noche"] :is(.bg-azul-900, .bg-emerald-600, .bg-blue-600, .bg-red-600, .bg-tema-sec, .grad-azul, .btn-exito).text-white,
+.tema-planta.tema-login[data-tema="noche"] :is(.bg-azul-900, .bg-emerald-600, .bg-blue-600, .bg-red-600, .bg-tema-sec, .grad-azul, .btn-exito) :is(.text-white, .text-fg) { color: #FFFFFF; }

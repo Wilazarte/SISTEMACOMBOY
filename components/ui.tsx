@@ -15,9 +15,9 @@ type Variante = "primary" | "secondary" | "success" | "danger" | "warning" | "gh
 const VARIANTES: Record<Variante, string> = {
   // Tema v2: rojo COMBOY como primario, grafito para la acción secundaria fuerte
   primary: "bg-corp text-white shadow-rojo hover:bg-vino-900",
-  secondary: "border border-plomo-200 bg-surface text-fg shadow-card hover:bg-plomo-50",
-  success: "bg-azul-900 text-white shadow-card hover:bg-azul-900/90",
-  danger: "border border-red-200 bg-surface text-rojo shadow-card hover:border-red-300 hover:bg-rojo-soft",
+  secondary: "btn-sec border border-plomo-200 bg-surface text-fg shadow-card hover:bg-plomo-50",
+  success: "btn-exito bg-azul-900 text-white shadow-card hover:bg-azul-900/90",
+  danger: "btn-peligro border border-red-200 bg-surface text-rojo shadow-card hover:border-red-300 hover:bg-rojo-soft",
   warning: "bg-corp text-white shadow-rojo hover:bg-vino-900",
   ghost: "text-plomo-600 hover:bg-plomo-100 hover:text-fg",
 };
