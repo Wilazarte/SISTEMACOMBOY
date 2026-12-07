@@ -17,9 +17,9 @@ type Pestana = string;
 
 /**
  * Campana: avisos calculados en vivo ("vistas" en las preferencias) + avisos del flujo v3.0 guardados en la tabla
- * notificaciones (leída en la base). Los avisos van al MÓDULO en general (principal y adicionales del usuario) y
- * cada apertura queda registrada con la persona que lo abrió (SQL 20270121, gestión documentaria). Con más de un
- * módulo (o SOPORTE) hay pestañas por módulo.
+ * notificaciones (leída en la base). Los avisos van al MÓDULO en general y cada usuario ve solo los de su módulo
+ * PRINCIPAL (SQL 20270122), aunque tenga módulos adicionales; cada apertura queda registrada (SQL 20270121).
+ * SOPORTE ve todos, con pestañas por módulo.
  */
 export function Campana({ notifs, vistas }: { notifs: Notificacion[]; vistas: string[] }) {
   const ir = useIr();
@@ -34,9 +34,9 @@ export function Campana({ notifs, vistas }: { notifs: Notificacion[]; vistas: st
   const sinLeer = flujo.items.filter((n) => !n.leida);
   const nuevas = notifs.filter((n) => !visto.has(n.clave)).length + sinLeer.length;
   const delFlujo = pestana === "TODOS" ? flujo.items : flujo.items.filter((n) => n.modulo === pestana);
-  // Pestañas: SOPORTE ve todos los módulos; los demás, los módulos de sus avisos (principal + adicionales)
-  const modulosAvisos = soporte ? [...MODULOS_NOTIF] : Array.from(new Set(flujo.items.map((n) => n.modulo)));
-  const conPestanas = flujo.disponible && (soporte || modulosAvisos.length > 1);
+  // Pestañas por módulo: solo SOPORTE (los demás ven solo los avisos de su módulo principal)
+  const modulosAvisos = [...MODULOS_NOTIF];
+  const conPestanas = flujo.disponible && soporte;
   const calculados = pestana === "TODOS" ? notifs : [];
 
   useEffect(() => {

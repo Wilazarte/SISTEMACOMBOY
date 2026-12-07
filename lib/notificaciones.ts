@@ -18,6 +18,17 @@ import { avisoOD, odsNuevas } from "./ventas";
 import { avisosExpedientes, useExpedientes } from "./expedientes";
 import { perfilPlanta } from "./permisosPlanta";
 import { reqsConAviso, useNotifFlujo } from "./notificacionesFlujo";
+import { rutasDelModulo } from "./modulosERP";
+
+/**
+ * Avisos solo del MÓDULO PRINCIPAL (Williams 2026-12-07): quien tiene módulos adicionales (perfiles.roles_extra)
+ * puede ENTRAR a ellos, pero la campana y el INICIO le avisan solo de su módulo principal. SOPORTE ve todo.
+ */
+export function sesionModuloPrincipal(sesion: Sesion | null): Sesion | null {
+  if (!sesion || !(sesion.rolesExtra ?? []).length) return sesion;
+  const principal: Sesion = { ...sesion, rolesExtra: [] };
+  return { ...principal, modulos: rutasDelModulo(principal) };
+}
 
 export type TipoNotif = "despacho" | "requerimiento" | "factura" | "qc" | "stock" | "sucursal" | "producto" | "expediente" | "activo";
 
@@ -41,7 +52,9 @@ export const STOCK_AVISO = 10;
 const DIA = 86_400_000;
 const diasHasta = (fecha: string, desde: string) => Math.round((new Date(`${fecha}T12:00:00`).getTime() - new Date(`${desde}T12:00:00`).getTime()) / DIA);
 
-export function useNotificaciones(sesion: Sesion | null): Notificacion[] {
+export function useNotificaciones(sesionCompleta: Sesion | null): Notificacion[] {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sesion = useMemo(() => sesionModuloPrincipal(sesionCompleta), [sesionCompleta]);
   // Solo las claves de los avisos que este usuario ve (no se descargan las de otros módulos)
   const ve = (ruta: string) => !!sesion && puedeVer(sesion, ruta);
   const veAlmacen = ve("/dashboard/almacen");
