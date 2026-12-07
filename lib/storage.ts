@@ -2785,6 +2785,22 @@ function anotarKardex(movs: Omit<MovimientoKardex, "id" | "fecha" | "usuario">[]
   escribir(KEYS.KARDEX, [...movs.map((m) => ({ ...m, id: uid(), fecha, usuario })), ...getKardex()]);
 }
 
+/** ¿El producto llegó a su stock mínimo? Solo los que tienen mínimo definido. */
+export const bajoMinimo = (s: StockItem): boolean => typeof s.minimo === "number" && s.minimo > 0 && s.cantidad <= s.minimo;
+
+/** Logística o Almacén fija (o quita, con 0) el stock mínimo de un producto en su sede. No cambia la cantidad. */
+export function fijarStockMinimo(stockId: string, minimo: number): void {
+  const rol = getSesion()?.rol as string | undefined;
+  if (!rol || !["almacen", "logistica", "creador", "soporte"].includes(rol)) throw new ErpError("Solo Logística o Almacén fijan el stock mínimo.");
+  if (!(Number.isFinite(minimo) && minimo >= 0)) throw new ErpError("El mínimo debe ser 0 o más.");
+  const stock = getStock();
+  const s = stock.find((x) => x.id === stockId);
+  if (!s) throw new ErpError("Producto no encontrado en el stock.");
+  if (minimo > 0) s.minimo = r2(minimo);
+  else delete s.minimo;
+  escribir(KEYS.STOCK, stock);
+}
+
 /** Suma cantidades al stock de la sede (mismo producto + unidad) y actualiza el último costo sin IGV. */
 function ingresarStock(sede: string, items: { nombre: string; unidad: string; cantidad: number; precioUnit: number }[], ref?: RefKardex): void {
   const ahora = new Date().toISOString();

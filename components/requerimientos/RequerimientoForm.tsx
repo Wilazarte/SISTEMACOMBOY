@@ -51,6 +51,8 @@ export function RequerimientoForm({
   conTipo = false,
   destinos,
   sedeInicial,
+  itemsIniciales,
+  motivoInicial,
   onEnviar,
   onCreado,
   onCancelar,
@@ -73,6 +75,9 @@ export function RequerimientoForm({
   destinos?: DestinoReq[];
   /** Sede elegida al abrir (Secocha: Sucursal Secocha). */
   sedeInicial?: string;
+  /** Productos ya cargados (p. ej. desde Stock mínimo: los que están bajo el mínimo). */
+  itemsIniciales?: ItemReq[];
+  motivoInicial?: string;
   onEnviar: (d: DatosRequerimiento) => Promise<unknown>;
   onCreado: () => void;
   onCancelar: () => void;
@@ -83,8 +88,8 @@ export function RequerimientoForm({
   const conTipoReal = conTipo && !dest?.soloBienes;
   const [solicitante, setSolicitante] = useState(solicitanteInicial);
   const [fecha, setFecha] = useState(hoy());
-  const [motivo, setMotivo] = useState("");
-  const [items, setItems] = useState<ItemReq[]>([itemVacio()]);
+  const [motivo, setMotivo] = useState(motivoInicial ?? "");
+  const [items, setItems] = useState<ItemReq[]>(itemsIniciales?.length ? itemsIniciales : [itemVacio()]);
   const [tipo, setTipo] = useState<TipoRequerimiento>("BIEN");
   const [enviando, setEnviando] = useState(false);
   // Escanear documento o foto (Williams 2026-11-24): los artículos leídos se agregan a la tabla (sin borrar lo ya escrito)

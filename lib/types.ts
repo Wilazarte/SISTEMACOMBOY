@@ -705,6 +705,8 @@ export interface StockItem {
   cantidad: number;
   costoUnit: number; // último costo: sin IGV (factura / OC) o con IGV (boleta, sin crédito fiscal)
   actualizado: string; // ISO
+  /** Stock mínimo (fase 3, 2026-12-07): al llegar a este saldo avisa y propone el requerimiento. */
+  minimo?: number;
   /** Producto del catálogo maestro (productos_maestro.id) y su SKU. */
   productoId?: string;
   sku?: string;

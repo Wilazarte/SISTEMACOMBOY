@@ -38,7 +38,8 @@ import {
   useStore,
 } from "@/lib/storage";
 import { pdfActaIngreso, pdfRequerimiento } from "@/lib/pdf";
-import type { EstadoReq, Factura, Guia, MovimientoKardex, OrdenCompra, OrdenDespacho, Requerimiento, Rol, StockItem } from "@/lib/types";
+import { CLAVE_PREFILL_REQ } from "@/components/almacen/StockMinimo";
+import type { ItemReq, EstadoReq, Factura, Guia, MovimientoKardex, OrdenCompra, OrdenDespacho, Requerimiento, Rol, StockItem } from "@/lib/types";
 import { OrdenesDespacho } from "./despacho";
 import { EquiposTerminados } from "@/components/almacen/EquiposTerminados";
 import { StockAlmacen } from "@/components/almacen/StockAlmacen";
@@ -139,8 +140,22 @@ const AREAS_PLANTA = SEDES_REQ.filter((s) => !/secocha/i.test(s));
 /** Secocha: las mismas áreas que Arequipa, con Sucursal Secocha primero. */
 const AREAS_SECOCHA = ["Sucursal Secocha", ...AREAS_PLANTA];
 
+/** Productos que Stock mínimo dejó para el REQ (se usan una sola vez). */
+function prefillReq(): { itemsIniciales?: ItemReq[]; motivoInicial?: string } {
+  if (typeof window === "undefined") return {};
+  const raw = sessionStorage.getItem(CLAVE_PREFILL_REQ);
+  if (!raw) return {};
+  sessionStorage.removeItem(CLAVE_PREFILL_REQ);
+  try {
+    return JSON.parse(raw) as { itemsIniciales?: ItemReq[]; motivoInicial?: string };
+  } catch {
+    return {};
+  }
+}
+
 function NuevoReq({ rol, onCreado, onCancelar }: { rol: Rol; onCreado: () => void; onCancelar: () => void }) {
   const contadores = useStore<Record<string, number>>(KEYS.CONTADORES, {});
+  const [prefill] = useState(prefillReq);
   if (!puede(rol, "req.crear"))
     return <Empty icon={<FilePlus2 size={28} />} text="Su rol no puede emitir requerimientos. Cambie a ALMACÉN o GERENCIA." />;
   if (enSucursal())
@@ -181,12 +196,13 @@ function NuevoReq({ rol, onCreado, onCancelar }: { rol: Rol; onCreado: () => voi
     <RequerimientoForm
       sedeOrigen={SEDE_PLANTA_PRINCIPAL}
       areas={AREAS_PLANTA}
-      destino="Tesorería"
+      destino="Logística"
       numeroProbable={`REQ-ALM-${String((contadores.REQ ?? 0) + 1).padStart(3, "0")}`}
       modulo="Almacén · Requerimiento"
-      textoEnviar="Emitir y notificar a Tesorería"
-      mensajeOk="Requerimiento enviado a Tesorería"
+      textoEnviar="Emitir y notificar a Logística"
+      mensajeOk="Requerimiento enviado a Logística"
       conTipo
+      {...prefill}
       onEnviar={(d) => crearReqConAviso(d, rol)}
       onCreado={onCreado}
       onCancelar={onCancelar}

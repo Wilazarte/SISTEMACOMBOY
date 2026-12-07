@@ -10,7 +10,7 @@ import { useMemo } from "react";
 import { RUTA_SUCURSAL, puedeVer, type Sesion } from "./auth";
 import { getEquipos } from "./equipos";
 import { mantenimientosPendientes, normalizarActivo, type Activo } from "./activos";
-import { KEYS, enSucursal, fechaPE, hoy, soles, useStore } from "./storage";
+import { KEYS, bajoMinimo, enSucursal, fechaPE, hoy, soles, useStore } from "./storage";
 import type { Factura, OrdenDespacho, Requerimiento, StockItem } from "./types";
 import { esAdminProductos, useCatalogo } from "./productos";
 import type { CierreCaja, Derivacion, ReqSucursal, StockLocal, Traslado, VentaSucursal } from "./sucursal-modelos";
@@ -175,15 +175,17 @@ export function useNotificaciones(sesion: Sesion | null): Notificacion[] {
 
     // Stock crítico
     if (ve("/dashboard/almacen")) {
-      const criticos = stock.filter((s) => s.cantidad < STOCK_AVISO).sort((a, b) => a.cantidad - b.cantidad);
+      // Con mínimo definido (Stock mínimo, fase 3) manda el mínimo; sin mínimo, el aviso general de menos de STOCK_AVISO
+      const criticos = stock.filter((s) => ((s.minimo ?? 0) > 0 ? bajoMinimo(s) : s.cantidad < STOCK_AVISO)).sort((a, b) => a.cantidad - b.cantidad);
+      const conMin = criticos.filter((s) => (s.minimo ?? 0) > 0).length;
       if (criticos.length)
         out.push({
           clave: `stock:${criticos.length}:${criticos.reduce((a, s) => a + s.cantidad, 0)}`,
           tipo: "stock",
-          titulo: `${criticos.length} ítem(s) con stock menor a ${STOCK_AVISO}`,
+          titulo: conMin ? `${conMin} producto(s) en su stock mínimo${criticos.length > conMin ? ` y ${criticos.length - conMin} con menos de ${STOCK_AVISO}` : ""}` : `${criticos.length} ítem(s) con stock menor a ${STOCK_AVISO}`,
           detalle: criticos.slice(0, 3).map((s) => `${s.nombre} (${s.cantidad})`).join(" · ") + (criticos.length > 3 ? " …" : ""),
           modulo: "Almacén",
-          href: "/dashboard/almacen?tab=stock",
+          href: conMin ? "/almacen/stock-minimo" : "/dashboard/almacen?tab=stock",
           prioridad: 5,
         });
     }
