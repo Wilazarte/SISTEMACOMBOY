@@ -220,10 +220,13 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "cierre-pt", label: "N° de serie, QC y entrega de PT a Almacén · Fase 8", grupo: EXP, destino: LOTES, fase: 8 },
 
     { slug: "ordenes", label: "Mis OPs asignadas", grupo: "Órdenes y expedientes", destino: P },
+    { slug: "programacion-produccion", label: "Programación de producción (prioridad y fecha comprometida)", grupo: "Órdenes y expedientes", destino: "/produccion/programacion" },
     { slug: "reportar-avance", label: "Reportar avance y horas máquina", grupo: "Tiempos y avance", destino: LOTES },
     { slug: "panel", label: "Panel Producción (OT, estaciones, consumo)", grupo: "Tiempos y avance", destino: "/produccion/panel" },
+    { slug: "tiempo-estandar", label: "Tiempo estándar vs real", grupo: "Tiempos y avance", destino: "/produccion/tiempos" },
     // Costo de Producción (Williams 2026-11-17): hoja de costo auditada por equipo (tablas production_*)
     { slug: "costo-produccion", label: "Costo de Producción (hoja auditada por equipo)", grupo: "Costos", destino: "/produccion/costos" },
+    { slug: "merma-retrabajo", label: "Merma y retrabajo", grupo: "Costos", destino: "/produccion/merma" },
     { slug: "calidad", label: "Control de calidad (QC con firma)", grupo: "Calidad", destino: `${P}?estado=EN_FABRICACION` },
 
     { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },

@@ -43,9 +43,6 @@ export const FUNCIONES_NUEVAS: FuncionNueva[] = [
   { slug: "tiempos-proveedor", modulo: "logistica", grupo: "Seguimiento", titulo: "Tiempos de entrega por proveedor", descripcion: "Días reales entre OC, pago y llegada al almacén, por proveedor y producto.", beneficio: "Planifica compras con plazos reales." },
 
   // ---------------- PRODUCCIÓN ----------------
-  { slug: "programacion-produccion", modulo: "produccion", grupo: "Órdenes y expedientes", titulo: "Programación de producción", descripcion: "Cola de OP con prioridad, fecha comprometida y carga de cada estación.", beneficio: "Cumple fechas de entrega y evita cuellos de botella." },
-  { slug: "tiempo-estandar", modulo: "produccion", grupo: "Tiempos y avance", titulo: "Tiempo estándar vs real", descripcion: "Tiempo estándar por etapa y modelo comparado con las horas reportadas.", beneficio: "Muestra dónde se pierde tiempo en planta." },
-  { slug: "merma-retrabajo", modulo: "produccion", grupo: "Costos", titulo: "Merma y retrabajo", descripcion: "Registro de material perdido y trabajo repetido, con su costo en la hoja del equipo.", beneficio: "Reduce desperdicio y sube el margen." },
   { slug: "no-conformidades", modulo: "produccion", grupo: "Calidad", titulo: "No conformidades", descripcion: "Falla detectada en QC o postventa, causa, acción correctiva y responsable.", beneficio: "La misma falla no se repite.", conecta: "Comercial (postventa)" },
   { slug: "mantenimiento-preventivo", modulo: "produccion", grupo: "Máquinas y mantenimiento", titulo: "Mantenimiento preventivo", descripcion: "Plan de mantenimiento de las máquinas de planta con avisos por horas o fecha.", beneficio: "Menos paradas inesperadas." },
   { slug: "paradas-maquina", modulo: "produccion", grupo: "Máquinas y mantenimiento", titulo: "Paradas de máquina", descripcion: "Registro de paradas con causa y duración, para medir disponibilidad.", beneficio: "Sabe cuánto tiempo pierde cada máquina." },

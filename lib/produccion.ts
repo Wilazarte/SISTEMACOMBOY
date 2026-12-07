@@ -33,6 +33,36 @@ export interface OrdenProduccion {
   qc?: { supervisor: string; fecha: string; observaciones: string; firma: ArchivoAdjunto; aprobado_por: string; aprobado: string };
   equipo_id?: string;
   anulacion?: string;
+  // --- Fase 4 (Williams 2026-12-07): programación, tiempos y merma (lib/produccionPlan.ts). Datos opcionales.
+  /** 1 = urgente, 2 = normal, 3 = baja. */
+  prioridad?: 1 | 2 | 3;
+  /** Fecha en que se comprometió entregar el equipo terminado. */
+  fechaComprometida?: string;
+  /** Responsable de planta de la OP. */
+  responsable?: string;
+  /** Horas estándar por etapa para este modelo. */
+  estandar?: { etapa: string; horas: number }[];
+  /** Horas reales reportadas por etapa. */
+  horasReales?: { id: string; etapa: string; horas: number; fecha: string; persona?: string; nota?: string }[];
+  /** Merma (material perdido) y retrabajo (trabajo repetido), con su costo. */
+  incidencias?: IncidenciaOP[];
+}
+
+export interface IncidenciaOP {
+  id: string;
+  tipo: "MERMA" | "RETRABAJO";
+  fecha: string;
+  etapa: string;
+  descripcion: string;
+  /** Merma: material y cantidad perdida; el costo sale del último costo del stock (editable). */
+  material?: string;
+  cantidad?: number;
+  unidad?: string;
+  /** Retrabajo: horas repetidas. */
+  horas?: number;
+  costo: number;
+  causa?: string;
+  persona?: string;
 }
 
 export type DatosOP = Pick<OrdenProduccion, "fecha" | "tipo_equipo" | "modelo" | "marca_motor" | "serie_motor" | "codigo_chasis" | "color" | "ubicacion_sede" | "observaciones">;
