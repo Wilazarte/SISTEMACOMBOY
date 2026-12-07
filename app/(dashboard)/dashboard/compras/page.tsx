@@ -227,7 +227,8 @@ export default function ComprasPage() {
   const irTab = (t: string) => tabsPermitidas.includes(t as Tab) && ir(t as Tab);
 
   const cotizables = procesados.filter((r) => r.estado === "ACEPTADO" || r.estado === "COTIZADO");
-  const cotisSinOC = cotizaciones.filter((c) => c.estado === "REGISTRADA" && !ordenes.some((o) => o.reqId === c.reqId));
+  // Cotización sin REQ (Williams 2026-12-07): reqId vacío en ambas; no debe ocultar a todas las demás
+  const cotisSinOC = cotizaciones.filter((c) => c.estado === "REGISTRADA" && !ordenes.some((o) => o.cotizacionId === c.id || (!!c.reqId && o.reqId === c.reqId)));
   // Flujo: OC EMITIDA -> BANCARIZADA -> FACTURA (la OC que no requiere bancarización puede facturarse EMITIDA)
   const ocsSinFactura = ordenes.filter((o) => o.estado === "EMITIDA" || o.estado === "BANCARIZADA");
   // Los gastos de Tesorería no llevan guía ni V°B° (no ingresan a almacén)
