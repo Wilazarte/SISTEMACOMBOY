@@ -5,7 +5,7 @@
 // supabase/migrations/20261128_chat_global.sql (antes 20261104_chat_grupal.sql, un grupo por módulo).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Sesion } from "./auth";
+import { nombreDelChat, type Sesion } from "./auth";
 import { urlSala } from "./presencia";
 import { createClient } from "./supabase/client";
 
@@ -146,7 +146,7 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string) {
       if (!sesion) return "Sin sesión";
       const { data, error } = await createClient()
         .from("chat_mensajes")
-        .insert({ usuario: sesion.usuario, nombre: sesion.nombreCompleto?.trim() || sesion.nombre, modulo, texto: "", tipo: "texto", ...fila })
+        .insert({ usuario: sesion.usuario, nombre: nombreDelChat(sesion), modulo, texto: "", tipo: "texto", ...fila })
         .select(CAMPOS)
         .single();
       if (error) return faltaSql(error) ? "Falta correr supabase/migrations/20261128_chat_global.sql en Supabase." : error.message;
@@ -183,7 +183,7 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string) {
     const { error } = await createClient().rpc("chat_fijar", { p_id: id, p_fijar: valor });
     if (error) return faltaSql(error) || /chat_fijar/.test(error.message) ? "Falta correr supabase/migrations/20261128_chat_global.sql en Supabase." : error.message;
     const ahora = new Date().toISOString();
-    setMensajes((l) => l.map((m) => (m.id === id ? { ...m, fijado: valor, fijado_por: valor ? sesion?.nombre ?? null : null, fijado_en: valor ? ahora : null } : m)));
+    setMensajes((l) => l.map((m) => (m.id === id ? { ...m, fijado: valor, fijado_por: valor ? (sesion ? nombreDelChat(sesion) : null) : null, fijado_en: valor ? ahora : null } : m)));
     return null;
   }, [sesion]);
 

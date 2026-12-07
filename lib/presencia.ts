@@ -3,7 +3,7 @@
 // Usuarios conectados al ERP en este momento (Supabase Realtime Presence: no usa tablas ni SQL).
 
 import { useEffect, useState } from "react";
-import type { Sesion } from "./auth";
+import { nombreDelChat, type Sesion } from "./auth";
 import { createClient } from "./supabase/client";
 
 export interface Conectado {
@@ -25,7 +25,7 @@ export function usePresencia(sesion: Sesion | null, modulo: string, nombreCanal 
         setConectados(Object.values(estado).map((lista) => lista[0]).filter(Boolean));
       })
       .subscribe((s) => {
-        if (s === "SUBSCRIBED") void canal.track({ usuario: sesion.usuario, nombre: sesion.nombre, modulo });
+        if (s === "SUBSCRIBED") void canal.track({ usuario: sesion.usuario, nombre: nombreDelChat(sesion), modulo });
       });
     return () => {
       void sb.removeChannel(canal);
