@@ -37,6 +37,8 @@ import type {
   PagoCompra,
   OrdenServicio,
   ItemServicio,
+  TransporteCompra,
+  RecepcionOC,
   Proveedor,
   Requerimiento,
   EstadoReq,
@@ -1002,8 +1004,16 @@ export function useStore<T>(key: StoreKey, fallback: T, activa = true): T {
   return activa ? value : fallback;
 }
 
+/** Persona conectada (nombre completo de su cuenta) para el historial: "quién hizo qué" (fase 2, 2026-12-07). */
+export function personaActual(): { persona?: string; cuenta?: string } {
+  const s = getSesion();
+  if (!s) return {};
+  const persona = (s.nombreCompleto || s.nombre || s.usuario || "").trim();
+  return { ...(persona ? { persona } : {}), ...(s.usuario ? { cuenta: s.usuario } : {}) };
+}
+
 function evento(usuario: Rol, accion: string, detalle?: string): EventoHistorial {
-  return { fecha: new Date().toISOString(), usuario, accion, detalle };
+  return { fecha: new Date().toISOString(), usuario, accion, detalle, ...personaActual() };
 }
 export const nuevoEvento = evento;
 
@@ -1913,6 +1923,107 @@ export function bancarizarOC(ocId: string, b: Bancarizacion, rol: Rol): OrdenCom
   return getOrdenes().find((o) => o.id === ocId)!;
 }
 
+// ---------------------------------------------------------------------
+// Programación de pagos (fase 3, Williams 2026-12-07): fecha en que Finanzas pagará cada OC
+// ---------------------------------------------------------------------
+
+const DIAS_FORMA_PAGO: Record<string, number> = { CONTADO: 0, "ADELANTO 50%": 0, "CREDITO 15 DIAS": 15, "CREDITO 30 DIAS": 30, "CREDITO 60 DIAS": 60 };
+
+/** Vencimiento según la forma de pago de la OC (contado = el día de la OC). */
+export const vencimientoOC = (oc: OrdenCompra): string => sumarDias(oc.fecha, DIAS_FORMA_PAGO[String(oc.formaPago)] ?? 0);
+
+/** Fecha en que se pagará: la que programó Finanzas o, si no, el vencimiento por forma de pago. */
+export const fechaPagoOC = (oc: OrdenCompra): string => oc.pagoProgramado?.fecha ?? vencimientoOC(oc);
+
+/** Finanzas programa (o reprograma) el pago de una OC por pagar. No paga ni mueve cajas. */
+export function programarPagoOC(ocId: string, fecha: string, nota: string, rol: Rol): void {
+  if (!puede(rol, "fac.pagar")) throw new ErpError("Solo Finanzas programa los pagos.");
+  const oc = getOrdenes().find((o) => o.id === ocId);
+  if (!oc) throw new ErpError("OC no encontrada.");
+  if (oc.estado !== "EMITIDA" || oc.bancarizacion) throw new ErpError(`La ${oc.numero} ya está pagada.`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new ErpError("Indique la fecha de pago.");
+  const { persona } = personaActual();
+  actualizarOC(ocId, (o) => ({
+    ...o,
+    pagoProgramado: { fecha, ...(nota.trim() ? { nota: nota.trim() } : {}), ...(persona ? { persona } : {}) },
+    historial: [...o.historial, evento(rol, o.pagoProgramado ? "Pago reprogramado" : "Pago programado", `${fechaPE(fecha)}${nota.trim() ? ` · ${nota.trim()}` : ""}`)],
+  }));
+}
+
+// ---------------------------------------------------------------------
+// Guía de transporte de compras de fuera de Arequipa (Logística › Seguimiento, Williams 2026-12-07)
+// ---------------------------------------------------------------------
+
+/** Ciudad base de la empresa: lo que llega de otra ciudad exige guía de la agencia de transporte. */
+export const CIUDAD_BASE = "AREQUIPA";
+
+/**
+ * ¿La compra viene de fuera de Arequipa? Lo decide Logística (transporte.fueraArequipa). Mientras no lo haya marcado,
+ * se sugiere por la dirección del proveedor (si tiene dirección y no dice Arequipa) o el lugar de entrega.
+ */
+export function origenSugeridoOC(oc: OrdenCompra, proveedores: Proveedor[] = getProveedores()): "FUERA" | "LOCAL" | "SIN_DATO" {
+  if (oc.transporte) return oc.transporte.fueraArequipa ? "FUERA" : "LOCAL";
+  const prov = proveedores.find((p) => p.ruc && p.ruc === oc.ruc);
+  const dir = (prov?.direccion ?? "").toUpperCase();
+  if (dir) return dir.includes(CIUDAD_BASE) ? "LOCAL" : "FUERA";
+  return "SIN_DATO";
+}
+
+/** La compra está marcada de fuera de Arequipa y aún no tiene su guía completa. */
+export const faltaGuiaTransporte = (oc: OrdenCompra): boolean => !!oc.transporte?.fueraArequipa && !guiaTransporteCompleta(oc.transporte);
+
+export const guiaTransporteCompleta = (t?: TransporteCompra): boolean =>
+  !!t && (!!t.codigoGuia?.trim() || !!t.archivo) && !!t.empresa?.trim() && !!t.fechaEnvio && (t.pesoKg ?? 0) > 0 && (t.paquetes ?? 0) > 0 && (t.costo ?? -1) >= 0;
+
+/**
+ * Registra (o corrige) el origen y la guía de transporte de una OC. Compra local: solo marca fueraArequipa = false.
+ * De fuera: exige guía (código o archivo), peso, n° de paquetes, empresa, fecha de envío y costo. No toca pagos ni stock.
+ */
+export function registrarTransporteOC(ocId: string, t: TransporteCompra, rol: Rol): OrdenCompra {
+  if (!puede(rol, "oc.crear")) throw new ErpError("Solo Logística registra la guía de transporte de una compra.");
+  const oc = getOrdenes().find((o) => o.id === ocId);
+  if (!oc) throw new ErpError("OC no encontrada.");
+  const sesion = getSesion();
+  const persona = sesion?.nombreCompleto || sesion?.nombre || sesion?.usuario || "";
+  let limpio: TransporteCompra;
+  if (!t.fueraArequipa) {
+    limpio = { fueraArequipa: false, registradoPor: persona, registradoEn: new Date().toISOString() };
+  } else {
+    const codigo = t.codigoGuia?.trim().toUpperCase();
+    if (!codigo && !t.archivo) throw new ErpError("Adjunte la guía o escriba su código.");
+    if (!t.empresa?.trim()) throw new ErpError("Indique la empresa de transporte.");
+    if (!t.fechaEnvio || !/^\d{4}-\d{2}-\d{2}$/.test(t.fechaEnvio)) throw new ErpError("Indique la fecha de envío.");
+    if (t.fechaEnvio > hoy()) throw new ErpError("La fecha de envío no puede ser futura.");
+    if (!((t.pesoKg ?? 0) > 0)) throw new ErpError("Indique el peso (kg).");
+    if (!Number.isInteger(t.paquetes) || !((t.paquetes ?? 0) > 0)) throw new ErpError("Indique el número de paquetes.");
+    if (!(Number.isFinite(t.costo) && (t.costo ?? -1) >= 0)) throw new ErpError("Indique el costo del envío (0 si lo pagó el proveedor).");
+    limpio = {
+      fueraArequipa: true,
+      ...(t.origen?.trim() ? { origen: t.origen.trim().toUpperCase() } : {}),
+      ...(codigo ? { codigoGuia: codigo } : {}),
+      ...(t.archivo ? { archivo: t.archivo, archivoNombre: t.archivoNombre } : {}),
+      pesoKg: Number(t.pesoKg),
+      paquetes: Number(t.paquetes),
+      ...(t.detalle?.trim() ? { detalle: t.detalle.trim() } : {}),
+      empresa: t.empresa.trim().toUpperCase(),
+      fechaEnvio: t.fechaEnvio,
+      costo: Math.round(Number(t.costo) * 100) / 100,
+      conIgv: t.conIgv !== false,
+      registradoPor: persona,
+      registradoEn: new Date().toISOString(),
+    };
+  }
+  const detalle = limpio.fueraArequipa
+    ? `${limpio.empresa} · guía ${limpio.codigoGuia ?? "adjunta"} · ${limpio.paquetes} paquete(s) · ${limpio.pesoKg} kg · S/ ${limpio.costo?.toFixed(2)}${persona ? ` · ${persona}` : ""}`
+    : `Compra local (Arequipa)${persona ? ` · ${persona}` : ""}`;
+  actualizarOC(ocId, (o) => ({
+    ...o,
+    transporte: limpio,
+    historial: [...o.historial, evento(rol, oc.transporte ? "Guía de transporte corregida" : limpio.fueraArequipa ? "Guía de transporte registrada" : "Compra marcada local", detalle)],
+  }));
+  return getOrdenes().find((o) => o.id === ocId)!;
+}
+
 /** La factura (o DJ) cierra el proceso: OC FACTURADA y requerimiento FINALIZADO. Ya no hay guía ni V°B° de almacén. */
 function cerrarProcesoOC(oc: OrdenCompra, comprobante: string, rol: Rol): void {
   actualizarOC(oc.id, (o) => ({
@@ -2701,6 +2812,22 @@ function anotarKardex(movs: Omit<MovimientoKardex, "id" | "fecha" | "usuario">[]
   escribir(KEYS.KARDEX, [...movs.map((m) => ({ ...m, id: uid(), fecha, usuario })), ...getKardex()]);
 }
 
+/** ¿El producto llegó a su stock mínimo? Solo los que tienen mínimo definido. */
+export const bajoMinimo = (s: StockItem): boolean => typeof s.minimo === "number" && s.minimo > 0 && s.cantidad <= s.minimo;
+
+/** Logística o Almacén fija (o quita, con 0) el stock mínimo de un producto en su sede. No cambia la cantidad. */
+export function fijarStockMinimo(stockId: string, minimo: number): void {
+  const rol = getSesion()?.rol as string | undefined;
+  if (!rol || !["almacen", "logistica", "creador", "soporte"].includes(rol)) throw new ErpError("Solo Logística o Almacén fijan el stock mínimo.");
+  if (!(Number.isFinite(minimo) && minimo >= 0)) throw new ErpError("El mínimo debe ser 0 o más.");
+  const stock = getStock();
+  const s = stock.find((x) => x.id === stockId);
+  if (!s) throw new ErpError("Producto no encontrado en el stock.");
+  if (minimo > 0) s.minimo = r2(minimo);
+  else delete s.minimo;
+  escribir(KEYS.STOCK, stock);
+}
+
 /** Suma cantidades al stock de la sede (mismo producto + unidad) y actualiza el último costo sin IGV. */
 function ingresarStock(sede: string, items: { nombre: string; unidad: string; cantidad: number; precioUnit: number }[], ref?: RefKardex): void {
   const ahora = new Date().toISOString();
@@ -2905,6 +3032,55 @@ export function descontarStock(sede: string, items: { nombre: string; unidad: st
 }
 
 /** Sede donde ingresa la mercadería de una OC: la del REQ; si no existe, el lugar de entrega. */
+// ---------------------------------------------------------------------
+// Recepción contra la OC (fase 3, Williams 2026-12-07): lo pedido vs lo recibido, en una o varias entregas.
+// ---------------------------------------------------------------------
+
+export interface LineaRecepcion {
+  nombre: string;
+  unidad: string;
+  productoId?: string;
+  pedido: number;
+  recibido: number;
+  pendiente: number;
+}
+
+const mismaLinea = (a: { nombre: string; productoId?: string }, b: { nombre: string; productoId?: string }) =>
+  (!!a.productoId && a.productoId === b.productoId) || normalizarNombre(a.nombre) === normalizarNombre(b.nombre);
+
+/** Por cada línea de la OC: pedido, recibido (suma de las recepciones) y pendiente. */
+export function lineasRecepcionOC(oc: OrdenCompra): LineaRecepcion[] {
+  return oc.items.map((i) => {
+    const recibido = r2((oc.recepciones ?? []).flatMap((r) => r.items).filter((x) => mismaLinea(x, i)).reduce((s, x) => s + x.cantidad, 0));
+    return { nombre: i.nombre, unidad: i.unidad, productoId: i.productoId, pedido: i.cantidad, recibido, pendiente: Math.max(0, r2(i.cantidad - recibido)) };
+  });
+}
+
+export type EstadoRecepcion = "SIN_RECEPCION" | "PARCIAL" | "COMPLETA" | "CERRADA_CON_FALTANTE";
+
+export function estadoRecepcionOC(oc: OrdenCompra): EstadoRecepcion {
+  if (oc.recepcionCerrada) return "CERRADA_CON_FALTANTE";
+  if (!oc.recepciones?.length) return oc.ingresadaAlmacen ? "COMPLETA" : "SIN_RECEPCION";
+  return lineasRecepcionOC(oc).every((l) => l.pendiente <= 0) ? "COMPLETA" : "PARCIAL";
+}
+
+/** Almacén cierra una recepción parcial: lo que falta ya no se espera (queda el motivo y la persona). */
+export function cerrarRecepcionOC(ocId: string, motivo: string, rol: Rol): void {
+  if (!puede(rol, "vb.dar")) throw new ErpError("Solo ALMACÉN cierra la recepción de una OC.");
+  const oc = getOrdenes().find((o) => o.id === ocId);
+  if (!oc) throw new ErpError("OC no encontrada.");
+  if (estadoRecepcionOC(oc) !== "PARCIAL") throw new ErpError(`La ${oc.numero} no tiene una recepción parcial abierta.`);
+  if (motivo.trim().length < 5) throw new ErpError("Escriba el motivo (qué faltó y por qué).");
+  const faltan = lineasRecepcionOC(oc).filter((l) => l.pendiente > 0).map((l) => `${l.pendiente} ${l.unidad} ${l.nombre}`).join(" · ");
+  const { persona } = personaActual();
+  actualizarOC(ocId, (o) => ({
+    ...o,
+    ingresadaAlmacen: true,
+    recepcionCerrada: { fecha: new Date().toISOString(), motivo: motivo.trim(), ...(persona ? { persona } : {}) },
+    historial: [...o.historial, evento(rol, "Recepción cerrada con faltante", `${faltan} · ${motivo.trim()}`)],
+  }));
+}
+
 /** Producto que entra al almacén: del stock (base de datos) o de la OC. */
 export type ItemIngreso = { nombre: string; unidad: string; cantidad: number; costoUnit?: number };
 
@@ -2920,8 +3096,12 @@ export function registrarIngresoAlmacen(d: { sede: string; ocId?: string; lote?:
   if (filas.some((i) => !(i.cantidad > 0))) throw new ErpError("Todas las cantidades deben ser mayores a 0.");
   const oc = d.ocId ? getOrdenes().find((o) => o.id === d.ocId) : undefined;
   if (d.ocId && !oc) throw new ErpError("OC no encontrada.");
+  // Compra de fuera de Arequipa: no entra a almacén sin su guía de transporte (Williams 2026-12-07)
+  if (oc && faltaGuiaTransporte(oc))
+    throw new ErpError(`La ${oc.numero} viene de fuera de Arequipa: Logística debe registrar primero su guía de transporte (Logística › Seguimiento › Guías de transporte).`);
   const stock = getStock();
-  const items = canonizarItems(filas).map((i) => {
+  const canonizados = canonizarItems(filas);
+  const items = canonizados.map((i) => {
     const nombre = i.nombre;
     const enStock = stock.find((s) => claveStock(s.sede, s.nombre, s.unidad) === claveStock(d.sede, nombre, i.unidad));
     const deOC = oc?.items.find((x) => normalizarNombre(x.nombre) === nombre || (!!i.productoId && x.productoId === i.productoId));
@@ -2930,14 +3110,47 @@ export function registrarIngresoAlmacen(d: { sede: string; ocId?: string; lote?:
     return { nombre, unidad: i.unidad, cantidad: i.cantidad, precioUnit: i.costoUnit ?? costoOC ?? enStock?.costoUnit ?? 0 };
   });
   const lote = d.lote?.trim().toUpperCase();
+  // Recepción contra la OC: no se recibe más de lo pendiente ni productos que la OC no tiene
+  const lineas = oc ? lineasRecepcionOC(oc) : [];
+  // Línea de la OC de cada fila: por producto del catálogo, nombre del catálogo o nombre escrito (OC antiguas)
+  const lineaDe = (ls: LineaRecepcion[], k: number, nombre: string) =>
+    ls.find((x) => mismaLinea(x, { nombre, productoId: canonizados[k]?.productoId })) ?? ls.find((x) => mismaLinea(x, { nombre: filas[k]?.nombre ?? "" }));
+  if (oc) {
+    for (const [k, it] of items.entries()) {
+      const l = lineaDe(lineas, k, it.nombre);
+      if (!l) throw new ErpError(`${it.nombre} no está en la ${oc.numero}. Regístrelo en un ingreso aparte (sin OC).`);
+      if (it.cantidad > l.pendiente + 1e-9)
+        throw new ErpError(`${it.nombre}: llegan ${it.cantidad} ${l.unidad} pero la ${oc.numero} solo tiene ${l.pendiente} pendiente(s) (pedido ${l.pedido}, recibido ${l.recibido}).`);
+    }
+  }
   const documento = [oc?.numero, lote ? `Lote ${lote}` : ""].filter(Boolean).join(" · ") || "Ingreso a almacén";
   ingresarStock(d.sede, items, { tipo: "INGRESO", documento, motivo: d.observaciones?.trim() || undefined });
-  if (oc)
+  if (oc) {
+    const { persona } = personaActual();
+    const recepcion: RecepcionOC = {
+      fecha: new Date().toISOString(),
+      sede: d.sede,
+      ...(lote ? { lote } : {}),
+      ...(persona ? { persona } : {}),
+      // Se guarda con el nombre de la línea de la OC (así cuadra aunque el catálogo haya cambiado el nombre)
+      items: items.map((it, k) => {
+        const l = lineaDe(lineas, k, it.nombre)!;
+        return { nombre: l.nombre, unidad: it.unidad, cantidad: it.cantidad, ...(l.productoId ? { productoId: l.productoId } : {}) };
+      }),
+    };
+    const ocNueva = { ...oc, recepciones: [...(oc.recepciones ?? []), recepcion] };
+    const completa = lineasRecepcionOC(ocNueva).every((l) => l.pendiente <= 0);
+    const faltan = completa ? "" : lineasRecepcionOC(ocNueva).filter((l) => l.pendiente > 0).map((l) => `${l.pendiente} ${l.unidad} ${l.nombre}`).join(" · ");
     actualizarOC(oc.id, (o) => ({
       ...o,
-      ingresadaAlmacen: true,
-      historial: [...o.historial, evento(rol, "Ingreso a almacén registrado", `${items.length} producto(s) · ${d.sede}${lote ? ` · lote ${lote}` : ""}`)],
+      recepciones: [...(o.recepciones ?? []), recepcion],
+      ingresadaAlmacen: completa,
+      historial: [
+        ...o.historial,
+        evento(rol, completa ? "Ingreso a almacén registrado (recepción completa)" : "Ingreso parcial a almacén", `${items.length} producto(s) · ${d.sede}${lote ? ` · lote ${lote}` : ""}${faltan ? ` · falta: ${faltan}` : ""}`),
+      ],
     }));
+  }
   return items.length;
 }
 

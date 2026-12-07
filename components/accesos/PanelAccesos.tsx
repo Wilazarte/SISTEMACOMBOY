@@ -12,6 +12,7 @@ import {
   ESTADOS_ACCESO,
   actualizarAcceso,
   MODULOS_ACCESO,
+  nombreModuloAcceso,
   accionAcceso,
   crearAcceso,
   enlaceAcceso,
@@ -189,9 +190,9 @@ export function PanelAccesos() {
           <Field label="Fecha de cese (vacío = indefinida)">
             <Input className={campo} type="date" value={form.fecha_cese} onChange={set("fecha_cese")} />
           </Field>
-          <Field label="Módulo asignado" className="md:col-span-2">
+          <Field label="Área de trabajo (solo entrará a este módulo)" className="md:col-span-2">
             <select className={cn(campo, "rounded-lg border px-3 py-2 text-sm")} value={form.modulo} onChange={set("modulo")}>
-              <option value="">— Elija un módulo —</option>
+              <option value="">— Elija el área —</option>
               {MODULOS_ACCESO.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
@@ -240,7 +241,7 @@ export function PanelAccesos() {
                     <td className="px-3 py-2 font-medium">{a.nombre_completo}<div className="text-xs text-slate-500">{a.puesto}</div></td>
                     <td className="px-3 py-2">{a.dni}</td>
                     <td className="px-3 py-2">{a.correo}</td>
-                    <td className="px-3 py-2">{MODULOS_ACCESO.find((m) => m.value === a.modulo)?.label ?? a.modulo}</td>
+                    <td className="px-3 py-2">{nombreModuloAcceso(a.modulo)}</td>
                     <td className="px-3 py-2">{fechaCorta(a.fecha_inicio)} · {fechaCorta(a.fecha_cese)}</td>
                     <td className="px-3 py-2"><span className={cn("rounded-full px-2 py-0.5 text-xs", est.clase)}>{est.nombre}</span></td>
                     <td className="px-3 py-2">

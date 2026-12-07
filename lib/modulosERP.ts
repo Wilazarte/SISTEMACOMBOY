@@ -1,0 +1,104 @@
+// =====================================================================
+// Arquitectura de 4 módulos (Williams, 2026-12-07): COMERCIAL, LOGÍSTICA (con Almacén dentro), PRODUCCIÓN y
+// FINANZAS. Cada usuario pertenece a UN módulo (su rol / área asignada en Soporte › Accesos) y solo entra a las
+// pantallas de ese módulo. SOPORTE entra a los 4. Sin React ni Supabase: lo usan el navegador y middleware.ts.
+//
+// Las rutas de cada módulo se suman a perfiles.modulos (no se quita ningún acceso que el perfil ya tenía), para que
+// una cuenta nueva creada desde Accesos funcione aunque su perfil solo tenga la ruta del INICIO.
+// =====================================================================
+
+import type { Sesion } from "./permisos";
+import { perfilPlanta } from "./permisosPlanta";
+
+export type ModuloERP = "comercial" | "logistica" | "produccion" | "finanzas";
+
+export interface DefModuloERP {
+  titulo: string;
+  /** INICIO del módulo (clave de lib/inicioModulos.ts y su ruta). */
+  inicio: "ventas" | "logistica" | "produccion" | "finanzas";
+  home: string;
+  descripcion: string;
+}
+
+export const MODULOS_ERP: Record<ModuloERP, DefModuloERP> = {
+  comercial: { titulo: "Comercial", inicio: "ventas", home: "/ventas", descripcion: "Ventas, precios, clientes, cotizaciones, facturas, guías y orden de despacho" },
+  logistica: { titulo: "Logística y Almacén", inicio: "logistica", home: "/logistica", descripcion: "Requerimientos, proveedores, compras, transporte, stock y despacho" },
+  produccion: { titulo: "Producción", inicio: "produccion", home: "/produccion", descripcion: "Órdenes de producción, tiempos, costos y control de calidad" },
+  finanzas: { titulo: "Finanzas", inicio: "finanzas", home: "/finanzas", descripcion: "Pagos, contabilidad, cuentas por cobrar, planilla e impuestos" },
+};
+
+/** Orden en que se muestran los 4 módulos (fila de módulos de SOPORTE, Accesos). */
+export const ORDEN_MODULOS_ERP: ModuloERP[] = ["comercial", "logistica", "produccion", "finanzas"];
+
+/** Funciones nuevas en preparación (lib/funcionesNuevas.ts): cada módulo ve solo las suyas desde su INICIO. */
+export const RUTA_FUNCIONES_NUEVAS = "/funciones-nuevas";
+
+/** Pantallas de fabricación (expedientes 26W): las usan Logística, Producción, Finanzas y Almacén en sus fases. */
+const EXPEDIENTES = ["/erp/lotes", "/erp/expediente"];
+
+/** ERP Comercial (CRM, competencia, WhatsApp, cotizaciones, fichas): parte del módulo Comercial. */
+export const RUTAS_ERP_COMERCIAL = ["/erp/crm", "/erp/clientes", "/erp/comercial", "/erp/competencia", "/erp/cotizaciones", "/erp/precios", "/erp/equipos", "/erp/fichas", "/erp/whatsapp", "/erp/automatizaciones"];
+
+/** Módulo al que pertenece el usuario según su rol. SOPORTE y GERENCIA no tienen uno (SOPORTE ve los 4). */
+export function moduloERPDe(sesion: Sesion | null): ModuloERP | null {
+  switch (perfilPlanta(sesion)) {
+    case "ventas":
+      return "comercial";
+    case "logistica":
+    case "almacen":
+      return "logistica";
+    case "produccion":
+      return "produccion";
+    case "finanzas":
+      return "finanzas";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Rutas que el módulo del usuario le abre. Dentro de un módulo, el rol puede ser más estrecho:
+ * - Almacén (rol almacen) es parte de Logística pero no abre Tesorería/Compras (/dashboard/compras: pagos y gastos).
+ * - Planilla (rol planilla) es parte de Finanzas pero solo abre Planilla.
+ */
+export function rutasDelModulo(sesion: Sesion | null): string[] {
+  const m = moduloERPDe(sesion);
+  if (!m || !sesion) return [];
+  const rol = sesion.rol as string;
+  switch (m) {
+    case "comercial":
+      return [
+        "/ventas",
+        "/dashboard/ventas",
+        "/logistica/base-clientes",
+        "/logistica/precios-venta",
+        "/logistica/solicitudes-productos",
+        "/logistica/catalogo-productos",
+        ...RUTAS_ERP_COMERCIAL,
+        RUTA_FUNCIONES_NUEVAS,
+      ];
+    case "logistica":
+      return [
+        "/logistica",
+        "/almacen",
+        "/dashboard/almacen",
+        ...(rol === "almacen" ? ["/dashboard/produccion"] : ["/dashboard/compras"]),
+        ...EXPEDIENTES,
+        RUTA_FUNCIONES_NUEVAS,
+      ];
+    case "produccion":
+      return ["/produccion", "/dashboard/produccion", ...EXPEDIENTES, RUTA_FUNCIONES_NUEVAS];
+    case "finanzas":
+      return rol === "planilla"
+        ? ["/finanzas", "/dashboard/planilla", RUTA_FUNCIONES_NUEVAS]
+        : ["/finanzas", "/dashboard/compras", "/dashboard/planilla", "/dashboard/contable", ...EXPEDIENTES, RUTA_FUNCIONES_NUEVAS];
+  }
+}
+
+const dentro = (ruta: string, base: string) => ruta === base || ruta.startsWith(`${base}/`);
+
+/** ¿La ruta es parte del módulo del usuario? */
+export const rutaEnSuModulo = (sesion: Sesion | null, ruta: string): boolean => rutasDelModulo(sesion).some((b) => dentro(ruta, b));
+
+/** ¿Es una pantalla del ERP Comercial (/erp/crm…)? Las de expedientes 26W no lo son. */
+export const esRutaErpComercial = (ruta: string): boolean => RUTAS_ERP_COMERCIAL.some((b) => dentro(ruta, b));

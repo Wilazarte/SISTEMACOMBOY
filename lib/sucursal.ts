@@ -12,7 +12,7 @@ import { createClient } from "./supabase/client";
 import { canonizar } from "./productos";
 import { exigirRucSunat } from "./ruc";
 import { deSede, esDeSede, esUsuarioDeSede, getSedeActual, sedeActualId } from "./sedes";
-import { ErpError, KEYS, escribir, hoy, leer, r2, uid } from "./storage";
+import { ErpError, KEYS, escribir, hoy, leer, personaActual, r2, uid } from "./storage";
 import type { EventoHistorial, ItemReq, Requerimiento, Rol } from "./types";
 import {
   SUCURSAL_DEFECTO,
@@ -56,7 +56,7 @@ export const operaCajaSede = (s: Sesion | null = getSesion()) => operaSucursal(s
 
 const usuario = () => getSesion()?.usuario ?? "sistema";
 /** Evento del historial con el usuario real (el historial muestra quién lo hizo). */
-const ev = (accion: string, detalle?: string): EventoHistorial => ({ fecha: new Date().toISOString(), usuario: usuario() as Rol, accion, detalle });
+const ev = (accion: string, detalle?: string): EventoHistorial => ({ fecha: new Date().toISOString(), usuario: usuario() as Rol, accion, detalle, ...personaActual() });
 const exigir = (ok: boolean, msg: string) => {
   if (!ok) throw new ErpError(msg);
 };

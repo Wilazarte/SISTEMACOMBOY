@@ -35,6 +35,7 @@ import {
   r2,
   rechazarRequerimiento,
   uid,
+  personaActual,
 } from "./storage";
 import type { EventoHistorial, ItemReq, OpcionProveedor, ProductoProveedor, Proveedor, Requerimiento, Rol } from "./types";
 
@@ -109,7 +110,7 @@ export const getListas = () => leer<ListaProveedor[]>(KEYS.LISTAS_PROVEEDOR, [])
 
 const ahoraISO = () => new Date().toISOString();
 const usuario = () => getSesion()?.nombreCompleto || getSesion()?.nombre || getSesion()?.usuario || "sistema";
-const ev = (rol: Rol, accion: string, detalle?: string): EventoHistorial => ({ fecha: ahoraISO(), accion, usuario: rol, ...(detalle ? { detalle: `${detalle} · ${usuario()}` } : { detalle: usuario() }) });
+const ev = (rol: Rol, accion: string, detalle?: string): EventoHistorial => ({ fecha: ahoraISO(), accion, usuario: rol, ...personaActual(), ...(detalle ? { detalle: `${detalle} · ${usuario()}` } : { detalle: usuario() }) });
 const norm = (s: string) => (s ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 const singular = (s: string) => s.replace(/(ES|S)$/, "");
 

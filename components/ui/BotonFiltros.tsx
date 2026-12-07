@@ -14,7 +14,7 @@ export function BotonFiltros({ abierto, onClick, activos = 0 }: { abierto: boole
       aria-expanded={abierto}
       onClick={onClick}
       className={cn(
-        "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-card transition",
+        "btn-filtros inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-card transition",
         abierto ? "border-azul-900 bg-surface text-azul-900 hover:bg-plomo-50" : "border-azul-900 bg-azul-900 text-white hover:brightness-110"
       )}
     >

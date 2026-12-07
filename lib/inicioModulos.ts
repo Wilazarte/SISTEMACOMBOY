@@ -1,12 +1,14 @@
 // INICIO de cada módulo (ERP v3.0, pedido de Williams 2026-10-30): sin menús, cada función del sistema es un
 // botón que abre /{modulo}/{accion}?doc=26W-XXX en la misma ventana. Este catálogo es la única lista de botones:
 // cada acción apunta a una pantalla que YA existe (pestaña ?tab= de los módulos de trabajo, secciones de Logística
-// o el expediente 26W). No hay acciones inventadas: si algo aún no existe en el ERP, no tiene botón.
+// o el expediente 26W). Las funciones nuevas aprobadas el 2026-12-07 que aún no tienen pantalla abren su ficha
+// (lib/funcionesNuevas.ts, marcadas "en preparación").
 
 import { puedeVer, type Sesion } from "./auth";
 import { permisosPlanta, type PermisosPlanta } from "./permisosPlanta";
 import { enSucursal } from "./storage";
 import { FASES, NOMBRE_PERFIL, RESPONSABLE, TITULO_FASE, type Fase } from "./expedientes";
+import { FUNCIONES_NUEVAS, type FuncionNueva } from "./funcionesNuevas";
 
 export type ModuloInicio = "logistica" | "almacen" | "finanzas" | "produccion" | "ventas" | "soporte";
 
@@ -26,14 +28,16 @@ export interface AccionInicio {
   permiso?: string;
   /** Enlace externo (videollamada): se abre tal cual. */
   externo?: boolean;
+  /** Función nueva en preparación (lib/funcionesNuevas.ts). */
+  nueva?: boolean;
 }
 
 export const TITULO_INICIO: Record<ModuloInicio, string> = {
-  logistica: "LOGISTICA",
+  logistica: "LOGISTICA Y ALMACEN",
   almacen: "ALMACEN",
   finanzas: "FINANZAS",
   produccion: "PRODUCCION",
-  ventas: "VENTAS",
+  ventas: "COMERCIAL",
   soporte: "SOPORTE",
 };
 
@@ -53,7 +57,7 @@ export const SALA_MODULO: Record<ModuloInicio, string> = {
   almacen: "Almacén",
   finanzas: "Finanzas",
   produccion: "Producción",
-  ventas: "Ventas",
+  ventas: "Comercial",
   soporte: "Soporte",
 };
 
@@ -66,39 +70,59 @@ const A = "/dashboard/almacen";
 const K = "/dashboard/contable";
 const P = "/dashboard/produccion";
 
-export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = {
+// Arquitectura de 4 módulos (Williams 2026-12-07): COMERCIAL (clave "ventas", ruta /ventas), LOGÍSTICA Y ALMACÉN
+// (clave "logistica"; Almacén vive dentro), PRODUCCIÓN y FINANZAS. Los grupos son los ítems aprobados y cada botón un
+// subítem. Una función tiene UN dueño: se quitaron los botones repetidos entre módulos (REQ, cotizaciones y OC son de
+// Logística; Finanzas paga; clientes y precios son de Comercial). El INICIO /almacen sigue igual para el rol almacen.
+// Las funciones nuevas en preparación (lib/funcionesNuevas.ts) se agregan al final de su grupo.
+const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = {
   logistica: [
     { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
     { slug: "crear-op", label: "Crear OP · lote mixto · Fase 1", grupo: EXP, destino: "/logistica/crear-op", fase: 1 },
+    { slug: "validar-stock", label: "Validar Stock y Acta de Entrega de Materiales · Fase 3", grupo: EXP, destino: LOTES, fase: 3 },
     { slug: "cotizacion-oc", label: "Cotización y OC del REQ · Fase 4", grupo: EXP, destino: LOTES, fase: 4 },
     { slug: "transporte", label: "Registrar Transporte · Fase 6", grupo: EXP, destino: LOTES, fase: 6 },
+    { slug: "acta-entrega-completa", label: "Recepción y Acta de Entrega Completa · Fase 7", grupo: EXP, destino: LOTES, fase: 7 },
 
-    { slug: "cotizaciones", label: "Cotizaciones", grupo: "Compras nacionales", destino: `${C}?tab=cotizaciones` },
-    { slug: "ordenes-oc-os", label: "Órdenes OC / OS", grupo: "Compras nacionales", destino: `${C}?tab=ordenes` },
-    { slug: "facturas-compra", label: "Facturas de compra", grupo: "Compras nacionales", destino: `${C}?tab=facturas` },
-    { slug: "antecedentes", label: "Antecedentes (REQ procesados)", grupo: "Compras nacionales", destino: `${C}?tab=antecedentes` },
-    { slug: "proveedores", label: "Proveedores Nacionales", grupo: "Compras nacionales", destino: "/logistica/proveedores" },
+    { slug: "nuevo-requerimiento", label: "Nuevo requerimiento", grupo: "Requerimientos", destino: `${A}?tab=nuevo` },
+    { slug: "requerimientos", label: "Requerimientos emitidos", grupo: "Requerimientos", destino: `${A}?tab=lista` },
+    { slug: "nuevos-req", label: "Requerimientos por revisar (aceptar, observar, rechazar)", grupo: "Requerimientos", destino: `${C}?tab=nuevos` },
+    { slug: "listas-proveedor", label: "Requerimientos por proveedor (listas)", grupo: "Requerimientos", destino: `${C}?tab=listas` },
+    { slug: "reqs-de-secocha", label: "REQ de Secocha (atender desde Arequipa)", grupo: "Requerimientos", destino: `${A}?tab=secocha` },
+    { slug: "antecedentes", label: "REQ procesados (antecedentes)", grupo: "Requerimientos", destino: `${C}?tab=antecedentes` },
 
-    { slug: "base-proveedores", label: "Base de proveedores", grupo: "Proveedores y clientes", destino: "/logistica/base-proveedores" },
-    { slug: "base-clientes", label: "Base de clientes", grupo: "Proveedores y clientes", destino: "/logistica/base-clientes" },
-    // Productos (trasladados desde Ventas, Williams 2026-12-01): Logística es su dueña
-    { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Productos", destino: "/logistica/catalogo-productos" },
-    { slug: "precios-venta", label: "Precios de venta", grupo: "Productos", destino: "/logistica/precios-venta" },
-    { slug: "solicitudes-productos", label: "Solicitudes de productos", grupo: "Productos", destino: "/logistica/solicitudes-productos" },
-    { slug: "categorias-productos", label: "Categorías de productos", grupo: "Productos", destino: "/logistica/categorias-productos" },
+    { slug: "base-proveedores", label: "Base de proveedores", grupo: "Proveedores y compras", destino: "/logistica/base-proveedores" },
+    { slug: "cotizaciones", label: "Cotizaciones de proveedores", grupo: "Proveedores y compras", destino: `${C}?tab=cotizaciones` },
+    { slug: "ordenes-oc-os", label: "Órdenes de compra y servicio (la OC es la solicitud de pago)", grupo: "Proveedores y compras", destino: `${C}?tab=ordenes` },
+    { slug: "solicitud-pago", label: "Estado de pago de mis OC (Finanzas)", grupo: "Proveedores y compras", destino: "/logistica/pagos-oc" },
+    { slug: "facturas-compra", label: "Facturas de compra", grupo: "Proveedores y compras", destino: `${C}?tab=facturas` },
+    { slug: "solicitudes-productos", label: "Solicitudes de productos nuevos (de Comercial)", grupo: "Proveedores y compras", destino: "/logistica/solicitudes-productos" },
 
-    { slug: "agencias", label: "Agencias (Marvisur · Grael · Shalom)", grupo: "Transporte", destino: "/logistica/agencias" },
-    { slug: "cotizar-flete", label: "Cotizar Flete", grupo: "Transporte", destino: "/logistica/cotizar-flete" },
-    { slug: "guia-sunat", label: "Guía SUNAT", grupo: "Transporte", destino: "/logistica/guia-sunat" },
-    { slug: "guia-remision", label: "Emitir Guía de Remisión (Órdenes de despacho)", grupo: "Transporte", destino: `${A}?tab=despacho`, requiere: "canEmitGuia" },
-    { slug: "transferencias", label: "Transferencias Planta ↔ Sucursal", grupo: "Transporte", destino: "/logistica/transferencias" },
+    { slug: "cotizar-flete", label: "Cotizar flete", grupo: "Transporte y flete", destino: "/logistica/cotizar-flete" },
+    { slug: "agencias", label: "Agencias (Marvisur · Grael · Shalom)", grupo: "Transporte y flete", destino: "/logistica/agencias" },
+    { slug: "guia-sunat", label: "Guía SUNAT de transportista", grupo: "Transporte y flete", destino: "/logistica/guia-sunat" },
 
-    { slug: "infraestructura", label: "Infraestructura Planta", grupo: "Seguimiento", destino: "/logistica/infraestructura" },
-    { slug: "historial", label: "Historial General", grupo: "Seguimiento", destino: "/logistica/historial" },
+    { slug: "recepcion", label: "Recepción MP (Ingresos · V°B° de guía)", grupo: "Ingresos y stock", destino: `${A}?tab=ingresos` },
+    { slug: "stock", label: "Stock y Kardex", grupo: "Ingresos y stock", destino: `${A}?tab=stock` },
+    { slug: "stock-minimo", label: "Stock mínimo y alertas (reposición)", grupo: "Ingresos y stock", destino: "/almacen/stock-minimo" },
+    { slug: "ingresar-equipo", label: "Ingresar equipo de producción (modelo, N° serie, V°B° QC)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos&nuevo=1` },
+    { slug: "equipos-produccion", label: "Equipos de producción (terminados)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos` },
+    { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Ingresos y stock", destino: "/logistica/catalogo-productos" },
+    { slug: "categorias-productos", label: "Categorías de productos", grupo: "Ingresos y stock", destino: "/logistica/categorias-productos" },
+
+    { slug: "ordenes-despacho", label: "Órdenes de despacho de Comercial (envío y guía)", grupo: "Despacho y traslados", destino: `${A}?tab=despacho` },
+    { slug: "transferencias", label: "Transferencias Planta ↔ Secocha", grupo: "Despacho y traslados", destino: "/logistica/transferencias" },
+
+    { slug: "guias-transporte", label: "Guías de transporte de compras (fuera de Arequipa)", grupo: "Seguimiento", destino: "/logistica/guias-transporte" },
     { slug: "detalle", label: "Panel Logística (detalle)", grupo: "Seguimiento", destino: "/logistica/detalle" },
+    { slug: "panel-almacen", label: "Panel Almacén (ubicaciones, movimientos, PT)", grupo: "Seguimiento", destino: "/almacen/panel" },
+    { slug: "historial", label: "Historial General", grupo: "Seguimiento", destino: "/logistica/historial" },
+    { slug: "infraestructura", label: "Infraestructura Planta", grupo: "Seguimiento", destino: "/logistica/infraestructura" },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
+  // ALMACÉN (INICIO /almacen): sigue disponible para el rol almacen; sus funciones también están en Logística y Almacén
   almacen: [
     { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
     { slug: "validar-stock", label: "Validar Stock y Acta de Entrega de Materiales · Fase 3", grupo: EXP, destino: LOTES, fase: 3 },
@@ -113,34 +137,28 @@ export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionIni
     { slug: "ingresar-equipo", label: "Ingresar equipo de producción (modelo, N° serie, V°B° QC)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos&nuevo=1` },
     { slug: "equipos-produccion", label: "Equipos de producción (terminados)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos` },
     { slug: "stock", label: "Stock y Kardex", grupo: "Ingresos y stock", destino: `${A}?tab=stock` },
-    // Catálogo de Productos: vive en Logística; Almacén lo ve (Williams 2026-12-01)
+    { slug: "stock-minimo", label: "Stock mínimo y alertas (reposición)", grupo: "Ingresos y stock", destino: "/almacen/stock-minimo" },
     { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Ingresos y stock", destino: "/logistica/catalogo-productos" },
 
-    { slug: "ordenes-despacho", label: "Órdenes de despacho (Guía de Remisión)", grupo: "Despacho", destino: `${A}?tab=despacho` },
-    { slug: "transferencias", label: "Transferencias Planta ↔ Sucursal", grupo: "Despacho", destino: "/logistica/transferencias" },
+    { slug: "ordenes-despacho", label: "Órdenes de despacho (Guía de Remisión)", grupo: "Despacho y traslados", destino: `${A}?tab=despacho` },
+    { slug: "transferencias", label: "Transferencias Planta ↔ Secocha", grupo: "Despacho y traslados", destino: "/logistica/transferencias" },
 
     { slug: "panel", label: "Panel Almacén (ubicaciones, movimientos, PT)", grupo: "Seguimiento", destino: "/almacen/panel" },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
+  // FINANZAS: paga (solo con OC), lleva la contabilidad, la cobranza, la planilla y los impuestos. Ya no revisa REQ ni
+  // cotiza: eso es de Logística (Williams 2026-12-07: "la solicitud de pago es la orden de compra").
   finanzas: [
     { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
     { slug: "pago-bancarizacion", label: "Pagar OC y Bancarización · Fase 5", grupo: EXP, destino: LOTES, fase: 5 },
 
-    { slug: "nuevos-req", label: "NUEVOS REQ (Almacén por revisar)", grupo: "Tesorería", destino: `${C}?tab=nuevos` },
-    { slug: "registrar-gasto", label: "Registrar gasto (Cajas)", grupo: "Tesorería", destino: `${C}?tab=registrar` },
-    { slug: "cotizaciones", label: "Cotizaciones", grupo: "Tesorería", destino: `${C}?tab=cotizaciones` },
-    { slug: "ordenes-oc-os", label: "Órdenes OC / OS (bancarizar voucher)", grupo: "Tesorería", destino: `${C}?tab=ordenes` },
-    { slug: "facturas", label: "Facturas · Pagar proveedor (CxP)", grupo: "Tesorería", destino: `${C}?tab=facturas` },
-    { slug: "declaraciones", label: "Declaraciones juradas", grupo: "Tesorería", destino: `${C}?tab=declaraciones` },
-    { slug: "antecedentes", label: "Antecedentes (REQ procesados)", grupo: "Tesorería", destino: `${C}?tab=antecedentes` },
-    { slug: "validar-costos-produccion", label: "Validar costos de producción", grupo: "Tesorería", destino: "/finanzas/costos-produccion" },
-
-    { slug: "planilla", label: "Planilla periodo", grupo: "Planilla", destino: `${C}?tab=planilla&sub=planilla` },
-    { slug: "trabajadores", label: "Trabajadores", grupo: "Planilla", destino: `${C}?tab=planilla&sub=trabajadores` },
-    { slug: "contratistas", label: "Contratistas", grupo: "Planilla", destino: `${C}?tab=planilla&sub=contratistas` },
-    { slug: "historial-planilla", label: "Historial de planilla (boletas)", grupo: "Planilla", destino: `${C}?tab=planilla&sub=historial` },
-    { slug: "adelantos", label: "Adelantos", grupo: "Planilla", destino: "/dashboard/planilla/adelantos" },
+    { slug: "solicitudes-pago", label: "Solicitudes de pago (OC de Logística por pagar)", grupo: "Pagos", destino: "/finanzas/pagos-oc" },
+    { slug: "programacion-pagos", label: "Programación de pagos (calendario de OC por pagar)", grupo: "Pagos", destino: "/finanzas/programacion-pagos" },
+    { slug: "ordenes-oc-os", label: "Pagar OC / OS (bancarizar voucher)", grupo: "Pagos", destino: `${C}?tab=ordenes` },
+    { slug: "facturas", label: "Facturas · Pagar proveedor (CxP)", grupo: "Pagos", destino: `${C}?tab=facturas` },
+    { slug: "registrar-gasto", label: "Registrar gasto (Cajas)", grupo: "Pagos", destino: `${C}?tab=registrar` },
 
     { slug: "libro-diario", label: "Libro Diario", grupo: "Contabilidad", destino: `${K}?tab=diario`, requiere: "canViewFacturas" },
     { slug: "libro-mayor", label: "Libro Mayor", grupo: "Contabilidad", destino: `${K}?tab=mayor`, requiere: "canViewFacturas" },
@@ -150,46 +168,93 @@ export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionIni
     { slug: "ratios", label: "Ratios financieros", grupo: "Contabilidad", destino: `${K}?tab=ratios`, requiere: "canViewFacturas" },
     { slug: "estados-cuenta", label: "Estados de cuenta", grupo: "Contabilidad", destino: `${K}?tab=estados`, requiere: "canViewFacturas" },
     { slug: "activos", label: "Activos de la empresa (entrega, mantenimiento, depreciación)", grupo: "Contabilidad", destino: `${K}?tab=activos` },
-    { slug: "facturas-emitidas", label: "Facturas emitidas (Registro de Ventas)", grupo: "Contabilidad", destino: `${V}?tab=comprobantes`, requiere: "canViewFacturas" },
-    { slug: "cuentas-por-cobrar", label: "Cuentas por cobrar", grupo: "Contabilidad", destino: `${V}?tab=cobrar` },
+    { slug: "validar-costos-produccion", label: "Validar costos de producción", grupo: "Contabilidad", destino: "/finanzas/costos-produccion" },
+
+    { slug: "cuentas-por-cobrar", label: "Cuentas por cobrar", grupo: "Cuentas por cobrar", destino: `${V}?tab=cobrar` },
+    { slug: "facturas-emitidas", label: "Facturas emitidas (Registro de Ventas)", grupo: "Cuentas por cobrar", destino: `${V}?tab=comprobantes`, requiere: "canViewFacturas" },
+
+    { slug: "planilla", label: "Planilla periodo", grupo: "Planilla y personal", destino: `${C}?tab=planilla&sub=planilla` },
+    { slug: "trabajadores", label: "Trabajadores", grupo: "Planilla y personal", destino: `${C}?tab=planilla&sub=trabajadores` },
+    { slug: "contratistas", label: "Contratistas", grupo: "Planilla y personal", destino: `${C}?tab=planilla&sub=contratistas` },
+    { slug: "historial-planilla", label: "Historial de planilla (boletas)", grupo: "Planilla y personal", destino: `${C}?tab=planilla&sub=historial` },
+    { slug: "adelantos", label: "Adelantos", grupo: "Planilla y personal", destino: "/dashboard/planilla/adelantos" },
+
+    { slug: "declaraciones", label: "Declaraciones juradas", grupo: "Impuestos y declaraciones", destino: `${C}?tab=declaraciones` },
 
     { slug: "panel", label: "Panel Finanzas (CxC, CxP, IGV, cajas, costeo)", grupo: "Seguimiento", destino: "/finanzas/panel" },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
-  // VENTAS (módulo propio, Williams 2026-11-16; antes era el grupo "Ventas" de Logística): pedidos, facturación,
-  // cobranza, clientes y catálogo. No participa del flujo 26W de fabricación.
+  // COMERCIAL (clave "ventas", ruta /ventas): clientes, precios, pedidos, facturación, cobranza y nuevos equipos.
+  // No participa del flujo 26W de fabricación. Emite la orden de despacho que Logística envía.
   ventas: [
-    { slug: "notas-pedido", label: "Notas de pedido (cotizar cliente)", grupo: "Pedidos", destino: `${V}?tab=notas` },
-    { slug: "requerimientos-secocha", label: "Requerimientos de Secocha", grupo: "Pedidos", destino: `${V}?tab=secocha` },
-    { slug: "despachos", label: "Despachos (seguimiento)", grupo: "Pedidos", destino: `${V}?tab=despachos` },
+    { slug: "clientes", label: "Clientes (ventas)", grupo: "Clientes y seguimiento", destino: `${V}?tab=clientes` },
+    { slug: "base-clientes", label: "Base de clientes (contactos, RUC, asesor)", grupo: "Clientes y seguimiento", destino: "/logistica/base-clientes" },
+    { slug: "crm", label: "Pipeline de oportunidades (CRM)", grupo: "Clientes y seguimiento", destino: "/erp/crm" },
+    { slug: "competencia", label: "Competencia y precios de mercado", grupo: "Clientes y seguimiento", destino: "/erp/competencia" },
+    { slug: "whatsapp", label: "WhatsApp comercial (campañas y ofertas)", grupo: "Clientes y seguimiento", destino: "/erp/whatsapp" },
+
+    { slug: "precios-venta", label: "Precios de venta (con IGV, por tipo de cliente)", grupo: "Precios y cotización", destino: "/logistica/precios-venta" },
+    { slug: "precios-compra", label: "Precios de compra con flete (costo puesto en Arequipa)", grupo: "Precios y cotización", destino: "/ventas/precios-compra" },
+    { slug: "notas-pedido", label: "Cotización y Nota de pedido", grupo: "Pedidos y despacho", destino: `${V}?tab=notas` },
+    { slug: "despachos", label: "Órdenes de despacho (seguimiento)", grupo: "Pedidos y despacho", destino: `${V}?tab=despachos` },
+    { slug: "requerimientos-secocha", label: "Requerimientos de Secocha", grupo: "Pedidos y despacho", destino: `${V}?tab=secocha` },
 
     { slug: "comprobantes", label: "Emitir Factura / Boleta (Comprobantes)", grupo: "Facturación y cobranza", destino: `${V}?tab=comprobantes`, requiere: "canEmitFactura" },
     { slug: "guias-remision", label: "Guías de Remisión", grupo: "Facturación y cobranza", destino: `${V}?tab=guias`, requiere: "canEmitFactura" },
     { slug: "cuentas-por-cobrar", label: "Cuentas por cobrar", grupo: "Facturación y cobranza", destino: `${V}?tab=cobrar` },
-    { slug: "configuracion-ventas", label: "Configuración (condiciones de pago)", grupo: "Facturación y cobranza", destino: `${V}?tab=condiciones` },
+    { slug: "configuracion-ventas", label: "Condiciones de pago", grupo: "Facturación y cobranza", destino: `${V}?tab=condiciones` },
 
-    { slug: "clientes", label: "Clientes", grupo: "Clientes y productos", destino: `${V}?tab=clientes` },
+    { slug: "solicitar-producto", label: "Solicitar producto nuevo a Logística", grupo: "Nuevos equipos y productos", destino: "/logistica/solicitudes-productos" },
+    { slug: "catalogo-productos", label: "Catálogo de productos (consulta)", grupo: "Nuevos equipos y productos", destino: "/logistica/catalogo-productos" },
+    { slug: "fichas-tecnicas", label: "Fichas técnicas de equipos", grupo: "Nuevos equipos y productos", destino: "/erp/fichas" },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
-  // PRODUCCION (permisos limitados, Williams 2026-10-30): no emite OP (solo Logística), no ve Finanzas ni Gerencia;
-  // en Almacén solo entrega PT. Solo Panel, sus OPs, Control de calidad y Entregar PT (Fase 8), más su flujo 26W.
+  // PRODUCCION (permisos limitados, Williams 2026-10-30): no emite OP (solo Logística), no ve Finanzas ni Gerencia.
   produccion: [
     { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
     { slug: "aceptar-op", label: "Aceptar OP y Solicitud de Materiales · Fase 2", grupo: EXP, destino: LOTES, fase: 2 },
-    { slug: "reportar-avance", label: "Reportar avance y horas máquina", grupo: EXP, destino: LOTES },
-    { slug: "cierre-pt", label: "N° de serie, QC y Acta de Entrega PT · Fase 8", grupo: EXP, destino: LOTES, fase: 8 },
+    { slug: "cierre-pt", label: "N° de serie, QC y entrega de PT a Almacén · Fase 8", grupo: EXP, destino: LOTES, fase: 8 },
 
-    { slug: "panel", label: "Panel Producción (OT, estaciones, consumo)", grupo: "Producción", destino: "/produccion/panel" },
-    { slug: "ordenes", label: "Mis OPs asignadas", grupo: "Producción", destino: P },
-    { slug: "calidad", label: "Control de calidad (QC con firma)", grupo: "Producción", destino: `${P}?estado=EN_FABRICACION` },
-    { slug: "entregar-pt", label: "Entregar PT a Almacén (chasis y serie de motor)", grupo: "Producción", destino: LOTES, fase: 8 },
+    { slug: "ordenes", label: "Mis OPs asignadas", grupo: "Órdenes y expedientes", destino: P },
+    { slug: "programacion-produccion", label: "Programación de producción (prioridad y fecha comprometida)", grupo: "Órdenes y expedientes", destino: "/produccion/programacion" },
+    { slug: "reportar-avance", label: "Reportar avance y horas máquina", grupo: "Tiempos y avance", destino: LOTES },
+    { slug: "panel", label: "Panel Producción (OT, estaciones, consumo)", grupo: "Tiempos y avance", destino: "/produccion/panel" },
+    { slug: "tiempo-estandar", label: "Tiempo estándar vs real", grupo: "Tiempos y avance", destino: "/produccion/tiempos" },
     // Costo de Producción (Williams 2026-11-17): hoja de costo auditada por equipo (tablas production_*)
-    { slug: "costo-produccion", label: "Costo de Producción (hoja auditada por equipo)", grupo: "Producción", destino: "/produccion/costos" },
+    { slug: "costo-produccion", label: "Costo de Producción (hoja auditada por equipo)", grupo: "Costos", destino: "/produccion/costos" },
+    { slug: "merma-retrabajo", label: "Merma y retrabajo", grupo: "Costos", destino: "/produccion/merma" },
+    { slug: "calidad", label: "Control de calidad (QC con firma)", grupo: "Calidad", destino: `${P}?estado=EN_FABRICACION` },
 
+    { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
+};
+
+/** Botón de una función nueva en preparación (abre su ficha en /funciones-nuevas/{slug}). */
+const accionNueva = (f: FuncionNueva): AccionInicio =>
+  f.destino
+    ? { slug: f.slug, label: f.titulo, grupo: f.grupo, destino: f.destino }
+    : { slug: f.slug, label: `${f.titulo} · en preparación`, grupo: f.grupo, destino: `/funciones-nuevas/${f.slug}`, nueva: true };
+
+/** Las funciones nuevas van al final de su grupo, antes de Documentos. */
+function conNuevas(modulo: Exclude<ModuloInicio, "soporte">, base: AccionInicio[]): AccionInicio[] {
+  const nuevas = FUNCIONES_NUEVAS.filter((f) => f.modulo === modulo);
+  if (!nuevas.length) return base;
+  const grupos = [...new Set([...base.map((a) => a.grupo), ...nuevas.map((f) => f.grupo)])].filter((g) => g !== "Documentos");
+  const enGrupo = (g: string) => [...base.filter((a) => a.grupo === g), ...nuevas.filter((f) => f.grupo === g).map(accionNueva)];
+  return [...grupos.flatMap(enGrupo), ...base.filter((a) => a.grupo === "Documentos")];
+}
+
+export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = {
+  logistica: conNuevas("logistica", ACCIONES_BASE.logistica),
+  almacen: ACCIONES_BASE.almacen,
+  finanzas: conNuevas("finanzas", ACCIONES_BASE.finanzas),
+  ventas: conNuevas("ventas", ACCIONES_BASE.ventas),
+  produccion: conNuevas("produccion", ACCIONES_BASE.produccion),
 };
 
 /** SOPORTE: funciones globales (los INICIO de cada módulo van en el acceso rápido a los módulos, arriba del INICIO). */
@@ -197,11 +262,14 @@ export const ACCIONES_SOPORTE: AccionInicio[] = [
   { slug: "gerencia", label: "Dashboard Gerencia", grupo: "Módulos", destino: "/gerencia" },
   { slug: "secocha", label: "Secocha (sucursal)", grupo: "Módulos", destino: "/secocha" },
   { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
+  // Usuarios primero (Williams 2026-12-07: "no se ven las funciones de soporte, por ejemplo crear usuario")
+  { slug: "accesos", label: "Usuarios y accesos: crear usuario, área asignada, suspender o cesar", grupo: "Soporte", destino: "/dashboard/accesos" },
   { slug: "resumen", label: "Dashboard general (resumen)", grupo: "Soporte", destino: "/dashboard?vista=resumen" },
-  { slug: "creador", label: "Creador (usuarios, asistencia)", grupo: "Soporte", destino: "/dashboard/creador" },
+  { slug: "creador", label: "Creador: edición manual de asistencia", grupo: "Soporte", destino: "/dashboard/creador" },
+  { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
   { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   { slug: "conflictos", label: "Conflictos de sincronización (apps sin señal)", grupo: "Soporte", destino: "/soporte/conflictos" },
-  { slug: "accesos", label: "Accesos al sistema (cuentas por persona)", grupo: "Soporte", destino: "/dashboard/accesos" },
+
 ];
 
 export const accionesDe = (modulo: ModuloInicio): AccionInicio[] => (modulo === "soporte" ? ACCIONES_SOPORTE : ACCIONES_INICIO[modulo]);

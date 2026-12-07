@@ -25,8 +25,10 @@ import {
   Users,
   X,
   Zap,
+  ArrowLeftRight,
   type LucideIcon,
 } from "lucide-react";
+import { esSoporteReal } from "@/lib/permisosPlanta";
 import { GRUPO_EXPEDIENTE, RUTA_INICIO, TITULO_INICIO, accionesPermitidas, urlBoton, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
 import { puedeVer, type Sesion } from "@/lib/auth";
 import { enSucursal } from "@/lib/storage";
@@ -56,6 +58,27 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   "Clientes y productos": Contact,
   "Proveedores y clientes": BookUser,
   Producción: Factory,
+  // Grupos de la arquitectura de 4 módulos (2026-12-07)
+  "Proveedores y compras": ShoppingCart,
+  "Transporte y flete": Truck,
+  "Despacho y traslados": PackageCheck,
+  Pagos: Landmark,
+  "Cuentas por cobrar": Receipt,
+  "Planilla y personal": Users,
+  "Impuestos y declaraciones": BookOpen,
+  "Presupuesto y control": BarChart3,
+  "Clientes y seguimiento": Contact,
+  "Precios y cotización": Receipt,
+  "Pedidos y despacho": ClipboardList,
+  "Nuevos equipos y productos": Boxes,
+  "Mano de obra de planta": Users,
+  "Órdenes y expedientes": FolderKanban,
+  "Tiempos y avance": Activity,
+  Costos: Landmark,
+  Calidad: PackageCheck,
+  "Máquinas y mantenimiento": Settings,
+  "Documentos técnicos": BookOpen,
+  "Puente entre módulos": ArrowLeftRight,
   Módulos: LayoutGrid,
   Soporte: Settings,
 };
@@ -83,20 +106,25 @@ const agrupar = (acciones: AccionInicio[]): [string, AccionInicio[]][] => {
 
 /**
  * Secocha (Williams 2026-11-17): la barra derecha es el menú. Un ícono por módulo (Ventas, Logística, ADM Secocha,
- * Planilla, Almacén, Producción, Dashboard); al tocarlo se abren sus funciones con los grupos como subtítulos.
+ * Planilla, Producción, Dashboard; Almacén va dentro de Logística); al tocarlo se abren sus funciones con los grupos como subtítulos.
  */
 function seccionesSecocha(sesion: Sesion): Seccion[] {
   const de = (m: ModuloInicio) => agrupar(accionesPermitidas(sesion, m));
   const finanzas = de("finanzas");
   const lista: Seccion[] = [
-    { id: "ventas", label: "Ventas", icono: Receipt, modulo: "ventas", grupos: de("ventas") },
-    { id: "logistica", label: "Logística", icono: Truck, modulo: "logistica", grupos: de("logistica") },
+    { id: "ventas", label: "Comercial", icono: Receipt, modulo: "ventas", grupos: de("ventas") },
+    // Logística y Almacén (2026-12-07): las funciones de Almacén ya están dentro de Logística, sin sección aparte
+    { id: "logistica", label: "Logística y Almacén", icono: Truck, modulo: "logistica", grupos: de("logistica") },
     // En Secocha la Tesorería se llama ADM Secocha (Williams 2026-11-22)
-    { id: "tesoreria", label: "ADM Secocha", icono: Landmark, modulo: "finanzas", grupos: finanzas.filter(([g]) => g !== "Planilla") },
-    { id: "planilla", label: "Planilla", icono: Users, modulo: "finanzas", grupos: finanzas.filter(([g]) => g === "Planilla") },
-    { id: "almacen", label: "Almacén", icono: Boxes, modulo: "almacen", grupos: de("almacen") },
+    { id: "tesoreria", label: "ADM Secocha", icono: Landmark, modulo: "finanzas", grupos: finanzas.filter(([g]) => g !== "Planilla y personal") },
+    { id: "planilla", label: "Planilla", icono: Users, modulo: "finanzas", grupos: finanzas.filter(([g]) => g === "Planilla y personal") },
   ];
   const secciones = lista.filter((x) => x.grupos.length > 0);
+  // SOPORTE en modo Secocha conserva sus funciones (usuarios y accesos, creador, puente…)
+  if (esSoporteReal(sesion)) {
+    const soporte = de("soporte");
+    if (soporte.length > 0) secciones.push({ id: "soporte", label: "Soporte", icono: Settings, modulo: "soporte", grupos: soporte });
+  }
   if (puedeVer(sesion, "/gerencia")) secciones.push({ id: "dashboard", label: "Dashboard", icono: BarChart3, modulo: "soporte", grupos: [], href: "/gerencia" });
   return secciones;
 }

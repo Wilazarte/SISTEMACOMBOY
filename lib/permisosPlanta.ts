@@ -111,9 +111,9 @@ export const RUTA_MUNDO_VENTAS = "/mundo-ventas";
 /** Cómo se muestra cada perfil en el encabezado: avatar = 2 primeras letras de `label`. */
 export const ETIQUETA_PERFIL: Record<PerfilPlanta, { label: string; titulo: string; badge?: string }> = {
   soporte: { label: "SOPORTE", titulo: "SOPORTE (Dueño) · acceso a todos los módulos", badge: "Soporte Dueño" },
-  logistica: { label: "LOGISTICA", titulo: "Logística · compras, transporte y OP" },
-  ventas: { label: "VENTAS", titulo: "Ventas · pedidos, facturación y cobranza" },
-  almacen: { label: "ALMACEN", titulo: "Almacén · acceso solo a su módulo" },
+  logistica: { label: "LOGISTICA", titulo: "Logística y Almacén · compras, transporte, stock y OP" },
+  ventas: { label: "COMERCIAL", titulo: "Comercial · ventas, precios, clientes y cobranza" },
+  almacen: { label: "ALMACEN", titulo: "Almacén · dentro del módulo Logística" },
   finanzas: { label: "FINANZAS", titulo: "Finanzas · acceso solo a su módulo" },
   produccion: { label: "PRODUCCION", titulo: "Producción · acceso solo a su módulo" },
   gerencia: { label: "GERENCIA", titulo: "Gerencia · visor general (solo lectura)", badge: "Visor General" },
@@ -122,7 +122,8 @@ export const ETIQUETA_PERFIL: Record<PerfilPlanta, { label: string; titulo: stri
 /** Home de cada perfil de la planta (solo SOPORTE entra a todas). */
 export const HOME_PERFIL: Record<Exclude<PerfilPlanta, "soporte">, string> = {
   logistica: "/logistica",
-  almacen: "/almacen",
+  // Almacén es parte de Logística (Williams 2026-12-07): entra al INICIO de Logística y Almacén; /almacen sigue abierto
+  almacen: "/logistica",
   finanzas: "/finanzas",
   produccion: "/produccion",
   ventas: "/ventas",
@@ -130,7 +131,9 @@ export const HOME_PERFIL: Record<Exclude<PerfilPlanta, "soporte">, string> = {
 };
 
 /** Home de la planta a la que pertenece una ruta (/logistica/agencias → /logistica). */
-export const homePlantaDe = (ruta: string): string | undefined =>
-  Object.values(HOME_PERFIL).find((h) => ruta === h || ruta.startsWith(`${h}/`));
+/** Todas las homes de la planta. /almacen sigue siendo una home (INICIO Almacén) aunque Almacén entre por Logística. */
+const HOMES_PLANTA = [...new Set([...Object.values(HOME_PERFIL), "/almacen"])];
+
+export const homePlantaDe = (ruta: string): string | undefined => HOMES_PLANTA.find((h) => ruta === h || ruta.startsWith(`${h}/`));
 
 export const RUTA_NO_AUTORIZADO = "/no-autorizado";

@@ -9,7 +9,7 @@ import { FirmaPad } from "@/components/FirmaPad";
 import { ArchivoImg } from "@/components/ArchivoRef";
 import { useEditar } from "@/lib/hooks/useEditar";
 import { SEDES_STOCK as SEDES } from "@/lib/empresa";
-import { pdfGuiaRemision, pdfOrdenDespacho, pdfOrdenTraslado } from "@/lib/pdf";
+import { pdfActaEntregaVenta, pdfGuiaRemision, pdfOrdenDespacho, pdfOrdenTraslado } from "@/lib/pdf";
 import { useSedeSecocha } from "@/lib/sedes";
 import { crearTraslado, type Traslado } from "@/lib/sucursal";
 import { KEYS, MAX_ARCHIVO, abrirArchivo, subirBaucher, fechaPE, puede, r2, soles, stockDisponible, transferirStock, useRol, useStore } from "@/lib/storage";
@@ -340,6 +340,11 @@ function DetalleOD({ od, habilitado, onClose }: { od: OrdenDespacho; habilitado:
             <Button size="sm" variant="secondary" onClick={() => pdfOrdenDespacho(od)}>
               <FileText size={14} /> PDF
             </Button>
+            {(estadoOD(od) === "PEDIDO_ENTREGADO" || estadoOD(od) === "DEJADO_EN_AGENCIA") && (
+              <Button size="sm" variant="secondary" onClick={() => pdfActaEntregaVenta(od)}>
+                <FileText size={14} /> Acta de entrega
+              </Button>
+            )}
           </span>
         </div>
 

@@ -9,7 +9,7 @@
 
 import { EMPRESA } from "./empresa";
 import { getSesion } from "./auth";
-import { ErpError, KEYS, escribir, getProcesados, getProveedores } from "./storage";
+import { ErpError, KEYS, escribir, getProcesados, getProveedores, personaActual } from "./storage";
 import { celularWhatsApp, vende } from "./listasProveedor";
 import { sugerirProveedor, type ResumenProducto } from "./analisisPrecios";
 import type { ItemReq, Proveedor, Requerimiento, Rol, SolicitudCotizacionReq } from "./types";
@@ -79,7 +79,7 @@ export function registrarSolicitudReq(reqId: string, prov: Proveedor, asesor: st
   const nuevo: Requerimiento = {
     ...req,
     solicitudesCotizacion: [...(req.solicitudesCotizacion ?? []), sol],
-    historial: [...req.historial, { fecha: sol.fecha, accion: "Cotización solicitada por WhatsApp", usuario: rol, detalle: `${prov.razonSocial}${sol.asesor ? ` (${sol.asesor})` : ""} · ${productos.length} producto(s) · ${sol.usuario}` }],
+    historial: [...req.historial, { fecha: sol.fecha, accion: "Cotización solicitada por WhatsApp", usuario: rol, ...personaActual(), detalle: `${prov.razonSocial}${sol.asesor ? ` (${sol.asesor})` : ""} · ${productos.length} producto(s) · ${sol.usuario}` }],
   };
   escribir(KEYS.REQS_PROCESADOS, lista.map((r) => (r.id === reqId ? nuevo : r)));
 }

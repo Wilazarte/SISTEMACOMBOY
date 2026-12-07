@@ -21,6 +21,7 @@ import { getOrdenesProduccion, type OrdenProduccion } from "./produccion";
 import { consumosDeChasis } from "./inventario";
 import { codigoDesdeNumero } from "./utils/codigos";
 import type { DocRef } from "@/components/doc-viewer";
+import { responsableDe } from "./quien";
 import type { Compra, ComprobanteVenta, EventoHistorial, Factura, NotaPedido, OrdenCompra, OrdenDespacho, OrdenServicio, Requerimiento } from "./types";
 
 export type TipoProceso = "COMPRA" | "SERVICIO" | "VENTA" | "PRODUCCION" | "GASTO" | "COMPRA_STOCK";
@@ -86,7 +87,7 @@ export interface HistoriaProceso {
 // ------------------------------------------------------------------ utilidades
 const up = (s?: string | null) => (s ?? "").trim().toUpperCase();
 const ultimo = (h?: EventoHistorial[]) => (h?.length ? h[h.length - 1] : undefined);
-const quien = (h?: EventoHistorial[]) => (h?.[0]?.usuario as string | undefined) ?? undefined;
+const quien = (h?: EventoHistorial[]) => responsableDe(h?.[0]);
 const conAccion = (h: EventoHistorial[] | undefined, re: RegExp) => h?.find((e) => re.test(`${e.accion} ${e.detalle ?? ""}`));
 const pdfDe =
   <T>(fn: (m: typeof import("./pdf")) => (x: T) => void, x: T) =>
@@ -333,7 +334,7 @@ function historiaReq(r: Requerimiento): HistoriaProceso {
         codigo: o.numero,
         fecha: e?.fecha,
         estado: "INGRESADO",
-        responsable: e?.usuario,
+        responsable: responsableDe(e),
         detalle: e?.detalle ?? "Ingreso registrado",
         hecho: true,
         adjuntos: [],
@@ -377,7 +378,7 @@ function historiaReq(r: Requerimiento): HistoriaProceso {
         codigo: o.numero,
         fecha: e?.fecha,
         estado: "APROBADA",
-        responsable: o.aprobadoPor ?? e?.usuario,
+        responsable: o.aprobadoPor ?? responsableDe(e),
         detalle: e?.detalle ?? "Aprobada por Gerencia",
         hecho: true,
         adjuntos: [],
@@ -485,7 +486,7 @@ function docsDespacho(od: OrdenDespacho): DocHistoria[] {
       codigo,
       fecha: e?.fecha ?? od.actualizado,
       estado: est,
-      responsable: od.atendidoPor ?? e?.usuario,
+      responsable: od.atendidoPor ?? responsableDe(e),
       detalle: est === "DEJADO_EN_AGENCIA" ? `${od.agenciaNombre ?? "Agencia"} · guía ${od.guiaNro || "-"}` : `Recibió ${od.recibidoPor || od.encargadoNombre || od.cliente}`,
       hecho: true,
       adjuntos: adj,
@@ -500,7 +501,7 @@ function docsDespacho(od: OrdenDespacho): DocHistoria[] {
       codigo,
       fecha: e?.fecha,
       estado: est,
-      responsable: od.atendidoPor ?? e?.usuario,
+      responsable: od.atendidoPor ?? responsableDe(e),
       detalle: "Almacén alistó el pedido",
       hecho: true,
       adjuntos: [],
@@ -538,7 +539,7 @@ function historiaNP(np: NotaPedido): HistoriaProceso {
       codigo: np.numero,
       fecha: e?.fecha ?? np.fecha,
       estado: "APROBADA",
-      responsable: e?.usuario,
+      responsable: responsableDe(e),
       detalle: e?.detalle ?? "Nota de pedido aprobada",
       hecho: true,
       adjuntos: [],

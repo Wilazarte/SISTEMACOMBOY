@@ -23,12 +23,12 @@ export type ModuloPlanta = "logistica" | "almacen" | "finanzas" | "produccion" |
 
 /** `home`: página de inicio del módulo. `trabajo`: el módulo de siempre (se abre desde la tarjeta del módulo actual). */
 export const MODULOS_PLANTA: { id: ModuloPlanta; titulo: string; home: string; trabajo: string; icono: (grande: boolean) => ReactNode }[] = [
-  { id: "logistica", titulo: "Logística", home: "/logistica", trabajo: "/logistica/detalle", icono: (g) => <Truck size={g ? 40 : 56} strokeWidth={1.8} /> },
-  { id: "almacen", titulo: "Almacén", home: "/almacen", trabajo: "/dashboard/almacen", icono: (g) => <Package size={g ? 40 : 56} strokeWidth={1.6} /> },
-  { id: "finanzas", titulo: "Finanzas", home: "/finanzas", trabajo: "/dashboard/compras", icono: (g) => <CircleDollarSign size={g ? 40 : 56} strokeWidth={1.6} /> },
+  // Arquitectura de 4 módulos (Williams 2026-12-07): Comercial, Logística (con Almacén dentro), Producción y Finanzas.
+  // El INICIO /almacen sigue abierto, pero sus funciones están en Logística y Almacén.
+  { id: "ventas", titulo: "Comercial", home: "/ventas", trabajo: "/dashboard/ventas", icono: (g) => <Receipt size={g ? 40 : 56} strokeWidth={1.6} /> },
+  { id: "logistica", titulo: "Logística y Almacén", home: "/logistica", trabajo: "/logistica/detalle", icono: (g) => <Truck size={g ? 40 : 56} strokeWidth={1.8} /> },
   { id: "produccion", titulo: "Producción", home: "/produccion", trabajo: "/dashboard/produccion", icono: (g) => <Cog size={g ? 40 : 56} strokeWidth={1.6} /> },
-  // Ventas: módulo propio desde 2026-11-16 (antes dentro de Logística)
-  { id: "ventas", titulo: "Ventas", home: "/ventas", trabajo: "/dashboard/ventas", icono: (g) => <Receipt size={g ? 40 : 56} strokeWidth={1.6} /> },
+  { id: "finanzas", titulo: "Finanzas", home: "/finanzas", trabajo: "/dashboard/compras", icono: (g) => <CircleDollarSign size={g ? 40 : 56} strokeWidth={1.6} /> },
 ];
 
 /** Grilla de la home: contenido a la izquierda y panel derecho fijo en escritorio (fondo y pie: ErpLayout). */

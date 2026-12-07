@@ -15,8 +15,13 @@ export type EstadoReq =
 export interface EventoHistorial {
   fecha: string; // ISO
   accion: string;
+  /** Rol de negocio (ALMACEN, TESORERIA…). */
   usuario: Rol;
   detalle?: string;
+  /** Persona que lo hizo (nombre de su cuenta), desde 2026-12-07. Los eventos anteriores no lo tienen. */
+  persona?: string;
+  /** Cuenta con la que entró (perfiles.usuario / correo), desde 2026-12-07. */
+  cuenta?: string;
 }
 
 export interface ItemReq {
@@ -200,6 +205,49 @@ export interface OrdenCompra {
   historial: EventoHistorial[];
   /** Fotos de la guía física tomadas con el celular (bucket "guias" de Supabase Storage, ver lib/movil/fotosGuia.ts). */
   fotosGuia?: FotoGuia[];
+  /** Compra de fuera de Arequipa: guía de la agencia de transporte (Logística › Seguimiento, Williams 2026-12-07). */
+  transporte?: TransporteCompra;
+  /** Recepciones de Almacén contra esta OC (fase 3, 2026-12-07): puede llegar en varias entregas. */
+  recepciones?: RecepcionOC[];
+  /** Almacén cerró la recepción con faltante (lo que no llegó ya no se espera). */
+  recepcionCerrada?: { fecha: string; motivo: string; persona?: string };
+  /** Finanzas programó la fecha de pago (Programación de pagos, fase 3). Sin esto se usa la forma de pago. */
+  pagoProgramado?: { fecha: string; nota?: string; persona?: string };
+}
+
+/** Una entrega recibida en Almacén contra una OC. */
+export interface RecepcionOC {
+  fecha: string;
+  sede: string;
+  lote?: string;
+  persona?: string;
+  items: { nombre: string; unidad: string; cantidad: number; productoId?: string }[];
+}
+
+/**
+ * Guía de transporte de una compra traída de fuera de Arequipa. El costo del envío se suma al precio de compra
+ * (SQL 20270116: flete prorrateado por línea) para que Comercial vea el costo puesto en Arequipa.
+ */
+export interface TransporteCompra {
+  /** true = la compra viene de otra ciudad y exige guía; false = compra local (Arequipa). */
+  fueraArequipa: boolean;
+  /** Ciudad de origen del envío (Lima, Juliaca…). */
+  origen?: string;
+  codigoGuia?: string;
+  /** Foto o PDF de la guía (Storage tesoreria o base64, igual que los bauchers). */
+  archivo?: string;
+  archivoNombre?: string;
+  pesoKg?: number;
+  paquetes?: number;
+  detalle?: string;
+  empresa?: string;
+  fechaEnvio?: string;
+  /** Costo pagado por el envío. */
+  costo?: number;
+  /** El costo incluye IGV (por defecto sí). */
+  conIgv?: boolean;
+  registradoPor?: string;
+  registradoEn?: string;
 }
 
 /**
@@ -659,6 +707,8 @@ export interface StockItem {
   cantidad: number;
   costoUnit: number; // último costo: sin IGV (factura / OC) o con IGV (boleta, sin crédito fiscal)
   actualizado: string; // ISO
+  /** Stock mínimo (fase 3, 2026-12-07): al llegar a este saldo avisa y propone el requerimiento. */
+  minimo?: number;
   /** Producto del catálogo maestro (productos_maestro.id) y su SKU. */
   productoId?: string;
   sku?: string;

@@ -28,15 +28,18 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 // Módulos que se pueden asignar. Debe coincidir con MODULOS_ACCESO en lib/accesos.ts.
 // rol: valor de perfiles.rol (minúscula). modulos: rutas que el usuario puede ver. moduloAsignado: etiqueta en mayúscula.
+// Arquitectura de 4 módulos (Williams 2026-12-07): Comercial (valor "ventas"), Logística con Almacén, Producción y
+// Finanzas. Las rutas de cada módulo también las suma lib/modulosERP.ts en el navegador; aquí quedan guardadas en
+// perfiles.modulos para que el perfil sea completo por sí solo.
 const MODULOS: Record<string, { rol: string; modulos: string[]; moduloAsignado: string }> = {
-  logistica: { rol: "logistica", modulos: ["/logistica"], moduloAsignado: "LOGISTICA" },
-  almacen: { rol: "almacen", modulos: ["/almacen"], moduloAsignado: "ALMACEN" },
-  produccion: { rol: "produccion", modulos: ["/produccion"], moduloAsignado: "PRODUCCION" },
-  finanzas: { rol: "tesoreria", modulos: ["/finanzas"], moduloAsignado: "FINANZAS" },
-  ventas: { rol: "ventas", modulos: ["/ventas"], moduloAsignado: "VENTAS" },
+  ventas: { rol: "ventas", modulos: ["/ventas", "/dashboard/ventas"], moduloAsignado: "VENTAS" },
+  logistica: { rol: "logistica", modulos: ["/logistica", "/almacen", "/dashboard/compras", "/dashboard/almacen"], moduloAsignado: "LOGISTICA" },
+  produccion: { rol: "produccion", modulos: ["/produccion", "/dashboard/produccion"], moduloAsignado: "PRODUCCION" },
+  finanzas: { rol: "tesoreria", modulos: ["/finanzas", "/dashboard/compras", "/dashboard/planilla", "/dashboard/contable"], moduloAsignado: "FINANZAS" },
+  almacen: { rol: "almacen", modulos: ["/logistica", "/almacen", "/dashboard/almacen"], moduloAsignado: "LOGISTICA" },
+  planilla: { rol: "planilla", modulos: ["/finanzas", "/dashboard/planilla"], moduloAsignado: "FINANZAS" },
   secocha: { rol: "sucursal", modulos: ["/secocha"], moduloAsignado: "SECOCHA" },
   gerencia: { rol: "gerencia", modulos: ["/gerencia"], moduloAsignado: "GERENCIA" },
-  planilla: { rol: "planilla", modulos: ["/dashboard/planilla"], moduloAsignado: "FINANZAS" },
 };
 
 const RE_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;

@@ -4,7 +4,7 @@
 // Sistema de temas de color (Williams 2026-11-22).
 // Solo cambian los colores: la estructura, los textos y las posiciones no se tocan.
 //
-// Hay 6 opciones: COMBOY VID (el tema de siempre, predeterminado) + los 5 temas pedidos
+// Hay 9 opciones: Pizarra (predeterminado desde 2026-12-07), Petróleo y cobre, Azul noche y ámbar, COMBOY VID (clásico) + los 5 temas pedidos
 // (Oscuro, Claro, Rosas, Cielo, Verde menta / tierra). Los valores de cada tema están en
 // app/themes.css como variables CSS (--bg, --sidebar-bg, --card-bg, --text, --text-muted,
 // --accent, --accent-2, --border, --icon-bg, --button-bg…), activadas con data-tema en ErpLayout.
@@ -17,7 +17,7 @@
 
 import { createClient } from "./supabase/client";
 
-export type TemaId = "comboy" | "oscuro" | "claro" | "rosas" | "cielo" | "menta";
+export type TemaId = "pizarra" | "petroleo" | "noche" | "comboy" | "oscuro" | "claro" | "rosas" | "cielo" | "menta";
 
 export interface DefTema {
   id: TemaId;
@@ -27,13 +27,32 @@ export interface DefTema {
   colores: { bg: string; sidebar: string; card: string; text: string; muted: string; accent: string; accent2: string; border: string };
 }
 
-export const TEMA_PREDETERMINADO: TemaId = "comboy";
+/** Desde 2026-12-07 el predeterminado es Pizarra: paleta azul pizarra de Williams + botones pastel (colores lisos). */
+export const TEMA_PREDETERMINADO: TemaId = "pizarra";
 
 export const TEMAS: DefTema[] = [
   {
+    id: "pizarra",
+    nombre: "Pizarra",
+    estilo: "Predeterminado",
+    colores: { bg: "#CCD0CF", sidebar: "#06141B", card: "#FFFFFF", text: "#06141B", muted: "#4A5C6A", accent: "#5D6B6B", accent2: "#253745", border: "#B8C0C2" },
+  },
+  {
+    id: "petroleo",
+    nombre: "Petróleo y cobre",
+    estilo: "Cálido",
+    colores: { bg: "#EADCC8", sidebar: "#0A0F14", card: "#FFFFFF", text: "#0A0F14", muted: "#2E6F73", accent: "#C6601F", accent2: "#0F3D3E", border: "#D8C8AF" },
+  },
+  {
+    id: "noche",
+    nombre: "Azul noche y ámbar",
+    estilo: "Sobrio cálido",
+    colores: { bg: "#F4D6B0", sidebar: "#0B132B", card: "#FFFFFF", text: "#0B132B", muted: "#3A506B", accent: "#D97706", accent2: "#1C2541", border: "#E3C49D" },
+  },
+  {
     id: "comboy",
     nombre: "COMBOY VID",
-    estilo: "Predeterminado",
+    estilo: "Clásico (vino)",
     colores: { bg: "#CCD0CF", sidebar: "#11212D", card: "#FFFFFF", text: "#11212D", muted: "#4F6B7B", accent: "#800021", accent2: "#294D61", border: "#CCD0CF" },
   },
   {

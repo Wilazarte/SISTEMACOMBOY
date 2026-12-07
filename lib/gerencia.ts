@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLogistica } from "./logistica";
 import type { OrdenProduccion } from "./produccion";
 import { KEYS, hoy, r2, useStore } from "./storage";
+import { responsableDe } from "./quien";
 import type { ComprobanteVenta, EventoHistorial, Factura, Guia, NotaPedido, OrdenCompra, OrdenDespacho, Requerimiento, StockItem } from "./types";
 import { esVentaEmitida, estadoOD, npPorCobrar, saldoNP, vencimientoNP } from "./ventas";
 
@@ -85,24 +86,24 @@ export function useGerencia() {
     [...procesados, ...pendientesReq].forEach((r) => reqs.set(r.id, r));
     for (const r of Array.from(reqs.values())) {
       const u = ultimo(r.historial);
-      const base = { clave: `req:${r.id}`, doc: r.numero, estado: r.estado, responsable: r.creadoPor || u?.usuario || r.solicitante, desde: u?.fecha || r.fecha };
+      const base = { clave: `req:${r.id}`, doc: r.numero, estado: r.estado, responsable: r.creadoPor || responsableDe(u) || r.solicitante, desde: u?.fecha || r.fecha };
       if (r.estado === "PENDIENTE" || r.estado === "OBSERVADO") push("req", base);
-      else if (r.estado === "ACEPTADO" || r.estado === "COTIZADO") push("cot", { ...base, responsable: u?.usuario || base.responsable });
+      else if (r.estado === "ACEPTADO" || r.estado === "COTIZADO") push("cot", { ...base, responsable: responsableDe(u) || base.responsable });
     }
     // OC en curso (emitida, aprobada, bancarizada, facturada); con guía pasa a Almacén
     for (const o of ordenes.filter((x) => x.estado !== "FINALIZADA" && x.estado !== "EN_GUIA" && !x.ingresadaAlmacen)) {
       const u = ultimo(o.historial);
-      push("oc", { clave: `oc:${o.id}`, doc: `${o.numero} · ${o.proveedor}`, estado: o.estado, responsable: u?.usuario || "Tesorería", desde: u?.fecha || o.fecha });
+      push("oc", { clave: `oc:${o.id}`, doc: `${o.numero} · ${o.proveedor}`, estado: o.estado, responsable: responsableDe(u) || "Tesorería", desde: u?.fecha || o.fecha });
     }
     // Agencia: despachos dejados en agencia y traslados en camino
     for (const o of log.odsTransito)
-      push("agencia", { clave: `ag:${o.id}`, doc: `${o.numero} · ${o.agenciaNombre ?? "Agencia"}`, estado: "EN AGENCIA", responsable: ultimo(o.historial)?.usuario || "Almacén", desde: o.actualizado || o.fecha });
+      push("agencia", { clave: `ag:${o.id}`, doc: `${o.numero} · ${o.agenciaNombre ?? "Agencia"}`, estado: "EN AGENCIA", responsable: responsableDe(ultimo(o.historial)) || "Almacén", desde: o.actualizado || o.fecha });
     for (const t of log.trasladosCamino)
       push("agencia", { clave: `tr:${t.id}`, doc: `${t.codigo} → ${t.destino}`, estado: "EN CAMINO", responsable: t.transportista || "Logística", desde: t.fechaEnvio });
     // Almacén: guías de compra esperando V°B°
     for (const g of guias.filter((x) => x.estado === "PENDIENTE_VB")) {
       const u = ultimo(g.historial);
-      push("almacen", { clave: `gr:${g.id}`, doc: `Guía ${g.numero} · ${g.ocNumero}`, estado: "PENDIENTE V°B°", responsable: u?.usuario || "Almacén", desde: u?.fecha || g.fecha });
+      push("almacen", { clave: `gr:${g.id}`, doc: `Guía ${g.numero} · ${g.ocNumero}`, estado: "PENDIENTE V°B°", responsable: responsableDe(u) || "Almacén", desde: u?.fecha || g.fecha });
     }
     // Producción: OP en fabricación
     for (const o of ops.filter((x) => x.estado === "EN_FABRICACION"))
@@ -110,12 +111,12 @@ export function useGerencia() {
     // Despacho: órdenes de despacho por atender
     for (const o of ods.filter((x) => ["PENDIENTE", "PEDIDO_ALISTADO"].includes(estadoOD(x)))) {
       const u = ultimo(o.historial);
-      push("despacho", { clave: `od:${o.id}`, doc: `${o.numero} · ${o.cliente}`, estado: estadoOD(o).replace(/_/g, " "), responsable: u?.usuario || o.creadoPor || "Ventas", desde: u?.fecha || o.fecha });
+      push("despacho", { clave: `od:${o.id}`, doc: `${o.numero} · ${o.cliente}`, estado: estadoOD(o).replace(/_/g, " "), responsable: responsableDe(u) || o.creadoPor || "Ventas", desde: u?.fecha || o.fecha });
     }
     // Factura: notas de pedido aprobadas aún sin comprobante
     for (const n of notas.filter((x) => x.estado === "APROBADA" && !x.comprobanteId && !x.comprobanteExterno && x.origen !== "SECOCHA")) {
       const u = ultimo(n.historial);
-      push("factura", { clave: `np:${n.id}`, doc: `${n.numero} · ${n.cliente}`, estado: "POR FACTURAR", responsable: n.vendedor || u?.usuario || "Ventas", desde: u?.fecha || n.fecha });
+      push("factura", { clave: `np:${n.id}`, doc: `${n.numero} · ${n.cliente}`, estado: "POR FACTURAR", responsable: n.vendedor || responsableDe(u) || "Ventas", desde: u?.fecha || n.fecha });
     }
     filas.sort((a, b) => msDe(b.desde) - msDe(a.desde));
 

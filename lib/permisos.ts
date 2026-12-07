@@ -4,6 +4,7 @@
 // =====================================================================
 
 import { HOME_PERFIL, RUTA_NO_AUTORIZADO, esSoporteReal, homePlantaDe, isAdmin, perfilPlanta, permisosPlanta } from "./permisosPlanta";
+import { esRutaErpComercial, rutaEnSuModulo } from "./modulosERP";
 
 /** Roles con permisos definidos en el ERP. Cualquier otro rol de la tabla perfiles se trata como solo lectura. */
 export type RolAuth = "creador" | "tesoreria" | "almacen" | "planilla" | "gerencia" | "sucursal" | "ventas";
@@ -61,8 +62,9 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   if (ruta === "/soporte" || ruta.startsWith("/soporte/")) return esSoporteReal(sesion);
   // Módulo Creador: por rol, no por módulos (gerencia tiene "*" pero no debe entrar)
   if (ruta === RUTA_CREADOR || ruta.startsWith(`${RUTA_CREADOR}/`)) return puedeEditarAsistencia(sesion);
-  // Accesos al sistema (cuentas por persona, 2026-12-05): solo SOPORTE
-  if (ruta === "/dashboard/accesos" || ruta.startsWith("/dashboard/accesos/")) return isAdmin(sesion);
+  // Accesos al sistema (cuentas por persona, 2026-12-05): solo SOPORTE real. El administrador de Secocha ve todo el ERP
+  // en modo Secocha, pero no administra cuentas (regla ADMIN = solo SOPORTE, auditoría 2026-12-07)
+  if (ruta === "/dashboard/accesos" || ruta.startsWith("/dashboard/accesos/")) return esSoporteReal(sesion);
   // Producción: también Almacén (registra las órdenes de producción y el QC)
   if (ruta === RUTA_PRODUCCION || ruta.startsWith(`${RUTA_PRODUCCION}/`)) if (sesion.rol === "almacen") return true;
   if (ruta === RUTA_NO_AUTORIZADO) return true;
@@ -71,13 +73,23 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // Gestión Documentaria (/documentos): entra todo perfil, también GERENCIA; cada uno ve solo sus documentos o los que
   // tienen permiso explícito para su rol (lo decide la base: SQL 20261204_gestion_documentaria.sql, gd_nivel)
   if (ruta === RUTA_DOCUMENTOS || ruta.startsWith(`${RUTA_DOCUMENTOS}/`)) return true;
+  // Puente entre módulos (/puente, 2026-12-07): entra todo perfil; la base decide qué ve y qué puede enviar cada módulo
+  // (SQL 20270115_puente_modulos.sql: puente_reglas, puente_enviar). GERENCIA solo mira.
+  if (ruta === RUTA_PUENTE || ruta.startsWith(`${RUTA_PUENTE}/`)) return true;
   // GERENCIA es visor (pedido de Williams, 2026-10-29): solo su Dashboard Gerencia, ningún módulo;
   // las reuniones y el chat grupal están dentro de /gerencia
   if (sesion.rol === "gerencia") return ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`);
+  // Arquitectura de 4 módulos (Williams 2026-12-07): las pantallas del módulo asignado al usuario (Comercial, Logística
+  // con Almacén, Producción o Finanzas) se abren aunque su perfil antiguo no las tenga en perfiles.modulos
+  // Planilla es parte de Finanzas pero no ve pagos a proveedores ni costos (solo su INICIO /finanzas y Planilla)
+  if (sesion.rol === "planilla" && ruta.startsWith("/finanzas/") && /^\/finanzas\/(pagos-oc|programacion-pagos|costos-produccion|r\/|real-vs-presupuesto)/.test(ruta)) return false;
+  if (rutaEnSuModulo(sesion, ruta)) return true;
   // Dashboard Gerencia: además de GERENCIA (arriba), solo SOPORTE
   if (ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`)) return isAdmin(sesion);
   // Expedientes 26W (/erp/lotes, /erp/expediente/…): el flujo pasa por las 4 áreas de la planta; cada una actúa solo en sus fases.
   // VENTAS no participa del flujo de fabricación (Williams, 2026-11-16: módulo propio solo de ventas)
+  // ERP Comercial (/erp/crm, /erp/competencia, /erp/whatsapp…): es del módulo Comercial (regla de arriba) y de SOPORTE
+  if (esRutaErpComercial(ruta)) return isAdmin(sesion);
   if (ruta === RUTA_ERP || ruta.startsWith(`${RUTA_ERP}/`)) {
     const p = perfilPlanta(sesion);
     return !!p && p !== "gerencia" && p !== "ventas";
@@ -109,6 +121,8 @@ export const RUTA_PRODUCCION = "/dashboard/produccion";
 export const RUTA_CONFIGURACION = "/configuracion";
 /** Gestión Documentaria auditada (módulo independiente). */
 export const RUTA_DOCUMENTOS = "/documentos";
+/** Puente entre módulos (solicitudes y órdenes con límites). */
+export const RUTA_PUENTE = "/puente";
 /** Flujo v3.0: tablero de expedientes 26W y expediente por código. */
 export const RUTA_ERP = "/erp";
 /** Dashboard Gerencia (War Room): GERENCIA y SOPORTE. */

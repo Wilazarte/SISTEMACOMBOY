@@ -44,6 +44,8 @@ const webConfig = {
   // El módulo Sucursal ahora es Secocha: las direcciones antiguas siguen funcionando
   async redirects() {
     return [
+      // Dirección antigua de la Sucursal (la página app/sucursal-beta se quitó en la limpieza del 2026-12-07)
+      { source: "/sucursal-beta", destination: "/secocha", permanent: false },
       { source: "/sucursal", destination: "/secocha", permanent: false },
       { source: "/sucursal/:ruta*", destination: "/secocha/:ruta*", permanent: false },
       // El Catálogo de Productos ahora es una pestaña de Ventas

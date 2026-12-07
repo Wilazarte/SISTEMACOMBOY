@@ -19,17 +19,25 @@ export const ESTADOS_ACCESO: Record<EstadoAcceso, { nombre: string; clase: strin
   cesada: { nombre: "Cesada", clase: "bg-slate-200 text-slate-800" },
 };
 
-/** Módulos asignables. Debe coincidir con MODULOS en supabase/functions/gestionar-acceso/index.ts. */
+/**
+ * Área de trabajo asignable (arquitectura de 4 módulos, Williams 2026-12-07). La persona solo entra a ese módulo.
+ * Debe coincidir con MODULOS en supabase/functions/gestionar-acceso/index.ts.
+ * "almacen" y "planilla" son áreas más estrechas dentro de Logística y de Finanzas (no abren pagos ni compras).
+ * Los valores no cambian (ventas = Comercial) para no tocar las cuentas ya creadas.
+ */
 export const MODULOS_ACCESO: { value: string; label: string }[] = [
-  { value: "logistica", label: "Logística" },
-  { value: "almacen", label: "Almacén" },
+  { value: "ventas", label: "Comercial" },
+  { value: "logistica", label: "Logística y Almacén" },
   { value: "produccion", label: "Producción" },
   { value: "finanzas", label: "Finanzas" },
-  { value: "ventas", label: "Ventas" },
-  { value: "secocha", label: "Secocha" },
+  { value: "almacen", label: "Logística › solo Almacén" },
+  { value: "planilla", label: "Finanzas › solo Planilla" },
+  { value: "secocha", label: "Secocha (administrador de sede)" },
   { value: "gerencia", label: "Gerencia (solo lectura)" },
-  { value: "planilla", label: "Planilla" },
 ];
+
+/** Nombre visible del área asignada (también para cuentas antiguas). */
+export const nombreModuloAcceso = (value: string): string => MODULOS_ACCESO.find((m) => m.value === value)?.label ?? value;
 
 export interface AccesoSistema {
   id: string;

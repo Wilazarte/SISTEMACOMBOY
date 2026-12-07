@@ -1838,6 +1838,50 @@ export function pdfOrdenDespacho(o: OrdenDespacho): void {
   );
 }
 
+/**
+ * Acta de entrega de venta (fase 3, Williams 2026-12-07): cierra el flujo NP → OD → factura → guía → ACTA.
+ * Sale de la orden de despacho entregada: lo entregado, quién recibió (nombre/DNI), firma del cliente y conformidad.
+ */
+export function pdfActaEntregaVenta(o: OrdenDespacho): void {
+  const codigo = codigoDesdeNumero("AE", o.numero, o.fecha);
+  const e = estadoOD(o);
+  const ultima = o.despachos[o.despachos.length - 1];
+  const recibio = o.recibidoPor || o.encargadoNombre || "-";
+  guardar(
+    construir({
+      titulo: "ACTA DE ENTREGA",
+      numero: codigo,
+      estado: e === "PEDIDO_ENTREGADO" || e === "DEJADO_EN_AGENCIA" ? ESTADOS_OD[e] : "POR ENTREGAR",
+      datos: [
+        ["Cliente", o.cliente],
+        ["DNI / RUC", o.clienteDoc || "-"],
+        ["Nota de pedido", o.npNumero || "-"],
+        ["Comprobante", o.comprobanteNumero || "-"],
+        ["Orden de despacho", o.numero],
+        ["Guía de remisión", ultima?.guiaRemision || o.guiaNro || "-"],
+        ["Fecha de entrega", o.actualizado ? new Date(o.actualizado).toLocaleString("es-PE") : ultima ? new Date(ultima.fecha).toLocaleString("es-PE") : "-"],
+        ["Lugar", o.lugar ? LUGARES_ENTREGA[o.lugar] : o.lugarEntrega || "-"],
+        ["Recibió", `${recibio}${o.encargadoDni ? ` · DNI ${o.encargadoDni}` : ""}`],
+        ["Entregó (Almacén)", o.atendidoPor || ultima?.responsable || "-"],
+      ],
+      head: ["Código", "Descripción", "Cantidad entregada"],
+      body: o.items.map((l) => {
+        const eq = equipoDeLinea(l);
+        return [eq?.id || l.codigo || "-", l.descripcion + (eq ? ` · chasis ${eq.codigo_chasis}` : ""), `${l.despachado || 0} ${l.unidad}${l.despachado < l.solicitado ? ` de ${l.solicitado}` : ""}`];
+      }),
+      alinearDerecha: [2],
+      notas: [
+        "El cliente declara recibir los bienes detallados en buen estado y conforme a lo pedido, salvo lo anotado en observaciones.",
+        ...(o.observacion ? [`Observaciones: ${o.observacion}`] : []),
+        ...(o.lugar === "ENVIO_AGENCIA" ? [`Enviado por ${o.agenciaNombre || "agencia"}${o.guiaNro ? `, guía ${o.guiaNro}` : ""}: la entrega se acredita con la guía de la agencia.`] : []),
+      ],
+      firmas: ["Entregó (Almacén)", "Recibió conforme (cliente)"],
+      firmaImagen: o.firmaCliente ? { indice: 1, url: o.firmaCliente.url, nombre: recibio } : undefined,
+    }),
+    codigo
+  );
+}
+
 // ---------------------------------------------------------------------
 // Sucursal Beta
 // ---------------------------------------------------------------------
