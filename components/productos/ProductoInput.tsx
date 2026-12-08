@@ -9,6 +9,7 @@ import { KEYS, r2, useStore } from "@/lib/storage";
 import { buscarProducto, crearProducto, normalizarNombre, solicitarProducto, sugerencias, sugerirCategoriaVigente, useCatalogo, type ProductoMaestro } from "@/lib/productos";
 import { puedeCrearProductos } from "@/lib/productos-modelos";
 import { SelectCategoria } from "@/components/productos/Categorias";
+import { CamposAltaSede, altaConFicha, sedeDeFicha, useAltaSede } from "@/components/productos/AltaSede";
 import type { StockItem } from "@/lib/types";
 import type { StockLocal } from "@/lib/sucursal-modelos";
 
@@ -113,7 +114,7 @@ export function ProductoInput({
             </button>
           ))}
           <button type="button" onClick={() => setSolicitar(true)} className="flex items-center gap-1 text-amber-400 hover:underline">
-            <PackagePlus size={12} /> {puedeCrearProductos(getSesion()) ? "Crear producto nuevo" : "Solicitar nuevo producto maestro"}
+            <PackagePlus size={12} /> {puedeCrearProductos(getSesion()) || altaConFicha() ? "Crear producto nuevo" : "Solicitar nuevo producto maestro"}
           </button>
         </div>
       )}
@@ -205,7 +206,10 @@ export function SolicitarProducto({
   /** Se llama con el producto recién creado (solo si el usuario tiene permiso). */
   onCreado?: (producto: ProductoMaestro) => void;
 }) {
-  const puede = puedeCrearProductos(getSesion());
+  // Secocha (Williams 2026-12-08): cualquier usuario crea el producto, con la ficha obligatoria
+  const conFicha = altaConFicha();
+  const puede = conFicha || puedeCrearProductos(getSesion());
+  const ficha = useAltaSede();
   const [f, setF] = useState({ nombre, unidad: "UND", marca: "", categoria: sugerirCategoriaVigente(nombre) ?? "", motivo: motivo ?? "" });
   const [enviando, setEnviando] = useState(false);
   const [similar, setSimilar] = useState<string | null>(null);
@@ -213,7 +217,8 @@ export function SolicitarProducto({
   const crearDirecto = async (forzar: boolean) => {
     setEnviando(true);
     try {
-      const r = await crearProducto({ nombre: f.nombre, unidad: f.unidad, marca: f.marca, categoria: f.categoria }, { forzar });
+      if (conFicha && ficha.error) return void toast(ficha.error, "error");
+      const r = await crearProducto({ nombre: f.nombre, unidad: f.unidad, marca: f.marca, categoria: f.categoria }, { forzar, ...(conFicha ? { alta: ficha.alta, sedeId: sedeDeFicha() } : {}) });
       if (r.ok) {
         toast(`Producto creado: ${r.producto.sku} · ${r.producto.nombre_normalizado}`, "ok");
         onCreado?.(r.producto);
@@ -251,6 +256,7 @@ export function SolicitarProducto({
         <Field label="Categoría" className="sm:col-span-2">
           <SelectCategoria value={f.categoria} onChange={(v) => setF({ ...f, categoria: v })} />
         </Field>
+        {conFicha && <CamposAltaSede alta={ficha.alta} setAlta={ficha.setAlta} className="sm:col-span-2" />}
         {!puede && (
           <Field label="Para qué se necesita" className="sm:col-span-2">
             <Textarea value={f.motivo} onChange={(e) => setF({ ...f, motivo: e.target.value })} />
@@ -276,7 +282,7 @@ export function SolicitarProducto({
               Crear de todos modos
             </Button>
           )}
-          <Button onClick={enviar} disabled={enviando}>
+          <Button onClick={enviar} disabled={enviando || (conFicha && !!ficha.error)} title={conFicha ? (ficha.error ?? undefined) : undefined}>
             <PackagePlus size={15} /> {enviando ? "Guardando…" : puede ? "Crear producto" : "Enviar para autorización"}
           </Button>
         </div>

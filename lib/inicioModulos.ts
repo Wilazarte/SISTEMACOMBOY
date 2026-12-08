@@ -363,6 +363,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
       if (SIN_DESPACHO_SECOCHA.has(a.slug)) return false;
       // Comercial de Secocha (Williams 2026-12-08): solo ventas, clientes, cotizaciones, NP, comprobantes y guías
       if (modulo === "ventas" && !COMERCIAL_SECOCHA.has(a.slug)) return false;
+      // Puente en Secocha (Williams 2026-12-08): solo Logística Secocha <-> Logística Arequipa
+      if (a.slug === "puente" && modulo !== "logistica") return false;
     }
     if (a.requiere && !permisos[a.requiere]) return false;
     return puedeVer(sesion, (a.permiso ?? a.destino).split("?")[0]);

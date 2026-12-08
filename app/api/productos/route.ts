@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { UMBRAL_DUPLICADO, normalizarNombre, puedeCrearProductos, type ProductoMaestro } from "@/lib/productos-modelos";
+import { UMBRAL_DUPLICADO, normalizarNombre, puedeCrearProductos, validarAltaSede, type AltaSede, type ProductoMaestro } from "@/lib/productos-modelos";
 
 type Similar = Pick<ProductoMaestro, "id" | "sku" | "nombre_display" | "nombre_normalizado" | "unidad"> & { similitud: number };
 
@@ -40,8 +40,16 @@ export async function POST(req: Request) {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: "SIN_SESION", mensaje: "Sesión vencida: vuelva a iniciar sesión." }, { status: 401 });
+  // Ficha de Secocha (Williams 2026-12-08): cualquier usuario de la sede crea el producto llenando la ficha;
+  // la base comprueba que sea usuario de sede (o central que trabaja en modo Secocha). Ver crear_producto_sede().
+  const alta = b.alta && typeof b.alta === "object" ? (b.alta as AltaSede) : null;
+  if (alta) {
+    const hoyPE = new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+    const err = validarAltaSede({ ...alta, precioCompra: Number(alta.precioCompra), precioVenta: Number(alta.precioVenta) }, hoyPE);
+    if (err) return NextResponse.json({ error: "DATOS_INVALIDOS", mensaje: err }, { status: 400 });
+  }
   const { data: perfil } = await sb.from("perfiles").select("rol, solo_lectura, permisos_submodulos").eq("id", user.id).maybeSingle();
-  if (!puedeCrearProductos({ rol: perfil?.rol, soloLectura: perfil?.solo_lectura, permisosSubmodulos: perfil?.permisos_submodulos }))
+  if (!alta && !puedeCrearProductos({ rol: perfil?.rol, soloLectura: perfil?.solo_lectura, permisosSubmodulos: perfil?.permisos_submodulos }))
     return NextResponse.json({ error: "SOLO_ADMIN", mensaje: 'No tiene permiso para crear productos. Use "Solicitar nuevo producto maestro".' }, { status: 403 });
 
   // Mismo nombre normalizado o alias: no se crea, se sugiere el existente
@@ -68,6 +76,34 @@ export async function POST(req: Request) {
         { error: "PRODUCTO_SIMILAR", sugerencia: top, mensaje: `¿Quisiste decir ${top.nombre_display} (${top.sku})? Parecido ${Math.round(top.similitud * 100)} %.` },
         { status: 409 }
       );
+  }
+
+  if (alta) {
+    const { data, error } = await sb.rpc("crear_producto_sede", {
+      p_nombre: nombre,
+      p_unidad: txt(b.unidad) || "UND",
+      p_marca: txt(b.marca) || null,
+      p_categoria: txt(b.categoria) || null,
+      p_descripcion: txt(b.descripcion) || null,
+      p_fecha: alta.fecha,
+      p_moneda: alta.moneda === "USD" ? "USD" : "PEN",
+      p_precio_compra: Number(alta.precioCompra),
+      p_precio_venta: Number(alta.precioVenta),
+      p_motivo: txt(alta.motivo),
+      p_factura: txt(alta.factura),
+      p_proveedor_ruc: txt(alta.proveedorRuc) || null,
+      p_proveedor: txt(alta.proveedor) || null,
+      p_adjunto_ref: txt(alta.adjuntoRef) || null,
+      p_adjunto_nombre: txt(alta.adjuntoNombre) || null,
+      p_sede: txt(b.sedeId) || null,
+    });
+    if (error) {
+      if (error.code === "PGRST202" || error.code === "42883")
+        return NextResponse.json({ error: "SIN_SQL", mensaje: "Falta correr en Supabase el SQL 20270127_secocha_productos_puente_chat.sql." }, { status: 501 });
+      if (/PRODUCTO_YA_EXISTE/.test(error.message)) return NextResponse.json({ error: "PRODUCTO_YA_EXISTE", mensaje: error.message.replace(/^PRODUCTO_YA_EXISTE:\s*/, "") }, { status: 409 });
+      return NextResponse.json({ error: error.code === "42501" ? "SOLO_ADMIN" : "ERROR", mensaje: error.message }, { status: error.code === "42501" ? 403 : 400 });
+    }
+    return NextResponse.json({ producto: data }, { status: 201 });
   }
 
   const { data, error } = await sb.rpc("crear_producto_maestro", {
