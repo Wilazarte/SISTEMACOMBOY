@@ -301,7 +301,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     (() => {
       const home = homePlantaDe(path) ?? homeAsignado(sesion);
       const m = (Object.keys(RUTA_INICIO) as ModuloInicio[]).find((k) => RUTA_INICIO[k] === home);
-      return m ?? (isAdmin(sesion) ? "soporte" : null);
+      // Administrador de Secocha (no es SOPORTE): su barra de Secocha en todas las pantallas (Williams 2026-12-08)
+      return m ?? (isAdmin(sesion) ? "soporte" : esAdminSede(sesion) ? "ventas" : null);
     })();
   const pantalla = pestanaAccion?.titulo ?? tabActiva?.label ?? nombreModulo.charAt(0) + nombreModulo.slice(1).toLowerCase();
   const migas: MigaERP[] | null =
