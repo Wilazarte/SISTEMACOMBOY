@@ -197,6 +197,8 @@ model Competidor {
   fortalezas  String                @default("")
   debilidades String                @default("")
   notas       String?
+  estrategia  String                @default("")
+  condicionesComerciales String     @default("")
   productos   ProductoCompetencia[]
   createdAt   DateTime              @default(now())
 }
@@ -213,6 +215,7 @@ model ProductoCompetencia {
   fichaTecnica String     @default("{}")
   fortalezas   String     @default("")
   debilidades  String     @default("")
+  fuentePrecio String     @default("")
   updatedAt    DateTime   @updatedAt
 }
 
