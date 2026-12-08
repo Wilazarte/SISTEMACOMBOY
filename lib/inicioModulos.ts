@@ -284,6 +284,9 @@ export const ACCIONES_SOPORTE: AccionInicio[] = [
 
 export const accionesDe = (modulo: ModuloInicio): AccionInicio[] => (modulo === "soporte" ? ACCIONES_SOPORTE : ACCIONES_INICIO[modulo]);
 
+/** Comercial de Secocha (Williams 2026-12-08): clientes, cotizaciones y NP, comprobantes electrónicos y guías. Lo demás se quita. */
+const COMERCIAL_SECOCHA = new Set(["clientes", "base-clientes", "notas-pedido", "comprobantes", "guias-remision"]);
+
 /** Secocha (2026-12-08): sin Orden de Despacho; el despacho lo da la guía de remisión tras el comprobante. */
 const SIN_DESPACHO_SECOCHA = new Set(["ordenes-despacho", "despachos"]);
 
@@ -358,6 +361,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
       if (modulo === "produccion" || a.grupo === EXP || a.fase || SOLO_PLANTA.has(a.slug)) return false;
       // Secocha (Williams 2026-12-08): ya no hay Orden de Despacho; la venta sale por NP, comprobante y guía
       if (SIN_DESPACHO_SECOCHA.has(a.slug)) return false;
+      // Comercial de Secocha (Williams 2026-12-08): solo ventas, clientes, cotizaciones, NP, comprobantes y guías
+      if (modulo === "ventas" && !COMERCIAL_SECOCHA.has(a.slug)) return false;
     }
     if (a.requiere && !permisos[a.requiere]) return false;
     return puedeVer(sesion, (a.permiso ?? a.destino).split("?")[0]);
