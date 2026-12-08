@@ -134,7 +134,7 @@ export function componerCaja(nombre: string, detalle?: string): string {
 
 /** Fuente de pago (por nombre, nombre anterior o texto guardado con detalle); undefined si no es una de Arequipa. */
 export function datosCaja(nombre?: string | null): FuentePago | undefined {
-  const v = (nombre ?? "").trim();
+  const v = String(nombre ?? "").trim();
   const n = normalizar(v.includes(SEPARADOR_DETALLE) ? v.slice(0, v.indexOf(SEPARADOR_DETALLE)) : v);
   return [...CAJAS_AREQUIPA, ...CAJAS_SECOCHA].find((c) => normalizar(c.nombre) === n || c.alias?.some((a) => normalizar(a) === n));
 }

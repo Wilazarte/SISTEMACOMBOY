@@ -279,7 +279,7 @@ export function depreciacion(a: Pick<Activo, "costo" | "valorResidual" | "tasaAn
   const acumulada = tasa > 0 ? Math.min(base, r2(mensual * meses)) : 0;
   const terminada = tasa > 0 && meses >= vidaUtilMeses;
   let fin = "";
-  if (vidaUtilMeses) {
+  if (vidaUtilMeses && inicio && inicio.length >= 7) {
     const m = Number(inicio.slice(0, 4)) * 12 + (Number(inicio.slice(5, 7)) - 1) + vidaUtilMeses - 1;
     fin = `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
   }

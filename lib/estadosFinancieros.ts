@@ -92,7 +92,7 @@ export const getDatosEEFF = (): DatosEEFF[] => leer<DatosEEFF[]>(KEYS.CONTABLE_D
 
 export function datosDelAnio(anio: number, lista: DatosEEFF[] = getDatosEEFF()): DatosEEFF {
   const d = lista.find((x) => x.id === String(anio));
-  return d ? { ...datosVacios(anio), ...d, ajustes: d.ajustes ?? [] } : datosVacios(anio);
+  return d ? { ...datosVacios(anio), ...d, ajustes: Array.isArray(d.ajustes) ? d.ajustes : [] } : datosVacios(anio);
 }
 
 export function guardarDatosEEFF(d: DatosEEFF, usuario: string): DatosEEFF {
@@ -144,7 +144,7 @@ const diaAnterior = (f: string) => {
   return d.toISOString().slice(0, 10);
 };
 const norm = (s?: string | null) =>
-  (s ?? "")
+  String(s ?? "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toUpperCase();
@@ -431,7 +431,7 @@ export function inventarioAl(fecha: string, stock: StockItem[], kardex: Movimien
     let cant: number;
     if (!movs.length || fecha >= hoy()) cant = Number(s.cantidad) || 0;
     else {
-      const previos = movs.filter((m) => dia(m.fecha) <= fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
+      const previos = movs.filter((m) => dia(m.fecha) <= fecha).sort((a, b) => dia(a.fecha).localeCompare(dia(b.fecha)));
       cant = previos.length ? Number(previos[previos.length - 1].saldo) || 0 : 0;
     }
     if (cant > 0) total += cant * (Number(s.costoUnit) || 0);
@@ -609,7 +609,7 @@ export function estadoResultados(f: FuentesEEFF, desde: string, hasta: string): 
   const gastosAdministracion = suma(detalleGastosAdm, (x) => x.monto);
   const gastosVentas = suma(detalleGastosVentas, (x) => x.monto);
 
-  const aj = datos.ajustes.filter((a) => a.fecha >= desde && a.fecha <= hasta);
+  const aj = datos.ajustes.filter((a) => !!a && a.fecha >= desde && a.fecha <= hasta);
   const otrosIngresos = suma(aj.filter((a) => a.tipo === "OTRO_INGRESO"), (a) => a.monto);
   const gastosFinancieros = suma(aj.filter((a) => a.tipo === "GASTO_FINANCIERO"), (a) => a.monto);
   const otrosGastos = suma(aj.filter((a) => a.tipo === "OTRO_GASTO"), (a) => a.monto);
