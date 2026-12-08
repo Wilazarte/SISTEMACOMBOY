@@ -7,6 +7,7 @@ import { precioCompraDe, ultimosPreciosCompra } from "@/lib/catalogoPrecios";
 import { esAdminSede, isAdmin, perfilPlanta } from "@/lib/permisosPlanta";
 import { BotonFiltros, BotonNuevo } from "@/components/ui/BotonFiltros";
 import { SolicitarProducto } from "@/components/productos/ProductoInput";
+import { CamposAltaSede, ListaAltasSede, altaConFicha, sedeDeFicha, useAltaSede } from "@/components/productos/AltaSede";
 import { puedeCrearProductos } from "@/lib/productos-modelos";
 import { FiltroCategoria, GestionCategorias, SelectCategoria, contarCategorias, pasaCategoria } from "@/components/productos/Categorias";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
@@ -32,7 +33,7 @@ import {
 import type { Compra, OrdenCompra, StockItem } from "@/lib/types";
 import type { StockLocal } from "@/lib/sucursal-modelos";
 
-export type Tab = "catalogo" | "categorias" | "solicitudes" | "duplicados";
+export type Tab = "catalogo" | "categorias" | "solicitudes" | "duplicados" | "altas";
 
 /**
  * Catálogo de Productos (módulo LOGÍSTICA desde 2026-12-01; antes pestaña de Ventas): contadores + sub-pestañas Catálogo | Solicitudes | Posibles duplicados.
@@ -59,7 +60,7 @@ export function CatalogoProductos({ inicial = "catalogo" }: { inicial?: Tab }) {
           <h2 className="font-serif text-xl font-bold leading-tight tracking-tight text-fg">Catálogo de Productos</h2>
           <p className="mt-1 text-[13px] text-plomo-500">Un producto físico = un solo nombre y SKU en Taller, sedes y sucursal. Crea o unifica quien tiene permiso de edición en Catálogo de productos.</p>
         </div>
-        {!admin && <span className="rounded-lg bg-plomo-100 px-3 py-1.5 text-xs font-semibold text-plomo-600">Consulta · para un producto nuevo use “Solicitar”</span>}
+        {!admin && !altaConFicha() && <span className="rounded-lg bg-plomo-100 px-3 py-1.5 text-xs font-semibold text-plomo-600">Consulta · para un producto nuevo use “Solicitar”</span>}
       </div>
 
       {listo && !disponible && (
@@ -85,6 +86,7 @@ export function CatalogoProductos({ inicial = "catalogo" }: { inicial?: Tab }) {
           { id: "categorias", label: "Categorías", icon: <Tags size={16} />, count: sinCategoria },
           { id: "solicitudes", label: "Solicitudes", icon: <Inbox size={16} />, count: pendientes.length },
           { id: "duplicados", label: "Posibles duplicados", icon: <Combine size={16} />, count: duplicados.length },
+          { id: "altas", label: "Fichas de creación", icon: <PackagePlus size={16} /> },
         ]}
       />
 
@@ -92,6 +94,7 @@ export function CatalogoProductos({ inicial = "catalogo" }: { inicial?: Tab }) {
       {tab === "categorias" && <GestionCategorias productos={productos} admin={admin} />}
       {tab === "solicitudes" && <Solicitudes solicitudes={solicitudes} productos={productos} admin={admin} />}
       {tab === "duplicados" && <Duplicados pares={duplicados} admin={admin} />}
+      {tab === "altas" && <ListaAltasSede />}
     </div>
   );
 }
@@ -111,6 +114,8 @@ function Contador({ label, valor, icon, alerta, onClick }: { label: string; valo
 // ---------------------------------------------------------------------
 function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: boolean }) {
   const { showForm, setShowForm, showFiltros, setShowFiltros } = useTogglePanel();
+  // Secocha (Williams 2026-12-08): cualquier usuario crea productos con la ficha obligatoria (no aprueba ni unifica)
+  const crea = admin || altaConFicha();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [editar, setEditar] = useState<ProductoMaestro | null>(null);
@@ -144,7 +149,7 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
 
   return (
     <div className="space-y-4">
-      {showForm && admin && <FormProducto onListo={() => setShowForm(false)} />}
+      {showForm && crea && <FormProducto onListo={() => setShowForm(false)} />}
       <Card>
         <CardHeader
           title="Productos del catálogo"
@@ -156,12 +161,12 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
                   {verPrecios ? <EyeOff size={14} /> : <Eye size={14} />} {verPrecios ? "Ocultar precios" : "Ver precios"}
                 </Button>
               )}
-              {!admin && (
+              {!crea && (
                 <Button size="sm" variant="secondary" onClick={() => setSolicitar(true)}>
                   <PackagePlus size={14} /> Solicitar nuevo producto
                 </Button>
               )}
-              {admin && <BotonNuevo abierto={showForm} onClick={() => setShowForm(!showForm)} label="Nuevo producto" />}
+              {crea && <BotonNuevo abierto={showForm} onClick={() => setShowForm(!showForm)} label="Nuevo producto" />}
             </div>
           }
         />
@@ -235,10 +240,14 @@ function FormProducto({ inicial, solicitudId, onListo }: { inicial?: Partial<Dat
   const [guardando, setGuardando] = useState(false);
   // La categoría se sugiere por el nombre mientras no se elija a mano
   const [catManual, setCatManual] = useState(!!inicial?.categoria);
+  // Secocha: ficha obligatoria (fecha, precios, motivo, factura de compra)
+  const conFicha = altaConFicha() && !solicitudId;
+  const ficha = useAltaSede();
   const guardar = async (forzar = false) => {
+    if (conFicha && ficha.error) return setAviso({ mensaje: ficha.error, similar: false });
     setGuardando(true);
     try {
-      const r = await crearProducto(f, { forzar, solicitudId });
+      const r = await crearProducto(f, { forzar, solicitudId, ...(conFicha ? { alta: ficha.alta, sedeId: sedeDeFicha() } : {}) });
       if (r.ok) {
         toast(`Producto creado: ${r.producto.sku} · ${r.producto.nombre_normalizado}`);
         onListo();
@@ -270,6 +279,7 @@ function FormProducto({ inicial, solicitudId, onListo }: { inicial?: Partial<Dat
         <Field label="Descripción" className="md:col-span-3">
           <Input value={f.descripcion} onChange={set("descripcion")} />
         </Field>
+        {conFicha && <CamposAltaSede alta={ficha.alta} setAlta={ficha.setAlta} className="md:col-span-4" />}
         {aviso && (
           <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200 md:col-span-4">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" />
@@ -285,7 +295,7 @@ function FormProducto({ inicial, solicitudId, onListo }: { inicial?: Partial<Dat
           <Button variant="ghost" onClick={onListo}>
             Cancelar
           </Button>
-          <Button onClick={() => void guardar()} disabled={guardando || !f.nombre.trim()}>
+          <Button onClick={() => void guardar()} disabled={guardando || !f.nombre.trim() || (conFicha && !!ficha.error)} title={conFicha ? (ficha.error ?? undefined) : undefined}>
             <Check size={15} /> {guardando ? "Verificando…" : "Crear producto"}
           </Button>
         </div>

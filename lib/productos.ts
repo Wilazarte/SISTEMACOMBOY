@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "./supabase/client";
-import { ProductoError, UMBRAL_SUGERENCIA, normalizarNombre, similitud, type AliasProducto, type ProductoMaestro, type SolicitudProducto } from "./productos-modelos";
+import { ProductoError, UMBRAL_SUGERENCIA, normalizarNombre, similitud, type AliasProducto, type AltaSede, type ProductoMaestro, type SolicitudProducto } from "./productos-modelos";
 import { CATEGORIAS_BASE, categoriaOficial, sugerirCategoria, type CategoriaProducto } from "./categorias-productos";
 
 export * from "./productos-modelos";
@@ -301,7 +301,11 @@ export type RespuestaCrear =
   | { ok: false; error: string; mensaje: string; sugerencia?: Pick<ProductoMaestro, "id" | "sku" | "nombre_display" | "nombre_normalizado"> & { similitud?: number } };
 
 /** Alta en el catálogo (solo administrador): POST /api/productos. `forzar` = crear aunque haya uno parecido. */
-export async function crearProducto(d: DatosProducto, opc: { forzar?: boolean; solicitudId?: string } = {}): Promise<RespuestaCrear> {
+/**
+ * Alta de producto. `opc.alta` = ficha de Secocha (fecha, precios, motivo, factura): crea el producto sin pedir
+ * permiso de catálogo y guarda la ficha con la sede (SQL 20270127, crear_producto_sede).
+ */
+export async function crearProducto(d: DatosProducto, opc: { forzar?: boolean; solicitudId?: string; alta?: AltaSede; sedeId?: string } = {}): Promise<RespuestaCrear> {
   const r = await fetch("/api/productos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...d, ...opc }) });
   const j = await r.json().catch(() => ({}));
   if (r.ok && j.producto) {

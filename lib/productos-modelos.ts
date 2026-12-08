@@ -90,3 +90,43 @@ export function puedeCrearProductos(p: PerfilProductos | null | undefined): bool
   if (p.rol === "creador" || p.rol === "admin") return true;
   return Object.values(p.permisosSubmodulos ?? {}).some((modulo) => modulo?.[SLUG_CATALOGO_PRODUCTOS] === "edicion");
 }
+
+// ---------------------------------------------------------------------
+// Alta de producto en SECOCHA (Williams 2026-12-08): en Secocha cualquier usuario crea productos, sin pedir
+// permiso, pero llena una ficha obligatoria: fecha, precio de compra, precio de venta, motivo y factura de compra.
+// La ficha queda en public.productos_altas_sede (solo la ve su sede y Arequipa central) y el producto entra al
+// catálogo maestro único. Lo valida también la base: public.crear_producto_sede() (SQL 20270127).
+// ---------------------------------------------------------------------
+export type MonedaAlta = "PEN" | "USD";
+
+export interface AltaSede {
+  /** Fecha de creación del producto (AAAA-MM-DD), no futura. */
+  fecha: string;
+  moneda: MonedaAlta;
+  /** Precio de compra unitario (con IGV, como en la factura). */
+  precioCompra: number;
+  /** Precio de venta unitario (con IGV). */
+  precioVenta: number;
+  motivo: string;
+  /** N° de la factura de compra (serie-número). */
+  factura: string;
+  proveedorRuc?: string;
+  proveedor?: string;
+  /** Archivo de la factura (referencia de Storage), opcional. */
+  adjuntoRef?: string;
+  adjuntoNombre?: string;
+}
+
+export const altaSedeVacia = (hoyISO: string): AltaSede => ({ fecha: hoyISO, moneda: "PEN", precioCompra: 0, precioVenta: 0, motivo: "", factura: "", proveedorRuc: "", proveedor: "" });
+
+/** Mismas reglas que crear_producto_sede(): devuelve el primer error o null. */
+export function validarAltaSede(a: AltaSede, hoyISO: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.fecha)) return "Indique la fecha de creación.";
+  if (a.fecha > hoyISO) return "La fecha de creación no puede ser futura.";
+  if (!(a.precioCompra > 0)) return "Indique el precio de compra.";
+  if (!(a.precioVenta > 0)) return "Indique el precio de venta.";
+  if (a.motivo.trim().length < 5) return "Explique el motivo de creación.";
+  if (!a.factura.trim()) return "Indique el N° de la factura de compra.";
+  if (a.proveedorRuc?.trim() && !/^\d{11}$/.test(a.proveedorRuc.trim())) return "El RUC del proveedor debe tener 11 dígitos.";
+  return null;
+}

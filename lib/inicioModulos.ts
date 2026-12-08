@@ -109,6 +109,8 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "ingresar-equipo", label: "Ingresar equipo de producción (modelo, N° serie, V°B° QC)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos&nuevo=1` },
     { slug: "equipos-produccion", label: "Equipos de producción (terminados)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos` },
     { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Ingresos y stock", destino: "/logistica/catalogo-productos" },
+    // Solo en Secocha (Williams 2026-12-08): cada sede tiene su lista de precios de venta (SQL 20270127)
+    { slug: "precios-venta-sede", label: "Precios de venta de Secocha", grupo: "Ingresos y stock", destino: "/logistica/precios-venta" },
     { slug: "categorias-productos", label: "Categorías de productos", grupo: "Ingresos y stock", destino: "/logistica/categorias-productos" },
 
     { slug: "ordenes-despacho", label: "Órdenes de despacho de Comercial (envío y guía)", grupo: "Despacho y traslados", destino: `${A}?tab=despacho` },
@@ -352,6 +354,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
     if (a.externo) return true;
     // Submódulo sin acceso (Soporte › Accesos): no aparece en el INICIO
     if (nivelDeAccion(sesion, modulo, a.slug) === "ninguno") return false;
+    // Lista de precios propia de Secocha: el acceso aparece solo dentro de Secocha
+    if (a.slug === "precios-venta-sede" && !enSucursal()) return false;
     // Ya dentro de Secocha: sin enlace a la Secocha antigua
     if (enSucursal()) {
       if (modulo === "soporte" && a.slug === "secocha") return false;
@@ -363,6 +367,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
       if (SIN_DESPACHO_SECOCHA.has(a.slug)) return false;
       // Comercial de Secocha (Williams 2026-12-08): solo ventas, clientes, cotizaciones, NP, comprobantes y guías
       if (modulo === "ventas" && !COMERCIAL_SECOCHA.has(a.slug)) return false;
+      // Puente en Secocha (Williams 2026-12-08): solo Logística Secocha <-> Logística Arequipa
+      if (a.slug === "puente" && modulo !== "logistica") return false;
     }
     if (a.requiere && !permisos[a.requiere]) return false;
     return puedeVer(sesion, (a.permiso ?? a.destino).split("?")[0]);

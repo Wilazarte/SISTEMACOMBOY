@@ -36,6 +36,8 @@ export interface ReglaPuente {
   etiqueta: string;
   /** Exige el N° del documento que se envía (OC, NP, OD, OP, comprobante). */
   exigeReferencia: boolean;
+  /** Único camino entre sedes (Williams 2026-12-08): Logística Arequipa <-> Logística Secocha. */
+  entreSedes?: boolean;
 }
 
 const r = (origen: ModuloPuente, destino: ModuloPuente, tipo: string, etiqueta: string, exigeReferencia = false): ReglaPuente => ({ origen, destino, tipo, etiqueta, exigeReferencia });
@@ -70,7 +72,16 @@ export const REGLAS: ReglaPuente[] = [
   r("FINANZAS", "GERENCIA", "ESTADO_CUENTA", "Estado de cuenta"),
   r("FINANZAS", "GERENCIA", "BALANCE", "Balance general"),
   r("FINANZAS", "GERENCIA", "EEFF", "Estados financieros"),
+  // Entre sedes (SQL 20270127): Logística Arequipa <-> Logística Secocha. Es lo único que cruza de una sede a otra.
+  { ...r("LOGISTICA", "LOGISTICA", "REQ_ENTRE_SEDES", "Requerimiento de mercadería a la otra sede"), entreSedes: true },
+  { ...r("LOGISTICA", "LOGISTICA", "ENVIO_MERCADERIA", "Envío / traslado de mercadería (guía)", true), entreSedes: true },
+  { ...r("LOGISTICA", "LOGISTICA", "CONFIRMA_RECEPCION", "Confirmación de recepción de mercadería", true), entreSedes: true },
+  { ...r("LOGISTICA", "LOGISTICA", "CONSULTA_STOCK_SEDE", "Consulta de stock en la otra sede"), entreSedes: true },
+  { ...r("LOGISTICA", "LOGISTICA", "CONSULTA_PROVEEDOR", "Consulta de proveedor o precio de compra"), entreSedes: true },
 ];
+
+/** Reglas que puede usar el usuario: en Secocha solo las de Logística entre sedes. */
+export const reglasPara = (enSede: boolean): ReglaPuente[] => (enSede ? REGLAS.filter((x) => x.entreSedes) : REGLAS);
 
 /** Límites explícitos que se muestran en pantalla (lo que NO pasa por el puente). */
 export const LIMITES: string[] = [
@@ -79,10 +90,21 @@ export const LIMITES: string[] = [
   "Comercial ve el precio de compra con flete, pero no el proveedor, los pagos ni las cuentas de Finanzas.",
   "Cada usuario envía solo desde su módulo; Soporte puede enviar a nombre de cualquiera y ve todo. Gerencia solo mira.",
   "Una solicitud de pago a Finanzas exige el N° de la orden de compra: sin OC no hay pago.",
+  "Arequipa y Secocha tienen sus datos separados. Lo único que pasa de una sede a la otra es Logística Arequipa ↔ Logística Secocha.",
 ];
 
-export const destinosDe = (origen: ModuloPuente): ModuloPuente[] => [...new Set(REGLAS.filter((x) => x.origen === origen).map((x) => x.destino))];
-export const tiposDe = (origen: ModuloPuente, destino: ModuloPuente): ReglaPuente[] => REGLAS.filter((x) => x.origen === origen && x.destino === destino);
+export const destinosDe = (origen: ModuloPuente, enSede = false): ModuloPuente[] => [...new Set(reglasPara(enSede).filter((x) => x.origen === origen).map((x) => x.destino))];
+export const tiposDe = (origen: ModuloPuente, destino: ModuloPuente, enSede = false): ReglaPuente[] => reglasPara(enSede).filter((x) => x.origen === origen && x.destino === destino);
+/** Nombre del destino en el formulario: Logística → Logística es la otra sede. */
+export const nombreDestino = (origen: ModuloPuente, destino: ModuloPuente, enSede: boolean): string =>
+  origen === "LOGISTICA" && destino === "LOGISTICA" ? (enSede ? "Logística Arequipa" : "Logística Secocha") : NOMBRE_MODULO_PUENTE[destino];
+/** "Logística y Almacén · Secocha" cuando el envío cruza de sede. */
+export const ladoEnvio = (e: EnvioPuente, lado: "origen" | "destino"): string => {
+  const base = NOMBRE_MODULO_PUENTE[e[lado]];
+  const entre = e.sede_origen && e.sede_destino && e.sede_origen !== e.sede_destino;
+  const sede = lado === "origen" ? e.sede_origen_nombre : e.sede_destino_nombre;
+  return entre && sede ? `${base} · ${sede}` : base;
+};
 export const etiquetaTipo = (tipo: string): string => REGLAS.find((x) => x.tipo === tipo)?.etiqueta ?? tipo;
 
 export interface EventoPuente {
@@ -112,6 +134,11 @@ export interface EnvioPuente {
   atendido_por_nombre: string | null;
   atendido_en: string | null;
   historial: EventoPuente[];
+  /** SQL 20270127: sede que envía y que recibe (distintas = Logística entre sedes). */
+  sede_origen?: string | null;
+  sede_destino?: string | null;
+  sede_origen_nombre?: string | null;
+  sede_destino_nombre?: string | null;
 }
 
 export interface NuevoEnvio {
@@ -130,16 +157,16 @@ const FALTA_SQL = "El puente entre módulos aún no está activo: falta correr e
 const sinFuncion = (code?: string) => code === "42883" || code === "PGRST202" || code === "42P01" || code === "PGRST205";
 
 /** Valida en el navegador con la misma matriz (la base vuelve a validar). */
-export function validarEnvio(e: NuevoEnvio): string | null {
-  const regla = REGLAS.find((x) => x.origen === e.origen && x.destino === e.destino && x.tipo === e.tipo);
+export function validarEnvio(e: NuevoEnvio, enSede = false): string | null {
+  const regla = reglasPara(enSede).find((x) => x.origen === e.origen && x.destino === e.destino && x.tipo === e.tipo);
   if (!regla) return `No permitido: ${NOMBRE_MODULO_PUENTE[e.origen]} no puede enviar ese documento a ${NOMBRE_MODULO_PUENTE[e.destino]}.`;
   if (!e.asunto.trim()) return "Escriba el asunto.";
   if (regla.exigeReferencia && !e.referencia?.trim()) return `"${regla.etiqueta}" exige el N° del documento (OC, NP, OD, OP o comprobante).`;
   return null;
 }
 
-export async function enviarPorPuente(e: NuevoEnvio): Promise<EnvioPuente> {
-  const err = validarEnvio(e);
+export async function enviarPorPuente(e: NuevoEnvio, enSede = false): Promise<EnvioPuente> {
+  const err = validarEnvio(e, enSede);
   if (err) throw new Error(err);
   const { data, error } = await createClient().rpc("puente_enviar", {
     p_origen: e.origen,
@@ -179,8 +206,10 @@ export function usePuente(): EstadoPuenteHook {
 
   const recargar = useCallback(async () => {
     const sb = createClient();
+    // puente_mi_modulo_sede (SQL 20270127): en Secocha solo Logística; si aún no existe, la de siempre
+    const modSede = await sb.rpc("puente_mi_modulo_sede");
     const [m, l] = await Promise.all([
-      sb.rpc("puente_mi_modulo"),
+      sinFuncion(modSede.error?.code) ? sb.rpc("puente_mi_modulo") : Promise.resolve(modSede),
       sb.from("puente_solicitudes").select("*").order("creado_en", { ascending: false }).limit(300),
     ]);
     const e = m.error ?? l.error;

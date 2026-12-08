@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { ChevronDown, ChevronLeft, Download, FileText, MessageSquare, Paperclip, Pin, PinOff, Send, Users, Video, X } from "lucide-react";
 import type { Sesion } from "@/lib/auth";
 import { estiloSeccion } from "@/lib/seccionColor";
-import { MAX_ADJUNTO, esAudio, esImagen, esVideo, tamanoLegible, useChatGlobal, type MensajeChat } from "@/lib/chat";
+import { MAX_ADJUNTO, esAudio, esImagen, esVideo, puedeChatLogisticaSedes, tamanoLegible, useChatGlobal, type CanalChat, type MensajeChat } from "@/lib/chat";
+import { enSucursal } from "@/lib/storage";
 import { usePresencia } from "@/lib/presencia";
 import { guardarArchivo } from "@/lib/guardarArchivo";
 
@@ -31,7 +32,11 @@ const colorDe = (u: string) => COLORES[[...u].reduce((a, c) => a + c.charCodeAt(
  * cuando hay mensajes sin leer. En celular es un botón flotante que abre el chat a pantalla completa.
  */
 export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Sesion; modulo: string; abierto: boolean; setAbierto: (v: boolean) => void }) {
-  const { mensajes, faltaTabla, urls, leidoHasta, sinLeer, enviar, llamar, fijar, marcarLeido } = useChatGlobal(sesion, modulo);
+  // Canales (Williams 2026-12-08): chat general de la sede + chat de Logística Arequipa ↔ Secocha
+  const [canal, setCanal] = useState<CanalChat>("GENERAL");
+  const { mensajes, conCanales, sinLeerCanal, faltaTabla, urls, leidoHasta, sinLeer, enviar, llamar, fijar, marcarLeido } = useChatGlobal(sesion, modulo, canal);
+  const verCanales = conCanales && puedeChatLogisticaSedes(sesion);
+  const nombreGeneral = enSucursal() ? "Secocha" : "Arequipa";
   const conectados = usePresencia(sesion, modulo, "erp-chat-presencia");
   const [texto, setTexto] = useState("");
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -194,10 +199,10 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
           <MessageSquare size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="seccion-titulo truncate text-[13px] font-bold uppercase tracking-wide">Chat grupal</p>
+          <p className="seccion-titulo truncate text-[13px] font-bold uppercase tracking-wide">{canal === "LOGISTICA_SEDES" ? "Logística AQP ↔ Secocha" : "Chat grupal"}</p>
           <p className="flex items-center gap-1 truncate text-[11px] text-[#fecdd3]" title={conectados.map((c) => `${c.nombre || c.usuario} (${c.modulo})`).join(", ")}>
             <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" aria-hidden />
-            <Users size={11} /> {conectados.length} en línea · toda la empresa
+            <Users size={11} /> {conectados.length} en línea · {!conCanales ? "toda la empresa" : canal === "LOGISTICA_SEDES" ? "Logística de ambas sedes" : `sede ${nombreGeneral}`}
           </p>
         </div>
         <button type="button" onClick={videollamada} disabled={faltaTabla} title="Iniciar videollamada del grupo" aria-label="Iniciar videollamada" className="rounded-lg p-2 text-white hover:bg-white/[0.12] disabled:opacity-40">
@@ -211,6 +216,28 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
           {movil ? <X size={19} /> : <ChevronLeft size={19} />}
         </button>
       </header>
+
+      {verCanales && (
+        <div className="mx-2 mb-2 grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1 text-[11px] font-bold uppercase tracking-wide">
+          {(
+            [
+              ["GENERAL", `General ${nombreGeneral}`],
+              ["LOGISTICA_SEDES", "Logística AQP ↔ SEC"],
+            ] as [CanalChat, string][]
+          ).map(([c, t]) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCanal(c)}
+              aria-pressed={canal === c}
+              className={`relative rounded-lg px-2 py-1.5 ${canal === c ? "bg-white text-[#c4001c]" : "text-white hover:bg-white/[0.08]"}`}
+            >
+              {t}
+              {canal !== c && sinLeerCanal(c) > 0 && <span className="ml-1 rounded-full bg-[#0066ff] px-1.5 text-[9px] text-white">{sinLeerCanal(c)}</span>}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Último fijado (como WhatsApp) */}
       {fijados.length > 0 && !verFijados && (
