@@ -180,7 +180,7 @@ function FuncionesSoporte({ acciones }: { acciones: AccionInicio[] }) {
         {grupos.map(([g, lista]) => (
           <div key={g}>
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">{g}</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {lista.map((a) => {
                 const I = iconoInicio(a.label);
                 return (
@@ -188,12 +188,13 @@ function FuncionesSoporte({ acciones }: { acciones: AccionInicio[] }) {
                     key={a.slug}
                     type="button"
                     onClick={() => abrirEnPestana(urlBoton("soporte", a))}
-                    className="flex items-center gap-2.5 rounded-lg border btn-glass px-3 py-2.5 text-left text-[13px] font-semibold hover-cian"
+                    className="seccion flex min-h-[84px] items-start gap-3 rounded-xl border glass-card glass-blur px-3.5 py-3 text-left hover-cian"
+                    style={estiloSeccion(a.label)}
                   >
-                    <span className="icono-tema flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-                      <I size={16} />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--sec))]">
+                      <I size={18} className="text-white" aria-hidden />
                     </span>
-                    <span className="min-w-0">{a.label}</span>
+                    <span className="min-w-0 text-[13px] font-semibold leading-snug text-white">{a.label}</span>
                   </button>
                 );
               })}
