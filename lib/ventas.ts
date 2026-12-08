@@ -23,12 +23,14 @@ import {
   r2,
   rucValido,
   serieSede,
+  devolverStock,
   enSucursal,
   getVistaSede,
   siguienteNumero,
   sumarDias,
   uid,
 } from "./storage";
+import type { CotizacionVenta } from "./types";
 import { exigirRucSunat } from "./ruc";
 import { LARGO_DOCUMENTO, validarDocumentoPersona } from "./dni";
 import { esSoporte, getSesion } from "./auth";
@@ -449,6 +451,57 @@ export async function aprobarNP(id: string, datos: DatosDespacho, usuario: strin
   return crearODdeNP(np, datos, usuario, rol, "Aprobada");
 }
 
+export const getCotizacionesSec = () => leer<CotizacionVenta[]>(KEYS.COTIZACIONES_SEC, []);
+
+function actualizarCotizacion(id: string, fn: (c: CotizacionVenta) => CotizacionVenta): void {
+  const lista = getCotizacionesSec();
+  if (!lista.some((c) => c.id === id)) throw new ErpError("Cotización no encontrada.");
+  escribir(KEYS.COTIZACIONES_SEC, lista.map((c) => (c.id === id ? fn(c) : c)));
+}
+
+/** Secocha: crea una cotización (COT-SEC-0001). No descuenta stock ni genera despacho. */
+export async function crearCotizacionSec(data: DatosNP, vendedor: string, rol: Rol): Promise<CotizacionVenta> {
+  if (!enSucursal()) throw new ErpError("Las cotizaciones de este tipo son de Secocha.");
+  if (!puede(rol, "venta.gestionar")) throw new ErpError("Su usuario no puede registrar cotizaciones.");
+  const base = armarNP(data);
+  const numero = await siguienteNumero("COT");
+  const cot: CotizacionVenta = {
+    ...base,
+    id: uid(),
+    numero,
+    vendedor,
+    estado: "VIGENTE",
+    historial: [nuevoEvento(rol, "Cotización registrada", `${base.cliente} · ${vendedor}`)],
+  };
+  escribir(KEYS.COTIZACIONES_SEC, [cot, ...getCotizacionesSec()]);
+  return cot;
+}
+
+/** Cotización → nota de pedido (PENDIENTE). La nota de pedido nunca vuelve a ser cotización. */
+export async function cotizacionANotaPedido(id: string, vendedor: string, rol: Rol): Promise<NotaPedido> {
+  const cot = getCotizacionesSec().find((c) => c.id === id);
+  if (!cot) throw new ErpError("Cotización no encontrada.");
+  if (cot.estado !== "VIGENTE") throw new ErpError(`La ${cot.numero} está ${cot.estado}.`);
+  const { id: _id, numero: _numero, vendedor: _vendedor, estado: _estado, historial: _historial, npId: _npId, motivoAnulacion: _motivo, ...datos } = cot;
+  const np = await crearNotaPedido(datos as unknown as DatosNP, vendedor, rol);
+  actualizarCotizacion(id, (c) => ({ ...c, estado: "CONVERTIDA", npId: np.id, historial: [...c.historial, nuevoEvento(rol, "Convertida en nota de pedido", np.numero)] }));
+  return np;
+}
+
+/** Secocha: factura una cotización. Pasa a nota de pedido, la aprueba (descuenta stock) y queda lista para el comprobante. */
+export async function cotizacionAFacturar(id: string, vendedor: string, rol: Rol): Promise<NotaPedido> {
+  const np = await cotizacionANotaPedido(id, vendedor, rol);
+  return aprobarNPSinDespacho(np.id, vendedor, rol);
+}
+
+export function anularCotizacionSec(id: string, motivo: string, rol: Rol): void {
+  if (!motivo.trim()) throw new ErpError("Indique el motivo de la anulación.");
+  const cot = getCotizacionesSec().find((c) => c.id === id);
+  if (!cot) throw new ErpError("Cotización no encontrada.");
+  if (cot.estado !== "VIGENTE") throw new ErpError(`La ${cot.numero} está ${cot.estado}.`);
+  actualizarCotizacion(id, (c) => ({ ...c, estado: "ANULADA", motivoAnulacion: motivo.trim(), historial: [...c.historial, nuevoEvento(rol, "Anulada", motivo.trim())] }));
+}
+
 /**
  * Secocha (Williams 2026-12-08): sin orden de despacho. Aprobar la NP descuenta su stock de la sede Secocha
  * (y marca los equipos vendidos). El comprobante y luego la guía de remisión completan la venta.
@@ -762,6 +815,10 @@ export function cerrarODSecocha(id: string, mov: Omit<MovimientoDespacho, "fecha
 
 export function anularNP(id: string, motivo: string, rol: Rol): void {
   if (!motivo.trim()) throw new ErpError("Indique el motivo de la anulación.");
+  // Secocha: si la aprobación ya descontó stock, la anulación lo devuelve (los equipos no se tocan)
+  const previa = getNotasPedido().find((n) => n.id === id);
+  const stockDescontado =
+    !!previa && enSucursal() && previa.estado === "APROBADA" && previa.historial.some((h) => h.accion === "Aprobada" && (h.detalle ?? "").includes("Stock descontado"));
   actualizarNP(id, (n) => {
     if (n.estado === "FACTURADA") throw new ErpError(`La ${n.numero} ya está facturada: anule el comprobante.`);
     if (n.estado === "ANULADA") throw new ErpError("Ya está anulada.");
@@ -775,6 +832,12 @@ export function anularNP(id: string, motivo: string, rol: Rol): void {
       );
     return { ...n, estado: "ANULADA", historial: [...n.historial, nuevoEvento(rol, "Anulada", motivo.trim())] };
   });
+  if (stockDescontado && previa)
+    devolverStock(
+      (() => { const v = getVistaSede(); return v?.modo === "sucursal" ? v.propia : ""; })(),
+      previa.items.filter((it) => it.productoNombre && !equipoDeLinea(it)).map((it) => ({ nombre: it.productoNombre, unidad: it.unidad, cantidad: it.cantidad })),
+      { tipo: "INGRESO", documento: `ANULACION ${previa.numero}`, motivo: motivo.trim() }
+    );
   revertirAsiento("NP", id, motivo.trim(), String(rol));
 }
 

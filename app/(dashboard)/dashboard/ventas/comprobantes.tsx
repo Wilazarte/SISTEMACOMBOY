@@ -7,6 +7,7 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Textarea,
 import { getSesion } from "@/lib/auth";
 import { imprimirComprobanteVenta, pdfComprobanteVenta } from "@/lib/pdf";
 import { KEYS, enSucursal, fechaPE, hoy, previewNumero, puede, r2, soles, useRol, useStore } from "@/lib/storage";
+import { guardarPrefillGuia, guiaDesdeComprobante } from "@/lib/guias";
 import {
   SERIE,
   despachoVacio,
@@ -138,7 +139,9 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
     const ok = emitir
       ? await ejecutarAsync(
           async () => {
-            emitido = await emitirComprobante(form, vendedor, rol, cobro, borradorId);
+            const c = await emitirComprobante(form, vendedor, rol, cobro, borradorId);
+            emitido = c;
+            if (enSucursal()) guardarPrefillGuia(guiaDesdeComprobante(c)); // Secocha: la guía sale del comprobante
           },
           enSucursal() ? "Comprobante emitido en Secocha: ahora emita la guía de remisión" : "Comprobante emitido: asiento contable y orden de despacho generados"
         )

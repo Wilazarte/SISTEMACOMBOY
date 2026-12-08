@@ -16,6 +16,7 @@ import {
   crearGuia,
   enviarGuiaSunat,
   guiaVacia,
+  leerPrefillGuia,
   lineaGuiaVacia,
   motivoLabel,
   type DatosGuia,
@@ -190,7 +191,7 @@ export function GuiasRemision() {
         subtitle="Guía de remisión remitente electrónica (serie T005): se envía a SUNAT vía Nubefact; con Consultar se traen el PDF, XML y CDR."
         action={
           habilitado && (
-            <Button variant="warning" onClick={() => setForm(guiaVacia())}>
+            <Button variant="warning" onClick={() => setForm(leerPrefillGuia() ?? guiaVacia())}>
               <FilePlus2 size={16} /> Nueva guía
             </Button>
           )

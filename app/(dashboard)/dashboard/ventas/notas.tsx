@@ -9,8 +9,8 @@ import { getSesion } from "@/lib/auth";
 import { pdfNotaPedido } from "@/lib/pdf";
 import { codigoDesdeNumero } from "@/lib/utils/codigos";
 import { KEYS, enSucursal, fechaPE, hoy, puede, soles, useRol, useStore } from "@/lib/storage";
-import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, aprobarNP, aprobarNPSinDespacho, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
-import type { Cliente, CondicionPago, CostosNP, DatosDespacho, NotaPedido, OrdenDespacho } from "@/lib/types";
+import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, aprobarNP, aprobarNPSinDespacho, anularCotizacionSec, cotizacionANotaPedido, cotizacionAFacturar, crearCotizacionSec, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
+import type { Cliente, CondicionPago, CostosNP, CotizacionVenta, DatosDespacho, NotaPedido, OrdenDespacho } from "@/lib/types";
 import { AvisoCondiciones, CUENTAS_COBRO, DatosDespachoForm, FormCliente, LineasEditor, SelectorCliente, TotalesVenta, useCargaCondiciones, useVentas, medioCobro } from "./comun";
 import { FormCondicion, condVacia } from "./maestros";
 import { ModalComprobanteExterno } from "./cobrar";
@@ -33,6 +33,9 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
   const [rol] = useRol();
   const notas = useStore<NotaPedido[]>(KEYS.NOTAS_PEDIDO, []);
   const ods = useStore<OrdenDespacho[]>(KEYS.DESPACHOS, []);
+  const cotizaciones = useStore<CotizacionVenta[]>(KEYS.COTIZACIONES_SEC, []);
+  // Secocha: el mismo formulario guarda una cotización (lista propia) en vez de una nota de pedido
+  const [comoCotizacion, setComoCotizacion] = useState(false);
   const { clientes, condiciones, stock } = useVentas();
   const [form, setForm] = useState<DatosNP | null>(null);
   // NP que se está editando (el mismo modal de "Nueva nota de pedido" con sus datos precargados)
@@ -76,6 +79,7 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
   const cerrarForm = () => {
     setForm(null);
     setEditando(null);
+    setComoCotizacion(false);
   };
   const lista = notas.filter((n) => !filtro || n.estado === filtro);
 
@@ -108,7 +112,9 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
     setEnviando(true);
     const ok = editando
       ? ejecutar(() => void editarNotaPedido(editando.id, form, rol), `${editando.numero} actualizada`)
-      : await ejecutarAsync(() => crearNotaPedido(form, vendedor, rol), "Nota de pedido registrada");
+      : comoCotizacion && enSucursal()
+        ? await ejecutarAsync(() => crearCotizacionSec(form, vendedor, rol), "Cotización registrada")
+        : await ejecutarAsync(() => crearNotaPedido(form, vendedor, rol), "Nota de pedido registrada");
     setEnviando(false);
     if (ok) cerrarForm();
   };
@@ -127,6 +133,8 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
   const diasNP = form?.diasCredito ?? cond?.dias ?? 0;
 
   return (
+    <>
+    {enSucursal() && <ListaCotizacionesSec cotizaciones={cotizaciones} habilitado={habilitado} vendedor={vendedor} rol={rol} onFacturar={onFacturar} />}
     <Card>
       <CardHeader
         title="Notas de pedido"
@@ -143,8 +151,13 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
               />
             </FiltrosPlegables>
             {habilitado && (
-              <Button variant="warning" onClick={() => setForm(npVacia())}>
+              <Button variant="warning" onClick={() => { setComoCotizacion(false); setForm(npVacia()); }}>
                 <Plus size={16} /> Nueva Nota Pedido
+              </Button>
+            )}
+            {habilitado && enSucursal() && (
+              <Button variant="secondary" onClick={() => { setComoCotizacion(true); setForm(npVacia()); }}>
+                <Plus size={16} /> Nueva cotización
               </Button>
             )}
           </div>
@@ -264,7 +277,7 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
         })}
         />
 
-      <Modal open={!!form} onClose={cerrarForm} title={editando ? `Editar ${editando.numero}` : "Nueva nota de pedido"} wide>
+      <Modal open={!!form} onClose={cerrarForm} title={editando ? `Editar ${editando.numero}` : comoCotizacion ? "Nueva cotización" : "Nueva nota de pedido"} wide>
         {form && (
           <div className="space-y-4">
             <div className="grid gap-3 md:grid-cols-3">
@@ -507,6 +520,7 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
         </div>
       </Modal>
     </Card>
+    </>
   );
 }
 
@@ -556,5 +570,89 @@ function FormPagoNP({ np, onClose }: { np: NotaPedido; onClose: () => void }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Secocha (2026-12-08): cotizaciones propias. Pasan a nota de pedido o se facturan; una nota de pedido nunca vuelve a cotización. */
+function ListaCotizacionesSec({
+  cotizaciones,
+  habilitado,
+  vendedor,
+  rol,
+  onFacturar,
+}: {
+  cotizaciones: CotizacionVenta[];
+  habilitado: boolean;
+  vendedor: string;
+  rol: Parameters<typeof cotizacionANotaPedido>[2];
+  onFacturar: (npId: string) => void;
+}) {
+  const [anular, setAnular] = useState<CotizacionVenta | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const facturar = async (c: CotizacionVenta) => {
+    const resultado: { np?: NotaPedido } = {};
+    setEnviando(true);
+    const ok = await ejecutarAsync(async () => {
+      resultado.np = await cotizacionAFacturar(c.id, vendedor, rol);
+    }, `${c.numero} lista para comprobante: nota de pedido aprobada y stock descontado`);
+    setEnviando(false);
+    if (ok && resultado.np) onFacturar(resultado.np.id);
+  };
+  return (
+    <Card>
+      <CardHeader title="Cotizaciones de Secocha" subtitle="Una cotización pasa a nota de pedido o se factura. Una nota de pedido nunca vuelve a cotización." />
+      {cotizaciones.length === 0 ? (
+        <p className="p-4 text-sm text-plomo-500">Sin cotizaciones registradas.</p>
+      ) : (
+        <ul className="divide-y divide-plomo-100">
+          {cotizaciones.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+              <div className="text-sm">
+                <span className="font-semibold text-fg">{c.numero}</span> · {c.cliente} · {soles(c.total)}
+                <span className="ml-2 text-xs text-plomo-500">{c.estado}</span>
+              </div>
+              {habilitado && c.estado === "VIGENTE" && (
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={enviando}
+                    onClick={() => ejecutarAsync(() => cotizacionANotaPedido(c.id, vendedor, rol), `${c.numero} pasó a nota de pedido`)}
+                  >
+                    <FileText size={14} /> Pasar a NP
+                  </Button>
+                  <Button size="sm" variant="warning" disabled={enviando} onClick={() => facturar(c)}>
+                    <Receipt size={14} /> Facturar
+                  </Button>
+                  <Button size="sm" variant="danger" onClick={() => { setAnular(c); setMotivo(""); }}>
+                    <Ban size={14} /> Anular
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Modal open={!!anular} onClose={() => setAnular(null)} title={`Anular ${anular?.numero ?? ""}`}>
+        <div className="space-y-3">
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo de la anulación" />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAnular(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              disabled={!motivo.trim()}
+              onClick={() => {
+                if (anular && ejecutar(() => anularCotizacionSec(anular.id, motivo, rol), `${anular.numero} anulada`)) setAnular(null);
+              }}
+            >
+              Anular cotización
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </Card>
   );
 }
