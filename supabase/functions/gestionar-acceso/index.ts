@@ -198,8 +198,11 @@ Deno.serve(async (req) => {
   const { data: acc, error: errAcc } = await admin.from("accesos_sistema").select("*").eq("id", id).maybeSingle();
   if (errAcc || !acc) return json({ error: "Acceso no encontrado." }, 404);
 
+  // Antes el error de perfiles se ignoraba: accesos_sistema se guardaba y el perfil (sesión) quedaba con datos viejos.
   const cambiarPerfil = async (campos: Record<string, unknown>) => {
-    if (acc.user_id) await admin.from("perfiles").update(campos).eq("id", acc.user_id);
+    if (!acc.user_id) return null;
+    const { error } = await admin.from("perfiles").update(campos).eq("id", acc.user_id);
+    return error ? error.message : null;
   };
 
   if (accion === "actualizar") {
@@ -211,7 +214,8 @@ Deno.serve(async (req) => {
     const { data: fila, error } = await admin.from("accesos_sistema").update(cambios).eq("id", id).select("*").single();
     if (error) return json({ error: error.message }, 500);
     if (acc.user_id) {
-      await cambiarPerfil({ nombre: datos.nombre_completo, nombre_completo: datos.nombre_completo, correo: datos.correo, email: datos.correo, rol: mod!.rol, ...extraPerfil(extrasAntes), ...extraPermisos(), modulos: rutasTodas, modulo_asignado: mod!.moduloAsignado });
+      const errPerfil = await cambiarPerfil({ nombre: datos.nombre_completo, nombre_completo: datos.nombre_completo, correo: datos.correo, email: datos.correo, rol: mod!.rol, ...extraPerfil(extrasAntes), ...extraPermisos(), modulos: rutasTodas, modulo_asignado: mod!.moduloAsignado });
+      if (errPerfil) return json({ error: `Los datos se guardaron, pero el perfil de acceso no se actualizó: ${errPerfil}` }, 500);
       if (datos.correo !== acc.correo) await admin.auth.admin.updateUserById(acc.user_id, { email: datos.correo, email_confirm: true });
     }
     const cambiados = ["nombre_completo", "correo", "puesto", "celular", "fecha_inicio", "fecha_cese", "modulo", "dni"].filter((k) => String((acc as Record<string, unknown>)[k] ?? "") !== String((datos as Record<string, unknown>)[k] ?? ""));
