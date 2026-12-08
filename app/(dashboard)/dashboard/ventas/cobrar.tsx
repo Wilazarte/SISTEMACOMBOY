@@ -2,14 +2,19 @@
 
 import { BotonFiltros } from "@/components/ui/BotonFiltros";
 import { useState } from "react";
-import { BarChart3, FileCheck2, FileSpreadsheet, FileText, Lock, Pencil, Trash2, Wallet, X } from "lucide-react";
+import { BadgeCheck, BarChart3, FileCheck2, FileSpreadsheet, FileText, Lock, Pencil, Trash2, Wallet, X } from "lucide-react";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Textarea, cn, ejecutar } from "@/components/ui";
 import { esSoporte, getSesion } from "@/lib/auth";
-import { KEYS, fechaPE, hoy, puede, r2, soles, useRol, useStore } from "@/lib/storage";
+import { KEYS, enSucursal, fechaPE, hoy, puede, r2, soles, useRol, useStore } from "@/lib/storage";
+import { CAJAS_SECOCHA } from "@/lib/cajas";
 import {
   TIPOS_COMPROBANTE_EXTERNO,
+  datosConstancia,
   filasCxC,
+  getCobros,
+  getComprobantes,
+  getNotasPedido,
   registrarCobro,
   registrarCobroNP,
   registrarComprobanteExterno,
@@ -23,7 +28,7 @@ import {
 } from "@/lib/ventas";
 import type { CobroVenta, ComprobanteExterno, ComprobanteVenta, NotaPedido, TipoComprobanteExterno } from "@/lib/types";
 import { CUENTAS_COBRO, medioCobro } from "./comun";
-import { pdfNotaPedidoActualizada, pdfReporteDeuda } from "@/lib/pdf";
+import { pdfConstanciaNoAdeudo, pdfNotaPedidoActualizada, pdfReporteDeuda } from "@/lib/pdf";
 import { guardarExcel } from "@/lib/guardarArchivo";
 
 const filtrosVacios = {
@@ -44,8 +49,15 @@ const AGRUPAR: Record<AgruparDeuda, string> = { cliente: "Cliente", vendedor: "V
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre"];
 const mesLabel = (ym: string) => `${MESES[Number(ym.slice(5, 7)) - 1] ?? ym} ${ym.slice(0, 4)}`;
 
+// Secocha (Williams 2026-12-08): se cobra con sus medios de pago (sin los de crédito, que no son un cobro)
+const MEDIOS_COBRO_SECOCHA = CAJAS_SECOCHA.filter((c) => c.tipo !== "CREDITO");
+
 export function CuentasPorCobrar() {
   const [rol] = useRol();
+  const secocha = enSucursal();
+  const cuentasCobro = secocha ? MEDIOS_COBRO_SECOCHA.map((c) => c.nombre) : CUENTAS_COBRO;
+  const medioDe = (cuenta: string): "CAJA" | "BANCO" =>
+    secocha ? (MEDIOS_COBRO_SECOCHA.find((c) => c.nombre === cuenta)?.tipo === "EFECTIVO" ? "CAJA" : "BANCO") : medioCobro(cuenta);
   const notas = useStore<NotaPedido[]>(KEYS.NOTAS_PEDIDO, []);
   const comprobantes = useStore<ComprobanteVenta[]>(KEYS.COMPROBANTES, []);
   const cobros = useStore<CobroVenta[]>(KEYS.COBROS, []);
@@ -57,7 +69,7 @@ export function CuentasPorCobrar() {
   // Editar / eliminar cobros: solo SOPORTE y con PIN
   const soporte = esSoporte(getSesion());
   const [externo, setExterno] = useState<FilaCxC | null>(null);
-  const [datos, setDatos] = useState({ monto: 0, cuenta: CUENTAS_COBRO[0], referencia: "", fecha: hoy(), observacion: "" });
+  const [datos, setDatos] = useState({ monto: 0, cuenta: (enSucursal() ? MEDIOS_COBRO_SECOCHA[0].nombre : CUENTAS_COBRO[0]) as string, referencia: "", fecha: hoy(), observacion: "" });
   const habilitado = puede(rol, "venta.cobrar");
   const puedeReferir = habilitado || puede(rol, "venta.gestionar");
 
@@ -153,8 +165,14 @@ export function CuentasPorCobrar() {
     });
   };
 
+  // Constancia de no adeudo (Secocha): documento cancelado por completo
+  const verConstancia = (fila: FilaCxC, n = notas, c = comprobantes, cb = cobros) => {
+    const d = datosConstancia(fila, n, c, cb);
+    if (d) pdfConstanciaNoAdeudo(d);
+  };
+
   const abrir = (f: FilaCxC) => {
-    setDatos({ monto: f.saldo, cuenta: CUENTAS_COBRO[0], referencia: "", fecha: hoy(), observacion: "" });
+    setDatos({ monto: f.saldo, cuenta: cuentasCobro[0], referencia: "", fecha: hoy(), observacion: "" });
     setSel(f);
   };
 
@@ -355,6 +373,13 @@ export function CuentasPorCobrar() {
                       <FileText size={14} />
                     </Button>
                   </span>
+                  {secocha && f.saldo <= 0.001 && (
+                    <span className="tip" data-tip="Constancia de no adeudo">
+                      <Button size="sm" variant="secondary" onClick={() => verConstancia(f)} aria-label="Constancia de no adeudo">
+                        <BadgeCheck size={14} />
+                      </Button>
+                    </span>
+                  )}
                   {habilitado && f.saldo > 0 && (
                     <span className="tip" data-tip="Registrar cobro">
                       <Button size="sm" variant="warning" onClick={() => abrir(f)} aria-label="Registrar cobro">
@@ -423,13 +448,23 @@ export function CuentasPorCobrar() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const d = { ...datos, medio: medioCobro(datos.cuenta) };
+              const d = { ...datos, medio: medioDe(datos.cuenta) };
               const usuario = getSesion()?.usuario ?? "";
               const ok = ejecutar(
                 () => (sel.origen === "NP" ? registrarCobroNP(sel.id, d, usuario, rol) : registrarCobro(sel.id, d, usuario, rol)),
                 "Cobro registrado"
               );
-              if (ok) setSel(null);
+              if (ok) {
+                setSel(null);
+                // Secocha: si con este cobro se canceló todo, sale la constancia de no adeudo
+                if (secocha) {
+                  const n = getNotasPedido();
+                  // Un comprobante al contado ya cancelado sale de la lista de Cuentas por cobrar: se arma su fila igual
+                  const c = getComprobantes().map((x) => (x.id === sel.id && x.formaPago === "CONTADO" ? { ...x, formaPago: "CREDITO" as ComprobanteVenta["formaPago"] } : x));
+                  const fila = filasCxC(n, c).find((x) => x.origen === sel.origen && x.id === sel.id);
+                  if (fila && fila.saldo <= 0.001) verConstancia(fila, n, c, getCobros());
+                }
+              }
             }}
             className="space-y-3"
           >
@@ -445,7 +480,7 @@ export function CuentasPorCobrar() {
                 <Input type="date" value={datos.fecha} onChange={(e) => setDatos({ ...datos, fecha: e.target.value })} />
               </Field>
               <Field label="Caja / Banco">
-                <Select value={datos.cuenta} onChange={(e) => setDatos({ ...datos, cuenta: e.target.value })} options={CUENTAS_COBRO.map((c) => ({ value: c, label: c }))} />
+                <Select value={datos.cuenta} onChange={(e) => setDatos({ ...datos, cuenta: e.target.value })} options={cuentasCobro.map((c) => ({ value: c, label: c }))} />
               </Field>
               <Field label="N° operación / referencia">
                 <Input value={datos.referencia} onChange={(e) => setDatos({ ...datos, referencia: e.target.value })} />

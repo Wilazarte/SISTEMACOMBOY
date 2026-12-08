@@ -43,6 +43,7 @@ import type {
   Cliente,
   CobroVenta,
   ComprobanteExterno,
+  ConstanciaNoAdeudo,
   ComprobanteVenta,
   CondicionPago,
   CostosNP,
@@ -1474,6 +1475,46 @@ export function reporteDeuda(filas: FilaCxC[], por: AgruparDeuda): GrupoDeuda[] 
     .sort((a, b) => (por === "mes" ? b.grupo.localeCompare(a.grupo) : b.saldo - a.saldo));
 }
 
+// ---------------------------------------------------------------------
+// Constancia de no adeudo (Secocha, Williams 2026-12-08): al completar el pago total de la factura / boleta o de la
+// NP aprobada se emite sola. Número CNA-<documento> (uno por documento), sin SQL (va en ventas.data).
+// ---------------------------------------------------------------------
+const constanciaPara = (documento: string, fecha: string, usuario: string): ConstanciaNoAdeudo => ({ numero: `CNA-${documento}`, fecha, usuario });
+
+export interface DatosConstancia {
+  constancia: ConstanciaNoAdeudo;
+  documento: string;
+  tipoDocumento: string;
+  fechaDocumento: string;
+  cliente: string;
+  clienteDoc: string;
+  total: number;
+  externo?: ComprobanteExterno;
+  npNumero?: string;
+  pagos: CobroVenta[];
+}
+
+/** Datos de la constancia de una fila de Cuentas por cobrar ya cancelada (o null si aún debe o no es de Secocha). */
+export function datosConstancia(fila: FilaCxC, notas: NotaPedido[], comprobantes: ComprobanteVenta[], cobros: CobroVenta[]): DatosConstancia | null {
+  if (fila.saldo > 0.001) return null;
+  const v = ventaActualizada(fila, notas, comprobantes, cobros);
+  const doc = fila.origen === "NP" ? v.np : v.comprobante;
+  const constancia = doc?.constanciaNoAdeudo ?? (enSucursal() ? constanciaPara(fila.documento, v.pagos.map((p) => p.fecha).sort().at(-1) ?? hoy(), getSesion()?.usuario ?? "") : null);
+  if (!constancia) return null;
+  return {
+    constancia,
+    documento: fila.documento,
+    tipoDocumento: fila.origen === "NP" ? "Nota de pedido" : (v.comprobante ? tipoLabel[v.comprobante.tipo] : "Comprobante"),
+    fechaDocumento: fila.fecha,
+    cliente: fila.cliente,
+    clienteDoc: fila.clienteDoc,
+    total: fila.total,
+    externo: fila.externo,
+    npNumero: v.comprobante?.npNumero,
+    pagos: [...v.pagos].sort((a, b) => a.fecha.localeCompare(b.fecha)),
+  };
+}
+
 /** Cobro a cuenta de una NP aprobada: DEBE Caja/Banco / HABER 1212 (la venta ya se registró al aprobar). */
 export function registrarCobroNP(
   npId: string,
@@ -1520,10 +1561,18 @@ export function registrarCobroNP(
   };
   actualizarNP(np.id, (n) => {
     const cobrado = r2((n.cobrado ?? 0) + monto);
+    const total = cobrado >= n.total - 0.001;
+    // Secocha: al completar el pago se emite la constancia de no adeudo (Williams 2026-12-08)
+    const cna = total && enSucursal() && !n.constanciaNoAdeudo ? constanciaPara(n.numero, cobro.fecha, usuario) : undefined;
     return {
       ...n,
       cobrado,
-      historial: [...n.historial, nuevoEvento(rol, cobrado >= n.total - 0.001 ? "Cobrado (total)" : "Cobro parcial", `S/ ${monto.toFixed(2)} · ${cuenta}`)],
+      ...(cna ? { constanciaNoAdeudo: cna } : {}),
+      historial: [
+        ...n.historial,
+        nuevoEvento(rol, total ? "Cobrado (total)" : "Cobro parcial", `S/ ${monto.toFixed(2)} · ${cuenta}`),
+        ...(cna ? [nuevoEvento(rol, "Constancia de no adeudo", cna.numero)] : []),
+      ],
     };
   });
   escribir(KEYS.COBROS, [cobro, ...getCobros()]);
@@ -1604,8 +1653,13 @@ export function registrarCobro(
   if (!(monto > 0)) throw new ErpError("El monto debe ser mayor a 0.");
   if (monto > c.saldo + 0.001) throw new ErpError(`El monto supera el saldo (S/ ${c.saldo.toFixed(2)}).`);
   if (!datos.cuenta.trim()) throw new ErpError("Indique la caja o banco.");
-  const nuevo = { ...c, saldo: r2(c.saldo - monto) };
+  const nuevo: ComprobanteVenta = { ...c, saldo: r2(c.saldo - monto) };
   nuevo.historial = [...c.historial, nuevoEvento(rol, nuevo.saldo <= 0 ? "Cobrado (total)" : "Cobro parcial", `S/ ${monto.toFixed(2)} · ${datos.cuenta}`)];
+  // Secocha: al completar el pago se emite la constancia de no adeudo (Williams 2026-12-08)
+  if (nuevo.saldo <= 0.001 && enSucursal() && !c.constanciaNoAdeudo) {
+    nuevo.constanciaNoAdeudo = constanciaPara(c.numero, datos.fecha || hoy(), usuario);
+    nuevo.historial = [...nuevo.historial, nuevoEvento(rol, "Constancia de no adeudo", nuevo.constanciaNoAdeudo.numero)];
+  }
   const cobro: CobroVenta = {
     id: uid(),
     comprobanteId: c.id,

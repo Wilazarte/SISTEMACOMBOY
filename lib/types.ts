@@ -943,6 +943,8 @@ export interface NotaPedido {
   cobrado?: number;
   /** Comprobante emitido en un sistema externo (aún no hay conexión con SUNAT). */
   comprobanteExterno?: ComprobanteExterno;
+  /** Secocha: constancia de no adeudo emitida al completar el pago (Williams 2026-12-08). */
+  constanciaNoAdeudo?: ConstanciaNoAdeudo;
   historial: EventoHistorial[];
   editadoPor?: string;
   editadoEn?: string;
@@ -1090,7 +1092,16 @@ export interface ComprobanteVenta {
   asientoId?: string;
   vendedor: string;
   comprobanteExterno?: ComprobanteExterno;
+  /** Secocha: constancia de no adeudo emitida al completar el pago (Williams 2026-12-08). */
+  constanciaNoAdeudo?: ConstanciaNoAdeudo;
   historial: EventoHistorial[];
+}
+
+/** Constancia de no adeudo (Secocha): número CNA-<documento>, fecha de cancelación y quién registró el último cobro. */
+export interface ConstanciaNoAdeudo {
+  numero: string;
+  fecha: string;
+  usuario: string;
 }
 
 export interface CobroVenta {
