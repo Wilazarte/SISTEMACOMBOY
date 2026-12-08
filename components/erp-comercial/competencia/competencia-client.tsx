@@ -157,7 +157,7 @@ function Comparativa({ competidores, equipos, inicial }: { competidores: Comp[];
 function CompetidorForm({ competidor, trigger }: { competidor?: Competidor; trigger: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ nombre: competidor?.nombre ?? "", web: competidor?.web ?? "", pais: competidor?.pais ?? "", fortalezas: competidor?.fortalezas ?? "", debilidades: competidor?.debilidades ?? "", notas: competidor?.notas ?? "" });
+  const [f, setF] = useState({ nombre: competidor?.nombre ?? "", web: competidor?.web ?? "", pais: competidor?.pais ?? "", fortalezas: competidor?.fortalezas ?? "", debilidades: competidor?.debilidades ?? "", notas: competidor?.notas ?? "", estrategia: competidor?.estrategia ?? "", condicionesComerciales: competidor?.condicionesComerciales ?? "" });
   async function guardar() {
     try {
       if (competidor) await api(`/erp/api/competencia/${competidor.id}`, "PUT", f);
@@ -179,6 +179,8 @@ function CompetidorForm({ competidor, trigger }: { competidor?: Competidor; trig
           <Field label="País / origen"><Input value={f.pais} onChange={(e) => setF({ ...f, pais: e.target.value })} /></Field>
           <Field label="Fortalezas (una por línea)" className="sm:col-span-2"><Textarea value={f.fortalezas} onChange={(e) => setF({ ...f, fortalezas: e.target.value })} /></Field>
           <Field label="Debilidades (una por línea)" className="sm:col-span-2"><Textarea value={f.debilidades} onChange={(e) => setF({ ...f, debilidades: e.target.value })} /></Field>
+          <Field label="Estrategia frente a este competidor" className="sm:col-span-2"><Textarea value={f.estrategia} onChange={(e) => setF({ ...f, estrategia: e.target.value })} /></Field>
+          <Field label="Condiciones comerciales (plazos, descuentos, garantía)" className="sm:col-span-2"><Textarea value={f.condicionesComerciales} onChange={(e) => setF({ ...f, condicionesComerciales: e.target.value })} /></Field>
         </div>
         <div className="flex justify-end"><Button onClick={guardar}>Guardar</Button></div>
       </DialogContent>
@@ -190,7 +192,7 @@ function ProductoForm({ competidores, equipos }: { competidores: Comp[]; equipos
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ competidorId: competidores[0]?.id ?? "", equipoId: equipos[0]?.id ?? "", nombre: "", marca: "", precio: 0, fortalezas: "", debilidades: "" });
+  const [f, setF] = useState({ competidorId: competidores[0]?.id ?? "", equipoId: equipos[0]?.id ?? "", nombre: "", marca: "", precio: 0, fuentePrecio: "", fortalezas: "", debilidades: "" });
   const [specs, setSpecs] = useState("potencia: \nvoltaje: \npeso: \ngarantia: ");
   async function guardar() {
     setBusy(true);
@@ -218,6 +220,7 @@ function ProductoForm({ competidores, equipos }: { competidores: Comp[]; equipos
           <Field label="Producto"><Input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></Field>
           <Field label="Marca"><Input value={f.marca} onChange={(e) => setF({ ...f, marca: e.target.value })} /></Field>
           <Field label="Precio (S/)"><Input type="number" value={f.precio} onChange={(e) => setF({ ...f, precio: Number(e.target.value) })} /></Field>
+          <Field label="Fuente del precio (web, catálogo, cliente, visita)" className="sm:col-span-2"><Input value={f.fuentePrecio} onChange={(e) => setF({ ...f, fuentePrecio: e.target.value })} /></Field>
           <Field label="Ficha (campo: valor por línea)" className="sm:col-span-2"><Textarea value={specs} onChange={(e) => setSpecs(e.target.value)} /></Field>
           <Field label="Fortalezas"><Textarea value={f.fortalezas} onChange={(e) => setF({ ...f, fortalezas: e.target.value })} /></Field>
           <Field label="Debilidades"><Textarea value={f.debilidades} onChange={(e) => setF({ ...f, debilidades: e.target.value })} /></Field>

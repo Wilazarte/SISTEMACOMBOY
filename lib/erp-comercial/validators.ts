@@ -80,5 +80,7 @@ export function competidorData(b: B) {
     fortalezas: String(b.fortalezas ?? ""),
     debilidades: String(b.debilidades ?? ""),
     notas: b.notas ? String(b.notas) : null,
+    estrategia: String(b.estrategia ?? ""),
+    condicionesComerciales: String(b.condicionesComerciales ?? ""),
   };
 }
