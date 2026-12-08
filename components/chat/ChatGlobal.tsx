@@ -1,13 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ChevronDown, ChevronLeft, Download, FileText, MessageSquare, Paperclip, Pin, PinOff, Send, Users, Video, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bell, ChevronDown, ChevronLeft, ClipboardList, Download, FileText, Lock, MessageSquare, Paperclip, Pin, PinOff, Search, Send, Users, Video, X } from "lucide-react";
 import type { Sesion } from "@/lib/auth";
 import { estiloSeccion } from "@/lib/seccionColor";
-import { MAX_ADJUNTO, esAudio, esImagen, esVideo, puedeChatLogisticaSedes, tamanoLegible, useChatGlobal, type CanalChat, type MensajeChat } from "@/lib/chat";
+import { MAX_ADJUNTO, esAudio, esImagen, esVideo, puedeChatLogisticaSedes, sonarAlerta, tamanoLegible, useChatGlobal, type CanalChat, type Contacto, type MensajeChat } from "@/lib/chat";
 import { enSucursal } from "@/lib/storage";
 import { usePresencia } from "@/lib/presencia";
 import { guardarArchivo } from "@/lib/guardarArchivo";
+import { useNotifFlujo, abrirAviso, abiertoPor, type NotifFlujo } from "@/lib/notificacionesFlujo";
+
+/** Pestañas del chat: conversación, contactos (alias), solicitudes entre módulos y avisos del sistema. */
+type Vista = "chat" | "contactos" | "solicitudes" | "avisos";
+/** Módulos a los que se puede pedir algo (puente entre módulos). */
+const NOMBRE_DESTINO: Record<string, string> = { LOGISTICA: "Logística", FINANZAS: "Finanzas", PRODUCCION: "Producción", COMERCIAL: "Comercial", GERENCIA: "Gerencia", ALMACEN: "Almacén" };
+const nombreModulo = (c?: string | null) => (c ? (NOMBRE_DESTINO[c] ?? c) : "");
+const MODULOS_DESTINO = ["LOGISTICA", "FINANZAS", "PRODUCCION", "COMERCIAL", "GERENCIA"] as const;
 
 /** Evento para abrir la barra del chat desde cualquier pantalla: window.dispatchEvent(new Event(EV_ABRIR_CHAT)). */
 export const EV_ABRIR_CHAT = "erp:abrir-chat";
@@ -34,9 +43,34 @@ const colorDe = (u: string) => COLORES[[...u].reduce((a, c) => a + c.charCodeAt(
 export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Sesion; modulo: string; abierto: boolean; setAbierto: (v: boolean) => void }) {
   // Canales (Williams 2026-12-08): chat general de la sede + chat de Logística Arequipa ↔ Secocha
   const [canal, setCanal] = useState<CanalChat>("GENERAL");
-  const { mensajes, conCanales, sinLeerCanal, faltaTabla, urls, leidoHasta, sinLeer, enviar, llamar, fijar, marcarLeido } = useChatGlobal(sesion, modulo, canal);
-  const verCanales = conCanales && puedeChatLogisticaSedes(sesion);
+  const [vista, setVista] = useState<Vista>("chat");
+  // Conversación privada con un contacto (alias). null = chat de grupo.
+  const [contacto, setContacto] = useState<Contacto | null>(null);
+  const {
+    mensajes,
+    sinLeer,
+    sinLeerCanal,
+    sinLeerPorContacto,
+    faltaTabla,
+    urls,
+    leidoHasta,
+    contactos,
+    solicitudes,
+    pendientesMios,
+    miModulo,
+    enviar,
+    llamar,
+    solicitar,
+    atender,
+    fijar,
+    marcarLeido,
+  } = useChatGlobal(sesion, modulo, canal, contacto?.id ?? null);
+  const verCanales = puedeChatLogisticaSedes(sesion) && !contacto;
+  /** Dónde va lo que se escribe: al contacto (privado) o al grupo. */
+  const destinoEnvio: Partial<MensajeChat> = contacto ? { canal: "PRIVADO", destinatario_id: contacto.id } : {};
   const nombreGeneral = enSucursal() ? "Secocha" : "Arequipa";
+  const { items: avisos } = useNotifFlujo(true);
+  const avisosSinLeer = avisos.filter((a) => !a.leida).length;
   const conectados = usePresencia(sesion, modulo, "erp-chat-presencia");
   const [texto, setTexto] = useState("");
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -97,27 +131,35 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
   }, [abierto, visible, abajo, ultimo, sinLeer, marcarLeido]);
 
   // Título de la pestaña del navegador parpadea con los no leídos (como WhatsApp Web)
+  const total = sinLeer + pendientesMios.length + avisosSinLeer;
   useEffect(() => {
-    if (!sinLeer) return;
+    if (!total) return;
     const base = document.title.replace(/^\(\d+\) /, "");
     let on = false;
     const t = setInterval(() => {
       on = !on;
-      document.title = on ? `(${sinLeer}) ${base}` : base;
+      document.title = on ? `(${total}) ${base}` : base;
     }, 1000);
     return () => {
       clearInterval(t);
       document.title = base;
     };
-  }, [sinLeer]);
+  }, [total]);
 
   const fijados = useMemo(() => mensajes.filter((m) => m.fijado).sort((a, b) => (b.fijado_en ?? "").localeCompare(a.fijado_en ?? "")), [mensajes]);
+
+  // Alerta hasta que se atiende: una solicitud pendiente para mi módulo suena cada 20 segundos
+  useEffect(() => {
+    if (!pendientesMios.length) return;
+    const t = setInterval(sonarAlerta, 20000);
+    return () => clearInterval(t);
+  }, [pendientesMios.length]);
 
   const mandar = async (e?: FormEvent) => {
     e?.preventDefault();
     if (enviando || (!texto.trim() && !archivo)) return;
     setEnviando(true);
-    const err = await enviar(texto, archivo);
+    const err = await enviar(texto, archivo, destinoEnvio);
     setEnviando(false);
     setError(err ?? "");
     if (!err) {
@@ -141,7 +183,7 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
     // Se abre antes del await para que el navegador no bloquee la ventana emergente
     const w = window.open("about:blank", "_blank");
     if (w) w.opener = null;
-    const { url, error: err } = await llamar();
+    const { url, error: err } = await llamar(destinoEnvio);
     if (w) w.location.href = url;
     else window.open(url, "_blank", "noopener");
     if (err) setError(err);
@@ -199,10 +241,20 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
           <MessageSquare size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="seccion-titulo truncate text-[13px] font-bold uppercase tracking-wide">{canal === "LOGISTICA_SEDES" ? "Logística AQP ↔ Secocha" : "Chat grupal"}</p>
+          <p className="seccion-titulo truncate text-[13px] font-bold uppercase tracking-wide">
+            {contacto ? contacto.alias : canal === "LOGISTICA_SEDES" ? "Logística AQP ↔ Secocha" : "Chat grupal"}
+          </p>
           <p className="flex items-center gap-1 truncate text-[11px] text-[#fecdd3]" title={conectados.map((c) => `${c.nombre || c.usuario} (${c.modulo})`).join(", ")}>
             <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" aria-hidden />
-            <Users size={11} /> {conectados.length} en línea · {!conCanales ? "toda la empresa" : canal === "LOGISTICA_SEDES" ? "Logística de ambas sedes" : `sede ${nombreGeneral}`}
+            {contacto ? (
+              <>
+                <Lock size={10} /> Privado · {contacto.modulo ?? "sin módulo"}
+              </>
+            ) : (
+              <>
+                <Users size={11} /> {conectados.length} en línea · {canal === "LOGISTICA_SEDES" ? "Logística de ambas sedes" : `sede ${nombreGeneral}`}
+              </>
+            )}
           </p>
         </div>
         <button type="button" onClick={videollamada} disabled={faltaTabla} title="Iniciar videollamada del grupo" aria-label="Iniciar videollamada" className="rounded-lg p-2 text-white hover:bg-white/[0.12] disabled:opacity-40">
@@ -217,7 +269,41 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
         </button>
       </header>
 
-      {verCanales && (
+      {/* Pestañas: chat, contactos (alias), solicitudes entre módulos y avisos del sistema */}
+      <nav aria-label="Secciones del chat" className="mx-2 mb-2 grid grid-cols-4 gap-1 rounded-xl bg-black/25 p-1 text-[10px] font-bold uppercase tracking-wide">
+        {(
+          [
+            ["chat", "Chat", MessageSquare, 0],
+            ["contactos", "Contactos", Users, 0],
+            ["solicitudes", "Solicitudes", ClipboardList, pendientesMios.length],
+            ["avisos", "Avisos", Bell, avisosSinLeer],
+          ] as [Vista, string, typeof Users, number][]
+        ).map(([v, t, Icono, n]) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => {
+              setVista(v);
+              if (v === "chat") setContacto(null);
+            }}
+            aria-pressed={vista === v}
+            className={`relative flex flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 ${vista === v ? "bg-white text-[#c4001c]" : "text-white hover:bg-white/[0.08]"}`}
+          >
+            <Icono size={14} />
+            {t}
+            {n > 0 && <span className={`absolute right-0.5 top-0.5 rounded-full px-1 text-[9px] text-white ${v === "solicitudes" ? "chat-parpadeo bg-[#f59e0b]" : "bg-[#0066ff]"}`}>{n}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {/* Alerta de solicitudes sin atender para mi módulo: se mantiene hasta que alguien la atiende */}
+      {pendientesMios.length > 0 && vista !== "solicitudes" && (
+        <button type="button" onClick={() => setVista("solicitudes")} className="chat-parpadeo mx-2 mb-2 rounded-xl bg-[#f59e0b] px-3 py-2 text-left text-[12px] font-bold text-[#1f2937]">
+          {pendientesMios.length === 1 ? "1 solicitud sin atender de otro módulo" : `${pendientesMios.length} solicitudes sin atender de otros módulos`} · ver
+        </button>
+      )}
+
+      {verCanales && vista === "chat" && (
         <div className="mx-2 mb-2 grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1 text-[11px] font-bold uppercase tracking-wide">
           {(
             [
@@ -250,7 +336,27 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
         </button>
       )}
 
-      {verFijados ? (
+      {vista !== "chat" ? (
+        <PanelExtra
+          vista={vista}
+          contactos={contactos}
+          sinLeerPorContacto={sinLeerPorContacto}
+          solicitudes={solicitudes}
+          miUsuario={sesion.usuario}
+          miModulo={miModulo}
+          avisos={avisos}
+          onContacto={(c) => {
+            setContacto(c);
+            setVista("chat");
+          }}
+          onSolicitar={solicitar}
+          onAtender={async (id) => {
+            const err = await atender(id);
+            if (err) setError(err);
+          }}
+          onAviso={(a) => void abrirAviso(a)}
+        />
+      ) : verFijados ? (
         <div className="chat-claro mx-2 min-h-0 flex-1 space-y-2 overflow-y-auto rounded-2xl p-3">
           <p className="text-[12px] font-bold uppercase tracking-wide text-[#4b5563]">Mensajes fijados ({fijados.length})</p>
           {fijados.length === 0 && <p className="text-[12px] text-[#4b5563]">No hay mensajes fijados. Pase el mouse sobre un mensaje y toque el pin.</p>}
@@ -372,11 +478,17 @@ function Burbuja({ m, mio, url, onFijar, onCarga }: { m: MensajeChat; mio: boole
     <div id={`chat-msg-${m.id}`} className={`group my-1 flex ${mio ? "justify-end" : "justify-start"} rounded-lg transition-colors`}>
       <div className={`relative max-w-[85%] rounded-xl px-2.5 py-1.5 shadow ${mio ? "rounded-tr-sm bg-[#d6e6ff]" : "rounded-tl-sm bg-white"} ${m.fijado ? "ring-2 ring-[#f59e0b]" : ""}`}>
         <span className="flex items-baseline gap-1.5">
-          <span className="truncate text-[12px] font-semibold" style={{ color: colorDe(m.usuario) }}>
-            {m.nombre || m.usuario}
+          <span className="truncate text-[12px] font-semibold" style={{ color: colorDe(m.usuario) }} title={m.nombre ?? undefined}>
+            {m.alias || m.nombre || m.usuario}
           </span>
           {m.modulo && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-[#6b7280]">{m.modulo}</span>}
         </span>
+        {m.canal === "SOLICITUD" && (
+          <span className={`mb-1 mt-0.5 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${m.atendida ? "bg-[#dcfce7] text-[#166534]" : "bg-[#fef3c7] text-[#92400e]"}`}>
+            <ClipboardList size={11} />
+            {m.atendida ? `Atendida por ${m.atendida_por ?? "—"}` : `Pedido a ${nombreModulo(m.destino_modulo)}`}
+          </span>
+        )}
         {m.tipo === "llamada" ? (
           <span className="my-1 flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#dcfce7] text-[#15803d]">
@@ -445,6 +557,154 @@ function Adjunto({ m, url, onCarga }: { m: MensajeChat; url?: string; onCarga: (
       >
         <Download size={15} />
       </button>
+    </div>
+  );
+}
+
+/** Contactos (alias), solicitudes entre módulos y avisos del sistema, dentro del mismo chat. */
+function PanelExtra({
+  vista,
+  contactos,
+  sinLeerPorContacto,
+  solicitudes,
+  miUsuario,
+  miModulo,
+  avisos,
+  onContacto,
+  onSolicitar,
+  onAtender,
+  onAviso,
+}: {
+  vista: Vista;
+  contactos: Contacto[];
+  sinLeerPorContacto: (id: string) => number;
+  solicitudes: MensajeChat[];
+  miUsuario: string;
+  miModulo: string | null;
+  avisos: NotifFlujo[];
+  onContacto: (c: Contacto) => void;
+  onSolicitar: (destino: string, texto: string) => Promise<string | null>;
+  onAtender: (id: string) => Promise<void>;
+  onAviso: (a: NotifFlujo) => void;
+}) {
+  const router = useRouter();
+  const [buscar, setBuscar] = useState("");
+  const [destino, setDestino] = useState<string>(miModulo === "FINANZAS" ? "LOGISTICA" : "FINANZAS");
+  const [detalle, setDetalle] = useState("");
+  const [err, setErr] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  const q = buscar.trim().toLowerCase();
+  const filtrados = contactos.filter((c) => !q || `${c.alias} ${c.nombre ?? ""}`.toLowerCase().includes(q));
+  const destinos = MODULOS_DESTINO.filter((m) => m !== miModulo);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (enviando) return;
+    setEnviando(true);
+    const error = await onSolicitar(destino, detalle);
+    setEnviando(false);
+    setErr(error ?? "");
+    if (!error) setDetalle("");
+  };
+
+  if (vista === "contactos")
+    return (
+      <div className="chat-claro mx-2 min-h-0 flex-1 space-y-2 overflow-y-auto rounded-2xl p-3">
+        <label className="flex items-center gap-2 rounded-lg border border-[#d1d5db] bg-white px-2.5 py-2 text-[#4b5563]">
+          <Search size={14} />
+          <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar alias o nombre" className="min-w-0 flex-1 bg-transparent text-[13px] text-[#111827] outline-none" />
+        </label>
+        <p className="text-[11px] text-[#4b5563]">Escriba a cualquier persona por su alias, como en WhatsApp. El mensaje privado solo lo ven ustedes dos.</p>
+        {filtrados.length === 0 && <p className="text-[12px] text-[#4b5563]">No hay contactos con ese nombre.</p>}
+        {filtrados.map((c) => {
+          const n = sinLeerPorContacto(c.id);
+          return (
+            <button key={c.id} type="button" onClick={() => onContacto(c)} className="flex w-full items-center gap-2.5 rounded-lg bg-white p-2 text-left shadow-sm hover:bg-[#f3f4f6]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#c4001c] text-[12px] font-bold text-white">{c.alias.slice(0, 2).toUpperCase()}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-semibold text-[#111827]">{c.alias}</span>
+                <span className="block truncate text-[11px] text-[#6b7280]">
+                  {c.nombre ?? ""} · {nombreModulo(c.modulo) || "sin módulo"}
+                </span>
+              </span>
+              {n > 0 && <span className="rounded-full bg-[#0066ff] px-1.5 text-[11px] font-bold text-white">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+    );
+
+  if (vista === "solicitudes")
+    return (
+      <div className="chat-claro mx-2 min-h-0 flex-1 space-y-2 overflow-y-auto rounded-2xl p-3">
+        <form onSubmit={enviar} className="space-y-2 rounded-xl border border-[#d1d5db] bg-white p-2.5">
+          <p className="text-[12px] font-bold uppercase tracking-wide text-[#4b5563]">Nueva solicitud a otro módulo</p>
+          <select value={destino} onChange={(e) => setDestino(e.target.value)} aria-label="Módulo que atiende" className="w-full rounded-lg border border-[#d1d5db] px-2 py-1.5 text-[13px] text-[#111827]">
+            {destinos.map((m) => (
+              <option key={m} value={m}>
+                {nombreModulo(m)}
+              </option>
+            ))}
+          </select>
+          <textarea value={detalle} onChange={(e) => setDetalle(e.target.value)} rows={3} maxLength={2000} placeholder="Ej.: Solicito pago de la OC-0123 a proveedor X por S/ 2,500" aria-label="Detalle de la solicitud" className="w-full resize-none rounded-lg border border-[#d1d5db] px-2 py-1.5 text-[13px] text-[#111827]" />
+          {err && <p className="text-[11px] text-[#b91c1c]">{err}</p>}
+          <button type="submit" disabled={enviando || !detalle.trim()} className="w-full rounded-lg bg-[#c4001c] px-3 py-2 text-[12px] font-bold uppercase tracking-wide text-white disabled:opacity-50">
+            Enviar solicitud
+          </button>
+          <p className="text-[10px] text-[#6b7280]">La solicitud llega a todos los usuarios de ese módulo y suena hasta que alguien la atiende.</p>
+        </form>
+
+        <p className="pt-1 text-[12px] font-bold uppercase tracking-wide text-[#4b5563]">Solicitudes ({solicitudes.length})</p>
+        {solicitudes.length === 0 && <p className="text-[12px] text-[#4b5563]">No hay solicitudes.</p>}
+        {[...solicitudes].reverse().map((m) => {
+          const para = m.destino_modulo === miModulo;
+          return (
+            <div key={m.id} className={`rounded-lg border bg-white p-2.5 shadow-sm ${!m.atendida && para ? "border-[#f59e0b]" : "border-[#d1d5db]"}`}>
+              <span className="block text-[11px] font-semibold text-[#6b7280]">
+                {m.alias || m.nombre || m.usuario} → {nombreModulo(m.destino_modulo)} · {dia(m.creado)} {hora(m.creado)}
+              </span>
+              <span className="mt-0.5 block whitespace-pre-wrap break-words text-[13px] text-[#111827]">{m.texto}</span>
+              <span className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+                {m.atendida ? (
+                  <span className="font-semibold text-[#166534]">Atendida por {m.atendida_por ?? "—"}{m.atendida_en ? ` · ${hora(m.atendida_en)}` : ""}</span>
+                ) : (
+                  <span className="font-semibold text-[#92400e]">Pendiente</span>
+                )}
+                {!m.atendida && para && m.usuario !== miUsuario && (
+                  <button type="button" onClick={() => void onAtender(m.id)} className="rounded-md bg-[#166534] px-2.5 py-1 font-bold text-white hover:bg-[#15803d]">
+                    Atender
+                  </button>
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    );
+
+  // avisos del sistema (tabla notificaciones: flujo, REQ, OC, expedientes)
+  return (
+    <div className="chat-claro mx-2 min-h-0 flex-1 space-y-2 overflow-y-auto rounded-2xl p-3">
+      <p className="text-[12px] font-bold uppercase tracking-wide text-[#4b5563]">Avisos del sistema</p>
+      {avisos.length === 0 && <p className="text-[12px] text-[#4b5563]">No hay avisos.</p>}
+      {avisos.slice(0, 60).map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          onClick={() => {
+            onAviso(a);
+            if (a.href) router.push(a.href);
+          }}
+          className={`block w-full rounded-lg border bg-white p-2.5 text-left shadow-sm hover:bg-[#f3f4f6] ${a.leida ? "border-[#e5e7eb] opacity-70" : "border-[#c4001c]"}`}
+        >
+          <span className="block text-[10px] font-bold uppercase tracking-wide text-[#6b7280]">
+            {nombreModulo(a.modulo) || a.modulo} · {new Date(a.created_at).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" })}
+          </span>
+          <span className="mt-0.5 block text-[13px] font-semibold text-[#111827]">{a.titulo}</span>
+          {a.mensaje && <span className="block text-[12px] text-[#374151]">{a.mensaje}</span>}
+          {a.leida && abiertoPor(a) && <span className="mt-1 block text-[10px] text-[#6b7280]">{abiertoPor(a)}</span>}
+        </button>
+      ))}
     </div>
   );
 }
