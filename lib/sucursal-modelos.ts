@@ -23,7 +23,7 @@ export interface Sucursal {
 
 export const SUCURSAL_DEFECTO: Sucursal = {
   id: "SUC-AQP-SUR",
-  nombre: "Arequipa Sur",
+  nombre: "Secocha",
   sede: "Arequipa",
   direccion: "",
   jefeId: null,

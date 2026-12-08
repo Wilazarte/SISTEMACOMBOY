@@ -3,7 +3,7 @@
 // (lib/auth.ts) y el servidor (middleware.ts) con las mismas reglas.
 // =====================================================================
 
-import { HOME_PERFIL, RUTA_NO_AUTORIZADO, esSoporteReal, homePlantaDe, isAdmin, perfilPlanta, permisosPlanta } from "./permisosPlanta";
+import { HOME_PERFIL, RUTA_NO_AUTORIZADO, esAdminSede, esSoporteReal, homePlantaDe, isAdmin, perfilPlanta, permisosPlanta } from "./permisosPlanta";
 import { esRutaErpComercial, rutaEnSuModulo } from "./modulosERP";
 
 /** Roles con permisos definidos en el ERP. Cualquier otro rol de la tabla perfiles se trata como solo lectura. */
@@ -108,7 +108,7 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // Expedientes 26W (/erp/lotes, /erp/expediente/…): el flujo pasa por las 4 áreas de la planta; cada una actúa solo en sus fases.
   // VENTAS no participa del flujo de fabricación (Williams, 2026-11-16: módulo propio solo de ventas)
   // ERP Comercial (/erp/crm, /erp/competencia, /erp/whatsapp…): es del módulo Comercial (regla de arriba) y de SOPORTE
-  if (esRutaErpComercial(ruta)) return isAdmin(sesion);
+  if (esRutaErpComercial(ruta)) return isAdmin(sesion) || esAdminSede(sesion);
   if (ruta === RUTA_ERP || ruta.startsWith(`${RUTA_ERP}/`)) {
     const p = perfilPlanta(sesion);
     return !!p && p !== "gerencia" && p !== "ventas";

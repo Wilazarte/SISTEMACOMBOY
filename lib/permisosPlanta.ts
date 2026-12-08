@@ -13,7 +13,7 @@ export type PerfilPlanta = "soporte" | "logistica" | "almacen" | "finanzas" | "p
  */
 export const isAdmin = (sesion: Sesion | null): boolean => {
   const rol = sesion?.rol as string | undefined;
-  return rol === "creador" || rol === "soporte" || esAdminSede(sesion);
+  return rol === "creador" || rol === "soporte";
 };
 
 /**
@@ -29,7 +29,8 @@ export const esSoporteReal = (sesion: Sesion | null): boolean => {
 };
 
 /** Todo el que no es SOPORTE es modulador: solo ve su módulo. */
-export const isModulador = (sesion: Sesion | null): boolean => !!sesion && !isAdmin(sesion);
+/** El administrador de Secocha no es SOPORTE, pero tampoco es un modulador: ve el ERP completo en modo Secocha. */
+export const isModulador = (sesion: Sesion | null): boolean => !!sesion && !isAdmin(sesion) && !esAdminSede(sesion);
 
 /**
  * - soporte: solo isAdmin (SOPORTE).
@@ -39,7 +40,8 @@ export const isModulador = (sesion: Sesion | null): boolean => !!sesion && !isAd
 export function perfilPlanta(sesion: Sesion | null): PerfilPlanta | null {
   if (!sesion) return null;
   const rol = sesion.rol as string;
-  if (isAdmin(sesion)) return "soporte";
+  // El administrador de Secocha conserva el perfil de SOPORTE dentro de su sede (no es admin del sistema).
+  if (isAdmin(sesion) || esAdminSede(sesion)) return "soporte";
   if (rol === "gerencia") return "gerencia";
   if (rol === "logistica") return "logistica";
   if (rol === "almacen") return "almacen";
