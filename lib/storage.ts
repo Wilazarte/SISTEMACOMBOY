@@ -110,6 +110,7 @@ export const KEYS = {
   COND_PAGO: "ventas_condiciones_pago",
   NOTAS_PEDIDO: "ventas_notas_pedido",
   COTIZACIONES_SEC: "ventas_cotizaciones_sec",
+  MANTENIMIENTOS_SEC: "ventas_mantenimientos_sec",
   COMPROBANTES: "ventas_comprobantes",
   GUIAS_REMISION: "ventas_guias_remision",
   COBROS: "ventas_cobros",
@@ -319,6 +320,7 @@ const DESTINOS: Record<StoreKey, Destino> = {
   [KEYS.COND_PAGO]: { tabla: "condiciones_pago", forma: "condiciones" },
   [KEYS.NOTAS_PEDIDO]: { tabla: "ventas", tipo: "nota_pedido", forma: "lista" },
   [KEYS.COTIZACIONES_SEC]: { tabla: "ventas", tipo: "cotizacion_sec", forma: "lista" },
+  [KEYS.MANTENIMIENTOS_SEC]: { tabla: "ventas", tipo: "mantenimiento_sec", forma: "lista" },
   [KEYS.COMPROBANTES]: { tabla: "ventas", tipo: "comprobante", forma: "lista" },
   [KEYS.GUIAS_REMISION]: { tabla: "ventas", tipo: "guia_remision", forma: "lista" },
   [KEYS.COBROS]: { tabla: "ventas", tipo: "cobro", forma: "lista" },
@@ -1021,7 +1023,7 @@ function evento(usuario: Rol, accion: string, detalle?: string): EventoHistorial
 export const nuevoEvento = evento;
 
 /** Series con correlativo atómico en Supabase (siguiente_numero). */
-export type Serie = "REQ" | "OC" | "DJ" | "NP" | "COT" | "F001" | "B001" | "F005" | "B005" | "T005" | "F006" | "B006" | "T006" | "OD" | "BOL" | "GST" | "RCT" | "EQ" | "OP" | `BOL_${number}`;
+export type Serie = "REQ" | "OC" | "DJ" | "NP" | "COT" | "F001" | "B001" | "F005" | "B005" | "T005" | "F006" | "B006" | "T006" | "OD" | "BOL" | "GST" | "RCT" | "EQ" | "OP" | "OM" | `BOL_${number}`;
 
 /** Actualiza la caché de contadores sin enviarla: el servidor ya tiene el valor. */
 function fijarContador(serie: Serie, n: number): void {

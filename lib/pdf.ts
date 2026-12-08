@@ -16,7 +16,7 @@ import { ESTADOS_OD, LUGARES_ENTREGA, estadoOD, origenOD, type DatosConstancia, 
 import { toast } from "@/components/ui";
 import type { Adelanto } from "./adelantos";
 import type { HistorialDetalle, HistorialPlanilla } from "./historial";
-import type { ConcesionContratista, LugarEntrega } from "./types";
+import type { ConcesionContratista, LugarEntrega, OrdenMantenimiento } from "./types";
 import type { ComprobanteVenta, Cotizacion, Factura, Guia, GuiaRemision, LineaVenta, NotaPedido, OrdenCompra, OrdenDespacho, OrdenServicio, Requerimiento } from "./types";
 import type { Traslado, VentaSucursal } from "./sucursal-modelos";
 import { COMPROBANTES } from "./comprobantes";
@@ -1625,6 +1625,76 @@ export function pdfConstanciaNoAdeudo(d: DatosConstancia): void {
     firmas: ["Administración Secocha"],
   });
   guardar(doc, d.constancia.numero);
+}
+
+// --------------------------- Secocha: orden de mantenimiento ---------------------------
+
+const TIPO_OM: Record<OrdenMantenimiento["tipo"], string> = { MANTENIMIENTO: "Mantenimiento", REPARACION: "Reparación", GARANTIA: "Garantía de fábrica" };
+const LUGAR_OM: Record<OrdenMantenimiento["lugar"], string> = { TALLER: "En taller", LABOR_MINERA: "En labor minera" };
+
+/** Reporte de la orden de mantenimiento / reparación / garantía (Williams 2026-12-08), formato de comprobantes. */
+export function pdfOrdenMantenimiento(o: OrdenMantenimiento): void {
+  const garantia = o.tipo === "GARANTIA";
+  const body: (string | number)[][] = o.repuestos.map((l, k) => [k + 1, l.descripcion || l.productoNombre, l.unidad, l.cantidad, garantia ? "-" : soles(l.precio), garantia ? "-" : soles(l.total)]);
+  if (!body.length) body.push(["", "Sin repuestos", "", "", "", ""]);
+  const manoObra = Math.round(o.horas * o.tarifaHora * 100) / 100;
+  const repuestos = Math.round(o.repuestos.reduce((a, l) => a + l.total, 0) * 100) / 100;
+  const tiempo = `${o.horas} h${o.horaInicio && o.horaFin ? ` (${o.horaInicio} a ${o.horaFin})` : ""}`;
+  const doc = construir({
+    titulo: `ORDEN DE ${TIPO_OM[o.tipo].toUpperCase()}`,
+    numero: o.numero,
+    estado: o.estado,
+    datos: [
+      ["Fecha del servicio", fechaPE(o.fecha)],
+      ["Tipo de servicio", TIPO_OM[o.tipo]],
+      ["Empresa (cliente)", o.cliente],
+      ["RUC / DNI", o.clienteDoc],
+      ["Representante del cliente", o.contactoNombre],
+      ["N° de contacto", o.contactoTelefono],
+      ["Lugar", `${LUGAR_OM[o.lugar]}${o.ubicacion ? ` · ${o.ubicacion}` : ""}`],
+      ["Equipo", o.equipo],
+      ["N° de serie", o.equipoSerie || "-"],
+      ["Horómetro", o.horometro || "-"],
+      ["Tiempo de trabajo", tiempo],
+      ["Mecánico(s)", o.mecanicos || "-"],
+      ["Autorizado por", o.autorizadoPor || "-"],
+      ...(o.npNumero ? ([["Nota de pedido (cobro)", o.npNumero]] as [string, string][]) : []),
+      ["Sede", "Secocha"],
+    ],
+    columnas: 2,
+    head: ["#", "Repuesto usado", "Und", "Cant.", "P. unit.", "Importe"],
+    body,
+    alinearDerecha: [3, 4, 5],
+    totales: garantia
+      ? [["GARANTÍA DE FÁBRICA", "SIN COSTO"]]
+      : [
+          ["Repuestos", soles(repuestos)],
+          [`Mano de obra (${o.horas} h × ${soles(o.tarifaHora)})`, soles(manoObra)],
+          ["TOTAL (inc. IGV)", soles(repuestos + manoObra)],
+        ],
+    extra: (doc, y) =>
+      tabla(
+        doc,
+        y + 2,
+        ["Reporte del mecánico", ""],
+        [
+          ["Falla / diagnóstico", o.falla || "-"],
+          ["Trabajo realizado", o.trabajoRealizado || "-"],
+          ["Recomendaciones", o.recomendaciones || "-"],
+          ["Observaciones", o.observaciones || "-"],
+        ],
+        [],
+        { 0: { cellWidth: 42 } }
+      ),
+    notas: [
+      garantia
+        ? "Servicio cubierto por la garantía de fábrica: no genera cobro al cliente."
+        : "Los importes incluyen IGV. El cobro se registra en la nota de pedido y se emite el comprobante electrónico (factura o boleta).",
+      ...(o.estado === "ANULADA" ? [`ANULADA: ${o.motivoAnulacion ?? ""}`] : []),
+    ],
+    firmas: ["Mecánico", "Autorizado por", "Cliente (conformidad)"],
+  });
+  guardar(doc, o.numero);
 }
 
 // --------------------------- Guía de Remisión T005 ---------------------------

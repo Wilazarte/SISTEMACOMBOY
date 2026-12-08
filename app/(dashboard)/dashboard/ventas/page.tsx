@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, ClipboardList, Inbox, Contact, FilePlus2, History, Package, Receipt, ScrollText, Search, Settings2, Truck, Wallet } from "lucide-react";
+import { AlertTriangle, ClipboardList, Inbox, Contact, FilePlus2, History, Package, Receipt, ScrollText, Search, Settings2, Truck, Wallet, Wrench } from "lucide-react";
 import { abrirBuscadorDePagina } from "@/components/layout/IslandMenu";
 import { Button, Tabs } from "@/components/ui";
 import { KEYS, enSucursal, useStore } from "@/lib/storage";
@@ -13,10 +13,11 @@ import { useCargaCondiciones } from "./comun";
 import { Comprobantes } from "./comprobantes";
 import { GuiasRemision } from "./guias";
 import { Clientes, CondicionesPago } from "./maestros";
+import { Mantenimientos } from "./mantenimientos";
 import { NotasPedido } from "./notas";
 import { RequerimientosSecocha, useSecocha } from "./secocha";
 
-type Tab = "secocha" | "notas" | "comprobantes" | "guias" | "despachos" | "condiciones" | "clientes" | "cobrar";
+type Tab = "secocha" | "mantenimientos" | "notas" | "comprobantes" | "guias" | "despachos" | "condiciones" | "clientes" | "cobrar";
 
 /**
  * VENTAS — Nota de Pedido -> Aprobada (cuenta por cobrar) -> Factura/Boleta -> Orden de Despacho (Almacén) -> Cobro.
@@ -92,6 +93,8 @@ export default function VentasPage() {
         ]}
         tabs={[
           ...(modoSecocha ? [] : [{ id: "secocha" as const, label: "Requerimientos de Secocha", icon: <Inbox size={16} />, count: secocha.pendientes }]),
+          // Secocha › Mantenimientos (Williams 2026-12-08): solo dentro de Secocha
+          ...(modoSecocha ? [{ id: "mantenimientos" as const, label: "Mantenimientos", icon: <Wrench size={16} /> }] : []),
           { id: "notas", label: "Notas de pedido", icon: <ClipboardList size={16} />, count: notas.filter((n) => n.estado === "APROBADA").length },
           { id: "comprobantes", label: "Comprobantes", icon: <Receipt size={16} />, count: comprobantes.filter((c) => c.estado === "BORRADOR").length },
           { id: "guias", label: "Guías de Remisión", icon: <ScrollText size={16} />, count: guias.filter((g) => g.estado === "EMITIDA" && g.estadoSunat === "NO_ENVIADO").length },
@@ -107,6 +110,14 @@ export default function VentasPage() {
         ]}
       />
       {tab === "secocha" && !modoSecocha && <RequerimientosSecocha datos={secocha} onIrNotas={() => setTab("notas")} />}
+      {tab === "mantenimientos" && modoSecocha && (
+        <Mantenimientos
+          onFacturar={(npId) => {
+            setFacturarNp(npId);
+            setTab("comprobantes");
+          }}
+        />
+      )}
       {tab === "notas" && (
         <NotasPedido
           onFacturar={(npId) => {
