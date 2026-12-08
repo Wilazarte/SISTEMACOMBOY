@@ -37,7 +37,7 @@ export const RUTA_FUNCIONES_NUEVAS = "/funciones-nuevas";
 const EXPEDIENTES = ["/erp/lotes", "/erp/expediente"];
 
 /** ERP Comercial (CRM, competencia, WhatsApp, cotizaciones, fichas): parte del módulo Comercial. */
-export const RUTAS_ERP_COMERCIAL = ["/erp/crm", "/erp/clientes", "/erp/comercial", "/erp/competencia", "/erp/cotizaciones", "/erp/precios", "/erp/equipos", "/erp/fichas", "/erp/whatsapp", "/erp/automatizaciones"];
+export const RUTAS_ERP_COMERCIAL = ["/erp/crm", "/erp/clientes", "/erp/comercial", "/erp/competencia", "/erp/cotizaciones", "/erp/precios", "/erp/equipos", "/erp/fichas", "/erp/whatsapp", "/erp/automatizaciones", "/erp/configuracion"];
 
 /** Módulo al que pertenece el usuario según su rol. SOPORTE y GERENCIA no tienen uno (SOPORTE ve los 4). */
 export function moduloERPDe(sesion: Sesion | null): ModuloERP | null {
