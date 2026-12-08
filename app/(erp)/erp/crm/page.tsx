@@ -1,17 +1,21 @@
 import { prisma } from "@/lib/erp-comercial/prisma";
 import { PageHeader } from "@/components/erp-comercial/shared";
 import { Kanban, type KanbanCard } from "@/components/erp-comercial/crm/kanban";
+import { ClienteForm } from "@/components/erp-comercial/clientes/cliente-form";
+import { Button } from "@/components/erp-comercial/ui/button";
 import { getConfig } from "@/lib/erp-comercial/config";
 import { diasDesde, fecha } from "@/lib/erp-comercial/utils";
+import { Plus } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function CrmPage() {
-  const [clientes, cfg] = await Promise.all([
+  const [clientes, vendedores, cfg] = await Promise.all([
     prisma.cliente.findMany({
       include: { vendedor: true, cotizaciones: { where: { estado: { in: ["BORRADOR", "ENVIADA"] } }, select: { total: true } } },
       orderBy: { updatedAt: "desc" },
     }),
+    prisma.vendedor.findMany({ where: { activo: true } }),
     getConfig(),
   ]);
   const cards: KanbanCard[] = clientes.map((c) => ({
@@ -23,7 +27,16 @@ export default async function CrmPage() {
   }));
   return (
     <div>
-      <PageHeader title="Pipeline CRM" subtitle={`Arrastra las tarjetas entre etapas · alerta si hay ${cfg.diasSinContactoProspecto}+ días sin contacto`} />
+      <PageHeader
+        title="Pipeline CRM"
+        subtitle={`Arrastra las tarjetas entre etapas o cámbialas desde la tarjeta · alerta si hay ${cfg.diasSinContactoProspecto}+ días sin contacto`}
+        actions={<ClienteForm vendedores={vendedores} trigger={<Button><Plus />Nuevo cliente</Button>} />}
+      />
+      {cards.length === 0 && (
+        <p className="mb-4 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+          Aún no hay clientes en el pipeline. Usa <strong>Nuevo cliente</strong> para agregar el primero en Prospecto; luego muévelo por las etapas a medida que avanza la venta.
+        </p>
+      )}
       <Kanban cards={cards} diasAlerta={Number(cfg.diasSinContactoProspecto)} />
     </div>
   );
