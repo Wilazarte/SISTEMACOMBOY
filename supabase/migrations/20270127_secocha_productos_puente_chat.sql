@@ -12,6 +12,8 @@
 --    Los usuarios de Secocha solo pueden usar ese camino. El puente interno de Arequipa entre sus 4 módulos no cambia.
 -- 4. Chat de Logística entre sedes: canal LOGISTICA_SEDES de chat_mensajes, solo para Logística de las dos
 --    sedes (y SOPORTE). El chat general queda por sede.
+-- 5. Precios de venta por sede: Arequipa y Secocha tienen cada una su lista (lo existente queda como Arequipa).
+--    El precio de venta de la ficha de Secocha entra a la lista de Secocha.
 --
 -- No borra ni modifica datos existentes (los envíos y mensajes de antes quedan como de Arequipa).
 -- Idempotente: se puede correr varias veces. Correr después de 20270120_multi_modulo.sql.
@@ -140,6 +142,19 @@ begin
           p_fecha, case when p_moneda = 'USD' then 'USD' else 'PEN' end, round(p_precio_compra, 2), round(p_precio_venta, 2),
           trim(p_motivo), upper(trim(p_factura)), nullif(trim(coalesce(p_proveedor_ruc, '')), ''),
           nullif(trim(coalesce(p_proveedor, '')), ''), p_adjunto_ref, p_adjunto_nombre, quien);
+
+  -- Precio de venta de la ficha -> lista de precios de ESA sede (la lista está en soles con IGV;
+  -- si la ficha está en dólares no se copia: se pone a mano en Precios de venta)
+  if p_moneda is distinct from 'USD' and to_regclass('public.precios_venta') is not null then
+    begin
+      insert into public.precios_venta (sede_id, tipo, clave, producto_id, sku, nombre, unidad, precio, origen, observacion)
+      values (v_sede, 'PRODUCTO', upper(regexp_replace(trim(nuevo.nombre_display), '\s+', ' ', 'g')), nuevo.id::text, nuevo.sku,
+              nuevo.nombre_display, nuevo.unidad, round(p_precio_venta, 2), 'MANUAL', 'Ficha de creación · ' || upper(trim(p_factura)))
+      on conflict (sede_id, tipo, clave) do nothing;
+    exception when others then
+      raise warning 'crear_producto_sede: no se pudo guardar el precio de venta (%)', sqlerrm;
+    end;
+  end if;
   return nuevo;
 end $$;
 revoke execute on function public.crear_producto_sede(text, text, text, text, text, date, text, numeric, numeric, text, text, text, text, text, text, uuid) from public, anon;
@@ -398,8 +413,106 @@ end $$;
 revoke all on function public.chat_fijar(uuid, boolean) from public;
 grant execute on function public.chat_fijar(uuid, boolean) to authenticated;
 
+-- =====================================================================
+-- 4. PRECIOS DE VENTA POR SEDE (Williams 2026-12-08: "el precio es distinto en ambas sedes")
+--    Cada sede tiene su propia lista: la misma clave (producto o equipo) puede tener un precio en Arequipa y otro
+--    en Secocha. Lo que ya existe queda como lista de Arequipa. Secocha solo ve y edita la suya.
+-- =====================================================================
+alter table public.precios_venta add column if not exists sede_id uuid references public.sedes(id);
+update public.precios_venta set sede_id = public.sede_central() where sede_id is null;
+alter table public.precios_venta alter column sede_id set default public.mi_sede();
+alter table public.precios_venta alter column sede_id set not null;
+
+-- La clave única pasa de (tipo, clave) a (sede, tipo, clave)
+do $$
+declare c text;
+begin
+  for c in select conname from pg_constraint
+            where conrelid = 'public.precios_venta'::regclass and contype = 'u'
+              and pg_get_constraintdef(oid) ilike 'UNIQUE (tipo, clave)' loop
+    execute format('alter table public.precios_venta drop constraint %I', c);
+  end loop;
+end $$;
+create unique index if not exists precios_venta_sede_tipo_clave on public.precios_venta (sede_id, tipo, clave);
+
+-- Un usuario de Secocha siempre graba en su sede
+drop trigger if exists asignar_sede on public.precios_venta;
+create trigger asignar_sede before insert or update on public.precios_venta for each row execute function public.asignar_sede('columna');
+
+drop policy if exists sede_isolation on public.precios_venta;
+create policy sede_isolation on public.precios_venta as restrictive for all to authenticated
+  using ((select public.sede_usuario()) is null or sede_id = (select public.sede_usuario()))
+  with check ((select public.sede_usuario()) is null or sede_id = (select public.sede_usuario()));
+
+-- Historial y precios por tipo de cliente: solo los de precios que el usuario ve
+do $$
+begin
+  if to_regclass('public.precios_venta_historial') is not null then
+    drop policy if exists sede_isolation on public.precios_venta_historial;
+    create policy sede_isolation on public.precios_venta_historial as restrictive for select to authenticated
+      using (exists (select 1 from public.precios_venta p where p.id = precio_id));
+  end if;
+  if to_regclass('public.precios_venta_niveles') is not null then
+    drop policy if exists sede_isolation on public.precios_venta_niveles;
+    create policy sede_isolation on public.precios_venta_niveles as restrictive for select to authenticated
+      using (exists (select 1 from public.precios_venta p where p.id = precio_id));
+  end if;
+end $$;
+
+-- El administrador de Secocha también guarda los precios de su sede
+create or replace function public.pv_puede_editar() returns boolean language sql stable security definer set search_path = public as $$
+  select public.mi_rol() in ('creador', 'soporte', 'admin', 'logistica', 'ventas', 'tesoreria', 'finanzas', 'sucursal')
+     and not coalesce((select (to_jsonb(p) ->> 'solo_lectura')::boolean from public.perfiles p where p.id = auth.uid()), false);
+$$;
+revoke execute on function public.pv_puede_editar() from public, anon;
+grant execute on function public.pv_puede_editar() to authenticated;
+
+-- Precio por tipo de cliente: solo sobre precios de la propia sede
+do $$
+begin
+  if to_regclass('public.precios_venta_niveles') is null then return; end if;
+  execute $f$
+create or replace function public.pv_nivel_guardar(p_precio_id uuid, p_tipo text, p_precio numeric) returns jsonb
+language plpgsql security definer set search_path = public as $b$
+declare pv public.precios_venta; ant numeric; nombre_tipo text; usr text := public.pv_usuario();
+begin
+  if not public.pv_puede_editar() then raise exception 'Su perfil no puede cambiar precios de venta.' using errcode = '42501'; end if;
+  if p_precio is null or p_precio < 0 then raise exception 'El precio debe ser cero o mayor.'; end if;
+  select * into pv from public.precios_venta where id = p_precio_id;
+  if not found then raise exception 'El precio de venta no existe.'; end if;
+  if not public.puede_ver_sede(pv.sede_id) then raise exception 'Ese precio es de otra sede.' using errcode = '42501'; end if;
+  select nombre into nombre_tipo from public.tipos_cliente where codigo = p_tipo and activo;
+  if nombre_tipo is null then raise exception 'Tipo de cliente no válido.'; end if;
+  select precio into ant from public.precios_venta_niveles where precio_id = p_precio_id and tipo_codigo = p_tipo;
+  insert into public.precios_venta_niveles (precio_id, tipo_codigo, precio, updated_at, updated_usuario)
+  values (p_precio_id, p_tipo, round(p_precio, 2), now(), usr)
+  on conflict (precio_id, tipo_codigo) do update set precio = excluded.precio, updated_at = now(), updated_usuario = excluded.updated_usuario;
+  insert into public.precios_venta_historial (precio_id, tipo, clave, nombre, precio_anterior, precio_nuevo, origen, hoja_costo, costo_unitario, margen, observacion, usuario)
+  values (pv.id, pv.tipo, pv.clave, pv.nombre || ' · ' || nombre_tipo, ant, round(p_precio, 2), pv.origen, pv.hoja_costo, pv.costo_unitario, pv.margen,
+          'Precio por tipo de cliente: ' || nombre_tipo, usr);
+  return jsonb_build_object('precio_id', p_precio_id, 'tipo', p_tipo, 'precio', round(p_precio, 2));
+end $b$;$f$;
+  execute $f$
+create or replace function public.pv_nivel_quitar(p_precio_id uuid, p_tipo text) returns void
+language plpgsql security definer set search_path = public as $b$
+declare pv public.precios_venta; ant numeric; usr text := public.pv_usuario();
+begin
+  if not public.pv_puede_editar() then raise exception 'Su perfil no puede cambiar precios de venta.' using errcode = '42501'; end if;
+  select * into pv from public.precios_venta where id = p_precio_id;
+  if not found then return; end if;
+  if not public.puede_ver_sede(pv.sede_id) then raise exception 'Ese precio es de otra sede.' using errcode = '42501'; end if;
+  select precio into ant from public.precios_venta_niveles where precio_id = p_precio_id and tipo_codigo = p_tipo;
+  if ant is null then return; end if;
+  delete from public.precios_venta_niveles where precio_id = p_precio_id and tipo_codigo = p_tipo;
+  insert into public.precios_venta_historial (precio_id, tipo, clave, nombre, precio_anterior, precio_nuevo, origen, hoja_costo, costo_unitario, margen, observacion, usuario)
+  values (pv.id, pv.tipo, pv.clave, pv.nombre, ant, pv.precio, pv.origen, pv.hoja_costo, pv.costo_unitario, pv.margen,
+          'Precio por tipo de cliente quitado: ' || p_tipo, usr);
+end $b$;$f$;
+end $$;
+
 commit;
 
 -- Control (solo lectura): reglas entre sedes y columnas nuevas
 select origen, destino, tipo, etiqueta, entre_sedes from public.puente_reglas where entre_sedes order by tipo;
 select canal, count(*) as mensajes from public.chat_mensajes group by canal;
+select (select nombre from public.sedes s where s.id = p.sede_id) as sede, count(*) as precios from public.precios_venta p group by 1;

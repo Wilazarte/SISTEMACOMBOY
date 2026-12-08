@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "./supabase/client";
-import { ErpError, r2 } from "./storage";
+import { ErpError, getVistaSede, r2 } from "./storage";
 import { getSesion } from "./auth";
 import { TIPOS_EQUIPO } from "./equipos";
 
@@ -40,6 +40,16 @@ export interface PrecioVenta {
   created_usuario: string | null;
   updated_at: string;
   updated_usuario: string | null;
+  /** Sede de la lista (SQL 20270127): Arequipa y Secocha tienen precios distintos. */
+  sede_id?: string | null;
+}
+
+/** ¿El precio es de la lista de la sede con la que trabaja la pantalla? Arequipa ve los suyos; Secocha los suyos. */
+export function esDeMiSede(p: Pick<PrecioVenta, "sede_id">): boolean {
+  if (!p.sede_id) return true;
+  const v = getVistaSede();
+  if (!v) return true;
+  return v.modo === "sucursal" ? p.sede_id === v.propia : !v.ajenas.includes(p.sede_id);
 }
 
 export interface HistorialPrecio {
@@ -172,7 +182,10 @@ export function recargarPrecios(): Promise<void> {
             precio_venta: Number(x.precio_venta) || 0,
             completa: x.completa === true,
           }));
-      estado = { precios: (p.data ?? []).map((r) => aPrecio(r as Record<string, unknown>)), costos, tipos, niveles, listo: true, faltaTabla: false };
+      // Cada sede su lista de precios (SOPORTE ve la de la sede con la que trabaja)
+      const precios = (p.data ?? []).map((r) => aPrecio(r as Record<string, unknown>)).filter(esDeMiSede);
+      const ids = new Set(precios.map((x) => x.id));
+      estado = { precios, costos, tipos, niveles: niveles.filter((x) => ids.has(x.precio_id)), listo: true, faltaTabla: false };
     }
     avisar();
   })()
@@ -190,6 +203,8 @@ function iniciar(): void {
   if (iniciado || typeof window === "undefined") return;
   iniciado = true;
   void recargarPrecios();
+  // SOPORTE cambia entre Arequipa y Secocha: se vuelve a filtrar la lista
+  window.addEventListener("erp:vista-sede", () => void recargarPrecios());
   try {
     const sb = createClient();
     let t: ReturnType<typeof setTimeout> | undefined;
@@ -314,7 +329,11 @@ export async function guardarPrecio(d: DatosPrecio): Promise<void> {
     observacion: d.observacion?.trim() || null,
     activo: d.activo ?? true,
   };
-  const { error } = await createClient().from("precios_venta").upsert(fila, { onConflict: "tipo,clave" });
+  const v = getVistaSede();
+  const sb = createClient();
+  // Lista de la sede (SQL 20270127); sin ese SQL, la lista única de antes
+  let { error } = await sb.from("precios_venta").upsert({ ...fila, ...(v?.modo === "sucursal" ? { sede_id: v.propia } : {}) }, { onConflict: "sede_id,tipo,clave" });
+  if (error && (error.code === "42P10" || error.code === "42703" || error.code === "PGRST204")) ({ error } = await sb.from("precios_venta").upsert(fila, { onConflict: "tipo,clave" }));
   if (error) {
     if (sinTabla(error)) throw new ErpError(FALTA_SQL);
     if (error.code === "42501" || /row-level security/i.test(error.message)) throw new ErpError("Su perfil no puede guardar precios de venta (solo Logística, Ventas, Finanzas y Soporte).");
