@@ -3788,7 +3788,9 @@ export function permisoEditarGasto(f: Factura, sesion: { usuario: string; rol: s
   if (f.estadoPago !== "POR_PAGAR") return { ok: false, motivo: "Documento ya procesado" };
   if (!sesion || sesion.soloLectura) return { ok: false, motivo: "Su usuario es de solo lectura" };
   if (sesion.rol === "creador") return { ok: true, motivo: "" };
-  const esAutor = f.creadoPor ? f.creadoPor === sesion.usuario : sesion.rol === "tesoreria";
+  // Williams (2026-12-08): cualquier usuario con acceso a Finanzas (Tesorería y Planilla) edita los gastos por pagar
+  if (sesion.rol === "tesoreria" || sesion.rol === "planilla") return { ok: true, motivo: "" };
+  const esAutor = f.creadoPor ? f.creadoPor === sesion.usuario : false;
   return esAutor ? { ok: true, motivo: "" } : { ok: false, motivo: "Solo quien lo registró puede editarlo" };
 }
 
