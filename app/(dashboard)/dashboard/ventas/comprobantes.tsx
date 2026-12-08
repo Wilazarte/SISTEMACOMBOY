@@ -6,10 +6,12 @@ import { Ban, FilePlus2, Send, Trash2, Truck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Textarea, cn, ejecutar, ejecutarAsync, toast } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
 import { imprimirComprobanteVenta, pdfComprobanteVenta } from "@/lib/pdf";
-import { KEYS, enSucursal, fechaPE, hoy, previewNumero, puede, r2, soles, useRol, useStore } from "@/lib/storage";
+import { KEYS, enSucursal, fechaPE, hoy, previewNumero, puede, r2, soles, uid, useRol, useStore } from "@/lib/storage";
 import { guardarPrefillGuia, guiaDesdeComprobante } from "@/lib/guias";
 import {
   SERIE,
+  cotizacionAFacturar,
+  getNotasPedido,
   despachoVacio,
   anularComprobante,
   eliminarBorrador,
@@ -22,7 +24,7 @@ import {
   totalesVenta,
   type DatosComprobante,
 } from "@/lib/ventas";
-import type { ComprobanteVenta, FormaPagoVenta, NotaPedido, OrdenDespacho, TipoComprobanteVenta } from "@/lib/types";
+import type { ComprobanteVenta, CotizacionVenta, FormaPagoVenta, LineaVenta, NotaPedido, OrdenDespacho, TipoComprobanteVenta } from "@/lib/types";
 import { CUENTAS_COBRO, DatosDespachoForm, medioCobro, LineasEditor, SelectorCliente, TotalesVenta, useVentas } from "./comun";
 import { enviarSunat, sunatValido, useSunat } from "@/lib/sunat";
 import { AccionesSunat, EstadoSunatChip, ModalBaja, ModalNota } from "./sunat";
@@ -67,16 +69,40 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
   const [baja, setBaja] = useState<ComprobanteVenta | null>(null);
   const habilitado = puede(rol, "venta.gestionar");
   const vendedor = getSesion()?.usuario ?? "";
-  const aprobadas = notas.filter((n) => n.estado === "APROBADA");
+  const aprobadas = notas.filter((n) => n.estado === "APROBADA" && !(enSucursal() && n.comprobanteId));
+  // Secocha (Williams 2026-12-08): un comprobante puede juntar varias NP aprobadas y cotizaciones vigentes
+  // del mismo cliente que aún no se facturaron. Las cotizaciones pasan a NP aprobada (descuentan stock) al emitir.
+  const secocha = enSucursal();
+  const cotizaciones = useStore<CotizacionVenta[]>(KEYS.COTIZACIONES_SEC, []);
+  const [cotsSel, setCotsSel] = useState<string[]>([]);
+  const idsNP = (f: DatosComprobante): string[] => (f.npIds?.length ? f.npIds : f.npId ? [f.npId] : []);
+  /** Líneas de varias NP / cotizaciones juntas (cada línea con id nuevo). */
+  const lineasDe = (docs: { items: LineaVenta[] }[]): LineaVenta[] => docs.flatMap((d) => d.items.map((l) => ({ ...l, id: uid() })));
+  /** Arma el comprobante con las NP elegidas (la primera fija cliente y condición) y las cotizaciones marcadas. */
+  const conVarias = (ids: string[], cots: string[], base: DatosComprobante, fuente: NotaPedido[] = notas): DatosComprobante => {
+    const nps = ids.map((id) => fuente.find((n) => n.id === id)).filter((n): n is NotaPedido => !!n);
+    const cs = cots.map((id) => cotizaciones.find((c) => c.id === id)).filter((c): c is CotizacionVenta => !!c);
+    if (nps.length <= 1 && !cs.length) return nps.length ? desdeNP(nps[0].id, base, fuente) : { ...base, npId: undefined, npIds: undefined };
+    const primera = nps[0] ? desdeNP(nps[0].id, base, fuente) : { ...base, clienteId: cs[0].clienteId, condPagoId: base.condPagoId || cs[0].condPagoId };
+    return {
+      ...primera,
+      npId: nps[0]?.id,
+      npIds: nps.length > 1 ? nps.map((n) => n.id) : undefined,
+      items: lineasDe([...nps, ...cs]),
+      descuento: r2([...nps, ...cs].reduce((a, d) => a + (d.descuento || 0), 0)),
+      preciosConIgv: [...nps, ...cs].every((d) => d.preciosConIgv === true),
+    };
+  };
 
-  const desdeNP = (npId: string, base: DatosComprobante): DatosComprobante => {
-    const np = notas.find((n) => n.id === npId);
-    if (!np) return { ...base, npId: undefined };
+  const desdeNP = (npId: string, base: DatosComprobante, fuente: NotaPedido[] = notas): DatosComprobante => {
+    const np = fuente.find((n) => n.id === npId);
+    if (!np) return { ...base, npId: undefined, npIds: undefined };
     const cliente = clientes.find((c) => c.id === np.clienteId);
     const cond = condiciones.find((c) => c.id === np.condPagoId);
     return {
       ...base,
       npId,
+      npIds: undefined,
       tipo: cliente?.tipoDoc === "RUC" ? "FACTURA" : "BOLETA",
       clienteId: np.clienteId,
       items: np.items.map((l) => ({ ...l })),
@@ -95,6 +121,7 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
   useEffect(() => {
     if (preNp && habilitado) {
       setBorradorId(undefined);
+      setCotsSel([]);
       setForm(desdeNP(preNp, datosVacios()));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -128,6 +155,7 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
 
   const cerrar = () => {
     setForm(null);
+    setCotsSel([]);
     setBorradorId(undefined);
     onListo();
   };
@@ -139,13 +167,25 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
     const ok = emitir
       ? await ejecutarAsync(
           async () => {
-            const c = await emitirComprobante(form, vendedor, rol, cobro, borradorId);
+            // Cotizaciones marcadas: pasan a NP aprobada (descuenta stock) y se juntan con las NP elegidas
+            let datos = form;
+            if (secocha && cotsSel.length) {
+              const nuevas: string[] = [];
+              for (const id of cotsSel) nuevas.push((await cotizacionAFacturar(id, vendedor, rol)).id);
+              setCotsSel([]);
+              const ids = [...idsNP(form), ...nuevas];
+              datos = { ...conVarias(ids, [], form, getNotasPedido()), tipo: form.tipo, fecha: form.fecha, condPagoId: form.condPagoId, formaPago: form.formaPago, diasCredito: form.diasCredito, nCuotas: form.nCuotas, inicial: form.inicial, lugarEntrega: form.lugarEntrega };
+              setForm(datos);
+            }
+            const c = await emitirComprobante(datos, vendedor, rol, cobro, borradorId);
             emitido = c;
             if (enSucursal()) guardarPrefillGuia(guiaDesdeComprobante(c)); // Secocha: la guía sale del comprobante
           },
           enSucursal() ? "Comprobante emitido en Secocha: ahora emita la guía de remisión" : "Comprobante emitido: asiento contable y orden de despacho generados"
         )
-      : ejecutar(() => guardarBorrador(form, vendedor, rol, borradorId), "Borrador guardado");
+      : secocha && cotsSel.length
+        ? (toast("Las cotizaciones se juntan al emitir: emita el comprobante o quite las cotizaciones para guardar el borrador.", "error"), false)
+        : ejecutar(() => guardarBorrador(form, vendedor, rol, borradorId), "Borrador guardado");
     setEnviando(false);
     if (ok) cerrar();
     // Facturación electrónica: se envía a SUNAT apenas se emite (si falla, queda el botón "Enviar SUNAT")
@@ -170,6 +210,7 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
       fecha: c.fecha,
       clienteId: c.clienteId,
       npId: c.npId,
+      npIds: c.npIds,
       items: c.items,
       conIgv: c.conIgv,
       preciosConIgv: c.preciosConIgv === true,
@@ -283,7 +324,10 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
               <Field label="Nota de pedido vinculada">
                 <Select
                   value={form.npId ?? ""}
-                  onChange={(e) => setForm(e.target.value ? desdeNP(e.target.value, form) : { ...form, npId: undefined })}
+                  onChange={(e) => {
+                    setCotsSel([]);
+                    setForm(e.target.value ? desdeNP(e.target.value, form) : { ...form, npId: undefined, npIds: undefined });
+                  }}
                   placeholder="(sin NP — creación libre)"
                   options={aprobadas.map((n) => ({ value: n.id, label: `${n.numero} · ${n.cliente} · ${soles(n.total)}` }))}
                 />
@@ -350,6 +394,41 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
                 })()}
               />
             )}
+            {secocha && form.clienteId && (() => {
+              const elegidas = idsNP(form);
+              const npsCliente = aprobadas.filter((n) => n.clienteId === form.clienteId);
+              const cotsCliente = cotizaciones.filter((c) => c.estado === "VIGENTE" && c.clienteId === form.clienteId);
+              if (npsCliente.length + cotsCliente.length < 2 && !cotsSel.length && elegidas.length < 2) return null;
+              const marcarNP = (id: string, si: boolean) => setForm(conVarias(si ? [...elegidas, id] : elegidas.filter((x) => x !== id), cotsSel, form));
+              const marcarCot = (id: string, si: boolean) => {
+                const cots = si ? [...cotsSel, id] : cotsSel.filter((x) => x !== id);
+                setCotsSel(cots);
+                setForm(conVarias(elegidas, cots, form));
+              };
+              return (
+                <fieldset className="rounded-lg border border-plomo-200 p-3">
+                  <legend className="px-1 text-xs font-semibold uppercase text-plomo-600">Facturar juntas (mismo cliente, aún sin facturar)</legend>
+                  <div className="grid gap-1 text-sm md:grid-cols-2">
+                    {npsCliente.map((n) => (
+                      <label key={n.id} className="flex items-center gap-2">
+                        <input type="checkbox" checked={elegidas.includes(n.id)} onChange={(e) => marcarNP(n.id, e.target.checked)} />
+                        Nota de pedido {n.numero} · {fechaPE(n.fecha)} · {soles(n.total)}
+                      </label>
+                    ))}
+                    {cotsCliente.map((c) => (
+                      <label key={c.id} className="flex items-center gap-2">
+                        <input type="checkbox" checked={cotsSel.includes(c.id)} onChange={(e) => marcarCot(c.id, e.target.checked)} />
+                        Cotización {c.numero} · {fechaPE(c.fecha)} · {soles(c.total)}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-plomo-500">
+                    Las líneas de todas se suman en este comprobante. Al emitir, cada cotización marcada pasa a nota de pedido aprobada (descuenta stock) y todas quedan FACTURADAS con
+                    este número.
+                  </p>
+                </fieldset>
+              );
+            })()}
             <LineasEditor items={form.items} onChange={(items) => setForm({ ...form, items })} stock={stock} preciosConIgv={form.preciosConIgv !== false} tipoPrecio={clientes.find((c) => c.id === form.clienteId)?.tipoPrecio} />
             <div className="flex flex-wrap items-start gap-4">
               <div className="space-y-3">

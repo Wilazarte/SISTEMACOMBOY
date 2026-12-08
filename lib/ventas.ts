@@ -863,6 +863,8 @@ export interface DatosComprobante {
   fecha: string;
   clienteId: string;
   npId?: string;
+  /** Secocha: varias notas de pedido aprobadas del mismo cliente en un solo comprobante (incluye npId). */
+  npIds?: string[];
   items: LineaVenta[];
   conIgv: boolean;
   /** Precios de las líneas con IGV incluido (por defecto). false solo al editar un borrador anterior. */
@@ -1010,6 +1012,34 @@ function generarCuotas(fecha: string, monto: number, n: number, dias: number): C
   return cuotas;
 }
 
+/** Notas de pedido de un comprobante: la vinculada (npId) o, en Secocha, varias (npIds). */
+export const npIdsDe = (c: Pick<ComprobanteVenta, "npId" | "npIds">): string[] => (c.npIds?.length ? c.npIds : c.npId ? [c.npId] : []);
+
+/**
+ * Valida las NP a facturar. Una sola: la de siempre. Varias (solo Secocha, Williams 2026-12-08): todas APROBADAS,
+ * del mismo cliente, sin comprobante previo y con el mismo criterio de precios (con / sin IGV).
+ */
+function notasDelComprobante(data: DatosComprobante, clienteId: string, existente?: ComprobanteVenta): NotaPedido[] {
+  const ids = [...new Set(data.npIds?.length ? data.npIds : data.npId ? [data.npId] : [])];
+  if (ids.length > 1 && !enSucursal()) throw new ErpError("Facturar varias notas de pedido en un comprobante es solo de Secocha.");
+  const todas = getNotasPedido();
+  const nps = ids.map((id) => {
+    const n = todas.find((x) => x.id === id);
+    if (!n) throw new ErpError("Una nota de pedido vinculada no existe.");
+    return n;
+  });
+  for (const n of nps) {
+    const propia = !!existente && n.comprobanteId === existente.id;
+    if (n.estado !== "APROBADA" && !propia) throw new ErpError(`La ${n.numero} está ${n.estado}: solo se facturan notas APROBADAS que no tengan comprobante.`);
+    if (enSucursal() && n.comprobanteId && !propia) throw new ErpError(`La ${n.numero} ya fue facturada.`);
+    if (nps.length > 1 && n.clienteId !== clienteId) throw new ErpError(`La ${n.numero} es de ${n.cliente}: un comprobante solo junta notas del mismo cliente.`);
+  }
+  if (nps.length > 1 && new Set(nps.map((n) => n.preciosConIgv === true)).size > 1)
+    throw new ErpError("Las notas elegidas tienen precios con y sin IGV: factúrelas por separado.");
+  if (nps.length > 1 && nps.some((n) => asientoDe("NP", n.id))) throw new ErpError("Una de las notas ya tiene asiento contable propio: factúrelas por separado.");
+  return nps;
+}
+
 function armarComprobante(data: DatosComprobante, existente?: ComprobanteVenta): ComprobanteVenta {
   const cliente = getClientes().find((c) => c.id === data.clienteId);
   if (!cliente) throw new ErpError("Seleccione el cliente.");
@@ -1017,9 +1047,8 @@ function armarComprobante(data: DatosComprobante, existente?: ComprobanteVenta):
   if (data.tipo === "FACTURA" && cliente.tipoDoc !== "RUC") throw new ErpError("La factura requiere un cliente con RUC. Para DNI/CE emita boleta.");
   const cond = getCondicionesPago().find((c) => c.id === data.condPagoId);
   if (!cond) throw new ErpError("Seleccione la condición de pago.");
-  const np = data.npId ? getNotasPedido().find((n) => n.id === data.npId) : undefined;
-  if (data.npId && !np) throw new ErpError("La nota de pedido vinculada no existe.");
-  if (np && np.estado !== "APROBADA" && np.comprobanteId !== existente?.id) throw new ErpError(`La ${np.numero} está ${np.estado}: solo se facturan notas APROBADAS.`);
+  const nps = notasDelComprobante(data, cliente.id, existente);
+  const np = nps[0];
   const items = prepararLineas(data.items);
   const conIgv = data.tipo === "FACTURA" ? true : data.conIgv; // factura: siempre gravada
   const preciosConIgv = data.preciosConIgv !== false;
@@ -1048,7 +1077,8 @@ function armarComprobante(data: DatosComprobante, existente?: ComprobanteVenta):
     clienteDoc: `${cliente.tipoDoc} ${cliente.numDoc}`,
     clienteDireccion: cliente.direccionFiscal,
     npId: np?.id,
-    npNumero: np?.numero,
+    npNumero: nps.length ? nps.map((n) => n.numero).join(", ") : undefined,
+    npIds: nps.length > 1 ? nps.map((n) => n.id) : undefined,
     items,
     conIgv,
     preciosConIgv,
@@ -1161,17 +1191,20 @@ export async function emitirComprobante(
   if (c.fecha < sumarDias(hoy(), -3))
     throw new ErpError("La fecha de emisión supera el plazo de envío a SUNAT (3 días calendario): emita con la fecha de hoy.");
   // Si viene de una NP aprobada, su Orden de Despacho ya existe: solo se vincula
-  const np = c.npId ? getNotasPedido().find((n) => n.id === c.npId) : undefined;
+  const nps = npIdsDe(c).map((id) => getNotasPedido().find((n) => n.id === id)!).filter(Boolean);
+  const np = nps[0];
+  const varias = nps.length > 1;
   // Secocha (2026-12-08): sin orden de despacho y comprobante solo desde una NP aprobada
   const secocha = enSucursal();
-  if (secocha && (!np || np.estado !== "APROBADA"))
+  if (secocha && (!nps.length || nps.some((n) => n.estado !== "APROBADA")))
     throw new ErpError("En Secocha el comprobante sale de una nota de pedido aprobada.");
+  const cobradoNPs = r2(nps.reduce((a, n) => a + (n.cobrado ?? 0), 0));
   const odNP = np && !secocha ? odDeNP(np) : undefined;
   c.despacho = odNP ? np!.despacho : validarDespacho(data.despacho); // antes de pedir números
   const cliente = getClientes().find((x) => x.id === c.clienteId)!;
-  const porCobrar = r2(c.total - (c.formaPago === "CONTADO" ? c.total : c.inicial) - (np?.cobrado ?? 0));
-  // La NP que se factura deja de contar como deuda propia (pasa al comprobante)
-  const saldoPrevio = r2(saldoCliente(cliente.id) - (np && npPorCobrar(np) ? saldoNP(np) : 0));
+  const porCobrar = r2(c.total - (c.formaPago === "CONTADO" ? c.total : c.inicial) - cobradoNPs);
+  // Las NP que se facturan dejan de contar como deuda propia (pasan al comprobante)
+  const saldoPrevio = r2(saldoCliente(cliente.id) - nps.reduce((a, n) => a + (npPorCobrar(n) ? saldoNP(n) : 0), 0));
   if (porCobrar > 0 && cliente.lineaCredito > 0 && saldoPrevio + porCobrar > cliente.lineaCredito)
     throw new ErpError(
       `Supera la línea de crédito de ${cliente.razonSocial} (S/ ${cliente.lineaCredito.toFixed(2)}; saldo actual S/ ${saldoPrevio.toFixed(2)}).`
@@ -1186,7 +1219,7 @@ export async function emitirComprobante(
   c.estado = "EMITIDO";
 
   // Si la NP ya generó su asiento al aprobarse (contable), la factura no vuelve a registrar la venta
-  const asientoNP = np ? asientoDe("NP", np.id) : undefined;
+  const asientoNP = np && !varias ? asientoDe("NP", np.id) : undefined;
   const asiento = asientoNP ? undefined : asientoVenta(c);
   const od: OrdenDespacho | undefined = secocha
     ? undefined
@@ -1217,7 +1250,7 @@ export async function emitirComprobante(
   c.asientoId = asientoNP?.id ?? asiento!.id;
 
   // Lo ya cobrado a cuenta de la NP (cuentas por cobrar de la NP) se descuenta del comprobante
-  const previoNP = r2(Math.min(np?.cobrado ?? 0, c.total));
+  const previoNP = r2(Math.min(cobradoNPs, c.total));
   const cobrado = c.formaPago === "CONTADO" ? r2(c.total - previoNP) : r2(Math.min(c.inicial, c.total - previoNP));
   c.comprobanteExterno = c.comprobanteExterno ?? np?.comprobanteExterno;
   const asientos = asiento ? [asiento] : [];
@@ -1241,7 +1274,7 @@ export async function emitirComprobante(
   c.saldo = r2(c.total - previoNP - cobrado);
   c.historial = [
     ...c.historial,
-    ...(previoNP > 0 ? [nuevoEvento(rol, "Cobrado en la nota de pedido", `${np!.numero}: S/ ${previoNP.toFixed(2)} a cuenta`)] : []),
+    ...(previoNP > 0 ? [nuevoEvento(rol, "Cobrado en la nota de pedido", `${c.npNumero}: S/ ${previoNP.toFixed(2)} a cuenta`)] : []),
     nuevoEvento(rol, "Emitido", `${numero} · ${c.formaPago}${c.saldo > 0 ? ` · saldo S/ ${c.saldo.toFixed(2)} a Cuentas por Cobrar` : " · cobrado"}`),
   ];
 
@@ -1249,8 +1282,8 @@ export async function emitirComprobante(
   escribir(KEYS.ASIENTOS, [...asientos, ...getAsientos()]);
   if (od) escribir(KEYS.DESPACHOS, odNP ? getDespachos().map((o) => (o.id === od.id ? od : o)) : [od, ...getDespachos()]);
   if (cobros.length) escribir(KEYS.COBROS, [...cobros, ...getCobros()]);
-  if (c.npId)
-    actualizarNP(c.npId, (n) => ({ ...n, estado: "FACTURADA", comprobanteId: c.id, historial: [...n.historial, nuevoEvento(rol, "Facturada", numero)] }));
+  for (const n of nps)
+    actualizarNP(n.id, (x) => ({ ...x, estado: "FACTURADA", comprobanteId: c.id, historial: [...x.historial, nuevoEvento(rol, "Facturada", varias ? `${numero} (junto con ${nps.length - 1} nota(s) más)` : numero)] }));
   if (asientoNP && np) asientoAjusteVenta(np, c, vendedor); // solo si el importe facturado difiere de la NP
   return c;
 }
@@ -1296,8 +1329,9 @@ export function anularComprobante(id: string, motivo: string, rol: Rol, opciones
             : { ...o, estado: "ANULADO" as const, historial: [...o.historial, nuevoEvento(rol, "Anulada", `Comprobante ${c.numero} anulado`)] }
       )
     );
-  if (c.npId && getNotasPedido().find((n) => n.id === c.npId)?.comprobanteId === c.id)
-    actualizarNP(c.npId, (n) => ({ ...n, estado: "APROBADA", comprobanteId: undefined, historial: [...n.historial, nuevoEvento(rol, "Comprobante anulado", c.numero)] }));
+  for (const npId of npIdsDe(c))
+    if (getNotasPedido().find((n) => n.id === npId)?.comprobanteId === c.id)
+      actualizarNP(npId, (n) => ({ ...n, estado: "APROBADA", comprobanteId: undefined, historial: [...n.historial, nuevoEvento(rol, "Comprobante anulado", c.numero)] }));
 }
 
 export function eliminarBorrador(id: string): void {
