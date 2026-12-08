@@ -142,8 +142,8 @@ export function HistoriaProcesos({
       <Tarjeta className="flex flex-wrap items-start gap-3 px-4 py-3 text-[13px] text-tema-texto">
         <Route size={20} className="mt-0.5 shrink-0 text-tema-sec" />
         <p className="min-w-0 flex-1 basis-64">
-          <b>Trazabilidad por proceso.</b> Cada compra, servicio, venta, producción y gasto se arma como una línea: desde el documento que lo inicia hasta el último paso, con
-          todos sus documentos, fechas, responsables y adjuntos. Busque con cualquier código del proceso.
+          <b>Trazabilidad por proceso.</b> Cada documento registrado (REQ, cotización, OC, pago, factura, guía, recepción, NP, OD, OP, gasto, OS, OM, CNA) queda en una línea: desde el documento que la inicia
+          hasta el último paso, con fechas, responsables y adjuntos. Busque con cualquier código del proceso.
         </p>
       </Tarjeta>
 
