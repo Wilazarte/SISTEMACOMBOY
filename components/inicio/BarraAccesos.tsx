@@ -26,6 +26,13 @@ import {
   X,
   Zap,
   ArrowLeftRight,
+  FolderOpen,
+  MessageCircle,
+  SlidersHorizontal,
+  Swords,
+  Tags,
+  Target,
+  FileText,
   type LucideIcon,
 } from "lucide-react";
 import { esSoporteReal } from "@/lib/permisosPlanta";
@@ -68,7 +75,7 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   "Impuestos y declaraciones": BookOpen,
   "Presupuesto y control": BarChart3,
   "Clientes y seguimiento": Contact,
-  "Precios y cotización": Receipt,
+  "Precios y cotización": Tags,
   "Pedidos y despacho": ClipboardList,
   "Nuevos equipos y productos": Boxes,
   "Mano de obra de planta": Users,
@@ -81,6 +88,15 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   "Puente entre módulos": ArrowLeftRight,
   Módulos: LayoutGrid,
   Soporte: Settings,
+  // Comercial (2026-12-08): un ícono distinto por submódulo, sin repetir
+  "CRM · Clientes": Contact,
+  "CRM · Oportunidades": Target,
+  "CRM · Competencia y precios": Swords,
+  "CRM · Ofertas": FileText,
+  "CRM · Configuración": SlidersHorizontal,
+  WhatsApp: MessageCircle,
+  "Resumen comercial": BarChart3,
+  Documentos: FolderOpen,
 };
 
 /** Nombre corto del grupo para el tooltip. */
@@ -219,12 +235,12 @@ export function BarraAccesos({
         aria-label={`Accesos rápidos ${TITULO_INICIO[modulo]}`}
         className={`barra-accesos fixed z-40 w-[76px] flex-col items-center rounded-full py-5 shadow-[0_20px_50px_-12px_rgba(17,33,45,0.7)] ${
           movilAbierta ? "bottom-[152px] right-[6px] flex max-h-[calc(100vh-220px)] overflow-y-auto" : "hidden"
-        } lg:right-3 lg:top-[84px] lg:bottom-6 lg:flex lg:max-h-none lg:overflow-visible`}
+        } lg:right-3 lg:top-[84px] lg:bottom-6 lg:flex lg:max-h-[calc(100vh-108px)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden`}
       >
         <Icono icono={Home} label={`INICIO ${TITULO_INICIO[modulo]}`} activo={esInicio && !abierto} onClick={() => ir(RUTA_INICIO[modulo])} />
         <span className="my-3 h-px w-9 bg-white/20" />
 
-        <div className="flex flex-col items-center gap-3 lg:flex-1 lg:justify-center">
+        <div className="flex shrink-0 flex-col items-center gap-3 lg:my-auto">
           {secciones.map((x) => (
             <Icono
               key={x.id}
