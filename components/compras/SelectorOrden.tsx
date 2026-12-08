@@ -3,6 +3,7 @@
 import { ShoppingBag, Wrench } from "lucide-react";
 import { cn } from "@/components/ui";
 import type { OrdenAGenerar } from "@/lib/types";
+import { enSucursal } from "@/lib/storage";
 
 const OPCIONES: { value: OrdenAGenerar; label: string; icono?: JSX.Element }[] = [
   { value: "NINGUNA", label: "No generar" },
@@ -34,7 +35,7 @@ export function SelectorOrden({
     <div className="rounded-xl border border-plomo-200 p-4">
       <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700">Orden a emitir</p>
       <div role="radiogroup" className="flex flex-wrap gap-x-6 gap-y-2">
-        {OPCIONES.map((o) => (
+        {OPCIONES.filter((o) => o.value !== "OS" || !enSucursal() || value === "OS").map((o) => (
           <label key={o.value} className={cn("flex items-center gap-2 text-sm font-semibold text-fg", bloqueado || disabled ? "cursor-default opacity-80" : "cursor-pointer")}>
             <input
               type="radio"

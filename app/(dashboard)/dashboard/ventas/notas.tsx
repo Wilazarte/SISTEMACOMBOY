@@ -8,8 +8,8 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td
 import { getSesion } from "@/lib/auth";
 import { pdfNotaPedido } from "@/lib/pdf";
 import { codigoDesdeNumero } from "@/lib/utils/codigos";
-import { KEYS, fechaPE, hoy, puede, soles, useRol, useStore } from "@/lib/storage";
-import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, aprobarNP, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
+import { KEYS, enSucursal, fechaPE, hoy, puede, soles, useRol, useStore } from "@/lib/storage";
+import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, aprobarNP, aprobarNPSinDespacho, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
 import type { Cliente, CondicionPago, CostosNP, DatosDespacho, NotaPedido, OrdenDespacho } from "@/lib/types";
 import { AvisoCondiciones, CUENTAS_COBRO, DatosDespachoForm, FormCliente, LineasEditor, SelectorCliente, TotalesVenta, useCargaCondiciones, useVentas, medioCobro } from "./comun";
 import { FormCondicion, condVacia } from "./maestros";
@@ -208,17 +208,26 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
                     <Calculator size={14} /> {n.estado === "PENDIENTE_COSTEO" ? "Poner costos" : "Costos"}
                   </Button>
                 )}
-                {habilitado && n.estado === "PENDIENTE" && (
+                {habilitado && n.estado === "PENDIENTE" && enSucursal() && (
+                  <Button
+                    size="sm"
+                    variant="success"
+                    onClick={() => ejecutarAsync(() => aprobarNPSinDespacho(n.id, vendedor, rol), `${n.numero} aprobada: stock descontado de Secocha`)}
+                  >
+                    <Check size={14} /> Aprobar
+                  </Button>
+                )}
+                {habilitado && n.estado === "PENDIENTE" && !enSucursal() && (
                   <Button size="sm" variant="success" onClick={() => setAprobar({ np: n, despacho: n.despacho ?? { ...despachoVacio(), direccionDestino: n.lugarObra } })}>
                     <Check size={14} /> Aprobar
                   </Button>
                 )}
-                {habilitado && (n.estado === "APROBADA" || n.estado === "FACTURADA") && !odDeNP(n, ods) && (
+                {habilitado && (n.estado === "APROBADA" || n.estado === "FACTURADA") && !enSucursal() && !odDeNP(n, ods) && (
                   <Button size="sm" variant="danger" title="Esta nota no tiene orden de despacho" onClick={() => setAprobar({ np: n, despacho: n.despacho ?? { ...despachoVacio(), direccionDestino: n.lugarObra } })}>
                     <Truck size={14} /> Generar despacho
                   </Button>
                 )}
-                {habilitado && n.estado === "APROBADA" && n.origen !== "SECOCHA" && (
+                {habilitado && n.estado === "APROBADA" && (enSucursal() || n.origen !== "SECOCHA") && (
                   <Button size="sm" variant="warning" onClick={() => onFacturar(n.id)}>
                     <Receipt size={14} /> Facturar
                   </Button>

@@ -23,6 +23,8 @@ import {
   r2,
   rucValido,
   serieSede,
+  enSucursal,
+  getVistaSede,
   siguienteNumero,
   sumarDias,
   uid,
@@ -447,6 +449,37 @@ export async function aprobarNP(id: string, datos: DatosDespacho, usuario: strin
   return crearODdeNP(np, datos, usuario, rol, "Aprobada");
 }
 
+/**
+ * Secocha (Williams 2026-12-08): sin orden de despacho. Aprobar la NP descuenta su stock de la sede Secocha
+ * (y marca los equipos vendidos). El comprobante y luego la guía de remisión completan la venta.
+ */
+export async function aprobarNPSinDespacho(id: string, usuario: string, rol: Rol): Promise<NotaPedido> {
+  if (!puede(rol, "venta.gestionar")) throw new ErpError("Su usuario no puede aprobar notas de pedido.");
+  const sede = getVistaSede();
+  if (sede?.modo !== "sucursal") throw new ErpError("Esta aprobación sin orden de despacho es solo de Secocha.");
+  const np = getNotasPedido().find((n) => n.id === id);
+  if (!np) throw new ErpError("Nota de pedido no encontrada.");
+  if (np.estado !== "PENDIENTE") throw new ErpError(`La ${np.numero} está ${np.estado}; solo se aprueban notas PENDIENTES.`);
+  const conEquipo = np.items.map((it) => ({ it, eq: equipoDeLinea(it) }));
+  const equipos = conEquipo.filter((x) => x.eq);
+  for (const { it, eq } of equipos) {
+    const disp = disponibleEquipo(eq!.codigo_chasis, sede.propia);
+    if (disp + 1e-9 < it.cantidad) throw new ErpError(`Equipo ${eq!.codigo_chasis}: no está DISPONIBLE en Secocha. ${it.descripcion}`);
+  }
+  // Solo productos de almacén mueven stock (los servicios y los equipos tienen su propia trazabilidad)
+  const salidas = np.items
+    .filter((it) => it.productoNombre && !equipos.some((x) => x.it.id === it.id))
+    .map((it) => ({ nombre: it.productoNombre, unidad: it.unidad, cantidad: it.cantidad }));
+  if (salidas.length) descontarStock(sede.propia, salidas, { tipo: "SALIDA-VENTA", documento: np.numero });
+  if (equipos.length) marcarEquiposVendidos(equipos.map((x) => x.eq!.codigo_chasis), np.numero, np.cliente, sede.propia, usuario);
+  actualizarNP(np.id, (n) => ({
+    ...n,
+    estado: "APROBADA",
+    historial: [...n.historial, nuevoEvento(rol, "Aprobada", "Stock descontado de la sede Secocha")],
+  }));
+  return getNotasPedido().find((n) => n.id === id)!;
+}
+
 /** OD activa (no anulada) de una nota de pedido. */
 export const odDeNP = (n: NotaPedido, ods: OrdenDespacho[] = getDespachos()): OrdenDespacho | undefined =>
   ods.find((o) => o.estado !== "ANULADO" && (o.id === n.odId || o.npId === n.id));
@@ -471,6 +504,7 @@ export async function generarDespachoNP(id: string, datos: DatosDespacho, usuari
  */
 async function crearODdeNP(np: NotaPedido, datos: DatosDespacho, usuario: string, rol: Rol, estado: NotaPedido["estado"] | "Aprobada"): Promise<OrdenDespacho> {
   if (!puede(rol, "venta.gestionar")) throw new ErpError("Su usuario no puede generar órdenes de despacho.");
+  if (enSucursal()) throw new ErpError("En Secocha no hay orden de despacho: la venta sale por comprobante y guía de remisión.");
   const despacho = validarDespacho(datos);
   const odNumero = await siguienteNumero("OD");
   const comp = np.comprobanteId ? getComprobantes().find((c) => c.id === np.comprobanteId && c.estado === "EMITIDO") : undefined;
@@ -1064,7 +1098,11 @@ export async function emitirComprobante(
     throw new ErpError("La fecha de emisión supera el plazo de envío a SUNAT (3 días calendario): emita con la fecha de hoy.");
   // Si viene de una NP aprobada, su Orden de Despacho ya existe: solo se vincula
   const np = c.npId ? getNotasPedido().find((n) => n.id === c.npId) : undefined;
-  const odNP = np ? odDeNP(np) : undefined;
+  // Secocha (2026-12-08): sin orden de despacho y comprobante solo desde una NP aprobada
+  const secocha = enSucursal();
+  if (secocha && (!np || np.estado !== "APROBADA"))
+    throw new ErpError("En Secocha el comprobante sale de una nota de pedido aprobada.");
+  const odNP = np && !secocha ? odDeNP(np) : undefined;
   c.despacho = odNP ? np!.despacho : validarDespacho(data.despacho); // antes de pedir números
   const cliente = getClientes().find((x) => x.id === c.clienteId)!;
   const porCobrar = r2(c.total - (c.formaPago === "CONTADO" ? c.total : c.inicial) - (np?.cobrado ?? 0));
@@ -1077,7 +1115,7 @@ export async function emitirComprobante(
 
   // Números primero (atómicos en Supabase); luego todas las escrituras
   const numero = await siguienteNumero(SERIE[data.tipo]);
-  const odNumero = odNP ? odNP.numero : await siguienteNumero("OD");
+  const odNumero = secocha ? "" : odNP ? odNP.numero : await siguienteNumero("OD");
   const ahora = new Date().toISOString();
   c.numero = numero;
   c.vendedor = existente?.vendedor || vendedor;
@@ -1086,7 +1124,9 @@ export async function emitirComprobante(
   // Si la NP ya generó su asiento al aprobarse (contable), la factura no vuelve a registrar la venta
   const asientoNP = np ? asientoDe("NP", np.id) : undefined;
   const asiento = asientoNP ? undefined : asientoVenta(c);
-  const od: OrdenDespacho = odNP
+  const od: OrdenDespacho | undefined = secocha
+    ? undefined
+    : odNP
     ? {
         ...odNP,
         comprobanteId: c.id,
@@ -1108,8 +1148,8 @@ export async function emitirComprobante(
         comprobanteNumero: numero,
         evento: nuevoEvento(rol, "Orden de despacho generada", `Desde ${numero} · ${resumenDespacho(c.despacho!)}`),
       });
-  c.odId = od.id;
-  c.odNumero = od.numero;
+  c.odId = od?.id;
+  c.odNumero = od?.numero;
   c.asientoId = asientoNP?.id ?? asiento!.id;
 
   // Lo ya cobrado a cuenta de la NP (cuentas por cobrar de la NP) se descuenta del comprobante
@@ -1143,7 +1183,7 @@ export async function emitirComprobante(
 
   escribir(KEYS.COMPROBANTES, [c, ...getComprobantes().filter((x) => x.id !== c.id)]);
   escribir(KEYS.ASIENTOS, [...asientos, ...getAsientos()]);
-  escribir(KEYS.DESPACHOS, odNP ? getDespachos().map((o) => (o.id === od.id ? od : o)) : [od, ...getDespachos()]);
+  if (od) escribir(KEYS.DESPACHOS, odNP ? getDespachos().map((o) => (o.id === od.id ? od : o)) : [od, ...getDespachos()]);
   if (cobros.length) escribir(KEYS.COBROS, [...cobros, ...getCobros()]);
   if (c.npId)
     actualizarNP(c.npId, (n) => ({ ...n, estado: "FACTURADA", comprobanteId: c.id, historial: [...n.historial, nuevoEvento(rol, "Facturada", numero)] }));
