@@ -208,14 +208,6 @@ export function BarraAccesos({
     setMovilAbierta(false);
     irA(href);
   };
-  // Expediente 26W elegido en el INICIO del módulo: las fases se abren en ese expediente
-  const docElegido = () => {
-    try {
-      return window.localStorage.getItem(`erp-inicio-doc:${modulo}`) || undefined;
-    } catch {
-      return undefined;
-    }
-  };
   const panel = abierto ? secciones.find((x) => x.id === abierto) : undefined;
 
   return (
@@ -280,7 +272,7 @@ export function BarraAccesos({
                       key={a.slug}
                       type="button"
                       role="menuitem"
-                      onClick={() => ir(urlBoton(panel.modulo, a, panel.modulo === modulo ? docElegido() : undefined))}
+                      onClick={() => ir(urlBoton(panel.modulo, a))}
                       className={`group/acc flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13px] leading-snug transition ${
                         activa ? "icono-tema font-semibold" : "text-white/90 hover:bg-white/10 hover:text-white"
                       }`}
