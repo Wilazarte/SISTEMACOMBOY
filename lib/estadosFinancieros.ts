@@ -719,8 +719,14 @@ function prestamosAl(f: FuentesEEFF, corte: string, movs: MovFlujo[], ne: NoEfec
 
 /** Primer año con datos en el ERP (para calcular resultados acumulados de años anteriores). */
 function primerAnio(f: FuentesEEFF): number {
-  const fechas = [...f.comprobantes.map((c) => c.fecha), ...f.notas.map((n) => n.fecha), ...f.facturas.map((x) => x.fecha), ...f.compras.map((c) => c.fecha)].map(dia).filter((x) => /^\d{4}/.test(x));
-  return fechas.length ? Math.min(...fechas.map((x) => Number(x.slice(0, 4)))) : new Date().getFullYear();
+  // Solo años razonables: una fecha mal digitada (p. ej. 0001) haría recorrer miles de años y colgar la pantalla
+  const actual = new Date().getFullYear();
+  const fechas = [...f.comprobantes.map((c) => c.fecha), ...f.notas.map((n) => n.fecha), ...f.facturas.map((x) => x.fecha), ...f.compras.map((c) => c.fecha)]
+    .map(dia)
+    .filter((x) => /^\d{4}/.test(x))
+    .map((x) => Number(x.slice(0, 4)))
+    .filter((y) => y >= 2000 && y <= actual);
+  return fechas.length ? Math.min(...fechas) : actual;
 }
 
 export function resultadosAcumuladosAl(f: FuentesEEFF, anio: number): { monto: number; origen: string } {
