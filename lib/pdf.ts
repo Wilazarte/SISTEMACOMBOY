@@ -12,7 +12,7 @@ import { CUENTAS_ORIGEN_PAGO, numeroDJ, codigoContratista, codigoGasto, cotizaci
 import { codigoDesdeNumero, estadoDocumento } from "./utils/codigos";
 import { SEDE_PLANTA_PRINCIPAL, bloqueDocumento, sedeOrigenReq, type DocUnificado, type TipoDocumento } from "./plantillasDocumentos";
 import { equipoDeLinea, sedeEquipo } from "./equipos";
-import { ESTADOS_OD, LUGARES_ENTREGA, estadoOD, origenOD, type EstadoAlmacen, type FilaCxC, type GrupoDeuda } from "./ventas";
+import { ESTADOS_OD, LUGARES_ENTREGA, estadoOD, origenOD, type DatosConstancia, type EstadoAlmacen, type FilaCxC, type GrupoDeuda } from "./ventas";
 import { toast } from "@/components/ui";
 import type { Adelanto } from "./adelantos";
 import type { HistorialDetalle, HistorialPlanilla } from "./historial";
@@ -1579,6 +1579,52 @@ export function pdfTicketVenta(c: ComprobanteVenta): void {
 
 export function imprimirComprobanteVenta(c: ComprobanteVenta, tam: TamanoPdf): void {
   imprimirPDF(docComprobanteVenta(c, tam), `${c.numero || "borrador"}${sufijo(tam)}`);
+}
+
+// --------------------------- Constancia de no adeudo (Secocha) ---------------------------
+
+/**
+ * Constancia de no adeudo (Williams 2026-12-08): con el formato de los comprobantes (cabecera de empresa, datos,
+ * tabla y totales) y una línea de firma para Administración Secocha. Se emite al cancelar el total del documento.
+ */
+export function pdfConstanciaNoAdeudo(d: DatosConstancia): void {
+  const pagado = Math.round(d.pagos.reduce((a, p) => a + p.monto, 0) * 100) / 100;
+  // Cobros antiguos sin detalle: se muestran juntos para que cuadre con el total
+  const sinDetalle = Math.round((d.total - pagado) * 100) / 100;
+  const body: (string | number)[][] = d.pagos.map((p, k) => [k + 1, fechaPE(p.fecha), p.cuenta, p.referencia || "-", soles(p.monto)]);
+  if (sinDetalle > 0.009) body.push([body.length + 1, "-", "Pagos anteriores (sin detalle)", "-", soles(sinDetalle)]);
+  const doc = construir({
+    titulo: "CONSTANCIA DE NO ADEUDO",
+    numero: d.constancia.numero,
+    estado: "CANCELADO",
+    datos: [
+      ["Cliente", d.cliente],
+      ["Documento de identidad", d.clienteDoc || "-"],
+      ["Documento cancelado", `${d.tipoDocumento} ${d.documento}`],
+      ["Fecha del documento", fechaPE(d.fechaDocumento)],
+      ...(d.npNumero ? ([["Nota de pedido", d.npNumero]] as [string, string][]) : []),
+      ...(d.externo ? ([["Comprobante", d.externo.numero]] as [string, string][]) : []),
+      ["Fecha de cancelación", fechaPE(d.constancia.fecha)],
+      ["Sede", "Secocha"],
+    ],
+    columnas: 2,
+    head: ["#", "Fecha de pago", "Caja / medio de pago", "N° operación", "Monto"],
+    body,
+    alinearDerecha: [4],
+    totales: [
+      ["Total del documento", soles(d.total)],
+      ["Total pagado", soles(d.total)],
+      ["SALDO", soles(0)],
+    ],
+    notas: [
+      `${EMPRESA.razonSocial}, con RUC ${EMPRESA.ruc}, deja constancia de que ${d.cliente}${d.clienteDoc ? `, identificado con ${d.clienteDoc},` : ""} ` +
+        `NO MANTIENE DEUDA pendiente por el documento ${d.tipoDocumento.toLowerCase()} ${d.documento}, cuyo importe total de ${soles(d.total)} ` +
+        `(${montoEnLetras(d.total)}) fue cancelado en su totalidad al ${fechaPE(d.constancia.fecha)}.`,
+      "Se expide la presente a solicitud del interesado para los fines que estime conveniente.",
+    ],
+    firmas: ["Administración Secocha"],
+  });
+  guardar(doc, d.constancia.numero);
 }
 
 // --------------------------- Guía de Remisión T005 ---------------------------
