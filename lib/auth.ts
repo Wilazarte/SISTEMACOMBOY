@@ -210,6 +210,9 @@ export function useSesion(): { sesion: Sesion | null; listo: boolean } {
 export function inicioDe(sesion: Sesion): string {
   // Usuario solo con el módulo Secocha: entra al ERP (la pantalla antigua /secocha ya no existe)
   if (soloSecocha(sesion)) return "/dashboard";
+  // Administrador de Secocha (Williams 2026-12-08): entra al INICIO Comercial de Secocha; su barra de accesos
+  // lleva a Logística, ADM Secocha, Planilla y Mantenimientos. Antes caía en /dashboard vacío (no es SOPORTE).
+  if (esAdminSede(sesion)) return "/ventas";
   // GERENCIA: su único inicio es el Dashboard Gerencia (visor general, solo lectura)
   if (sesion.rol === "gerencia") return RUTA_GERENCIA;
   // Moduladores (Finanzas, Almacén, Logística, Producción): su INICIO asignado
