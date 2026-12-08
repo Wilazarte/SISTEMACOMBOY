@@ -1951,7 +1951,8 @@ function Ordenes({
                       Bancarizar
                     </Button>
                   )}
-                  {(o.estado === "BANCARIZADA" || (o.estado === "EMITIDA" && !requiereBancarizacion(o.total, o.ruc))) && puedeEn("fac.crear") && (
+                  {/* Williams 2026-12-07: la factura la registra Logística (ingreso a almacén). Finanzas solo paga */}
+                  {(o.estado === "BANCARIZADA" || (o.estado === "EMITIDA" && !requiereBancarizacion(o.total, o.ruc))) && puedeEn("fac.crear") && ["logistica", "soporte"].includes(perfilPlanta(getSesion()) ?? "") && (
                     <Button size="sm" onClick={() => onFacturar(o.id)}>
                       Registrar factura
                     </Button>
