@@ -38,7 +38,9 @@ const MODULOS: Record<string, { rol: string; modulos: string[]; moduloAsignado: 
   finanzas: { rol: "tesoreria", modulos: ["/finanzas", "/dashboard/compras", "/dashboard/planilla", "/dashboard/contable"], moduloAsignado: "FINANZAS" },
   almacen: { rol: "almacen", modulos: ["/logistica", "/almacen", "/dashboard/almacen"], moduloAsignado: "LOGISTICA" },
   planilla: { rol: "planilla", modulos: ["/finanzas", "/dashboard/planilla"], moduloAsignado: "FINANZAS" },
-  secocha: { rol: "sucursal", modulos: ["/secocha"], moduloAsignado: "SECOCHA" },
+  // Secocha (2026-12-08): administrador de la sede, el ERP completo en modo Secocha (como sucsecocha). Con solo
+  // "/secocha" la cuenta no tenía pantallas (la antigua /secocha ya no existe). SQL 20270129 corrige las ya creadas.
+  secocha: { rol: "sucursal", modulos: ["*"], moduloAsignado: "SECOCHA" },
   gerencia: { rol: "gerencia", modulos: ["/gerencia"], moduloAsignado: "GERENCIA" },
 };
 
