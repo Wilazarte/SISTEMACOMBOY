@@ -1,10 +1,14 @@
 "use client";
 
 // =====================================================================
-// HISTORIA CLÍNICA POR PROCESO (Gestión Documentaria, Williams 2026-11-17)
+// TRAZABILIDAD DE PROCESOS (Gestión Documentaria, Williams 2026-11-17; ampliada 2026-12-08)
 // Cada proceso del ERP es una línea: todos sus documentos, en orden, con fecha, responsable, estado,
 // bitácora y adjuntos. Solo LEE lo que cada módulo ya guarda (no cambia ninguna tabla ni pantalla) y
-// enlaza los documentos por sus códigos:
+// enlaza los documentos por sus códigos. Todo documento registrado entra en alguna línea: los que no
+// se enlazan con un REQ, NP u OP arrancan su propia línea (COMPRA_SIN_REQ / DOCUMENTO_SUELTO).
+//   Cotización sin REQ → OC → Pago (baucher / bancarización) → Guía de transporte → Recepción → Factura
+//   Factura o comprobante suelto · Cotización Secocha (COT-SEC) · Orden de mantenimiento Secocha (OM-SEC)
+//   Constancia de no adeudo (CNA) se muestra dentro de la NP o comprobante que la emite
 //   Compra    REQ (Almacén) → Cotización → OC → Pago → Factura/DJ → Guía → Ingreso a almacén (V°B°)
 //   Servicio  REQ tipo SERVICIO → OS → Aprobación de Gerencia → Comprobante / pago
 //   Venta     NP → Aprobación → OD → Comprobante → Cobros → Alistado → Entrega al cliente
@@ -15,16 +19,17 @@
 // =====================================================================
 
 import { fechaPE, getCompras, getCotizaciones, getFacturas, getGuias, getKardex, getOrdenes, getOrdenesServicio, getPendientes, getProcesados, soles } from "./storage";
-import { estadoOD, getCobros, getComprobantes, getDespachos, getNotasPedido } from "./ventas";
+import { estadoOD, getCobros, getComprobantes, getCotizacionesSec, getDespachos, getNotasPedido } from "./ventas";
+import { getMantenimientos } from "./mantenimientos";
 import { equipoDeLinea, getEquipos, getMovimientos, type EquipoTerminado } from "./equipos";
 import { getOrdenesProduccion, type OrdenProduccion } from "./produccion";
 import { consumosDeChasis } from "./inventario";
 import { codigoDesdeNumero } from "./utils/codigos";
 import type { DocRef } from "@/components/doc-viewer";
 import { responsableDe } from "./quien";
-import type { Compra, ComprobanteVenta, EventoHistorial, Factura, NotaPedido, OrdenCompra, OrdenDespacho, OrdenServicio, Requerimiento } from "./types";
+import type { Compra, ComprobanteVenta, ConstanciaNoAdeudo, CotizacionVenta, Cotizacion, EventoHistorial, Factura, NotaPedido, OrdenCompra, OrdenDespacho, OrdenMantenimiento, OrdenServicio, Requerimiento } from "./types";
 
-export type TipoProceso = "COMPRA" | "SERVICIO" | "VENTA" | "PRODUCCION" | "GASTO" | "COMPRA_STOCK";
+export type TipoProceso = "COMPRA" | "SERVICIO" | "VENTA" | "PRODUCCION" | "GASTO" | "COMPRA_STOCK" | "COMPRA_SIN_REQ" | "DOCUMENTO_SUELTO";
 
 export const NOMBRE_PROCESO: Record<TipoProceso, string> = {
   COMPRA: "Compra (REQ de Almacén)",
@@ -33,6 +38,8 @@ export const NOMBRE_PROCESO: Record<TipoProceso, string> = {
   PRODUCCION: "Producción (OP → entrega)",
   GASTO: "Gasto de Tesorería",
   COMPRA_STOCK: "Compra con ingreso a stock",
+  COMPRA_SIN_REQ: "Compra sin REQ (cotización / OC)",
+  DOCUMENTO_SUELTO: "Documento sin proceso enlazado",
 };
 
 /** Etapas fijas de cada proceso: la línea de avance de la historia. */
@@ -43,6 +50,8 @@ export const ETAPAS: Record<TipoProceso, string[]> = {
   PRODUCCION: ["Orden de producción", "Materiales", "Control de calidad", "Ingreso a almacén", "Venta", "Entrega al cliente"],
   GASTO: ["Gasto registrado", "OC / OS", "Sustento", "Pago"],
   COMPRA_STOCK: ["Compra registrada", "OC / OS", "Ingreso a almacén", "Pago"],
+  COMPRA_SIN_REQ: ["Cotización", "Orden de compra", "Pago", "Comprobante", "Ingreso a almacén (V°B°)"],
+  DOCUMENTO_SUELTO: [],
 };
 
 /** Adjunto: "sb:tesoreria/…", data: URL antigua o enlace. Se abre con abrirArchivo(). */
@@ -112,7 +121,7 @@ function cerrar(
     docs,
     estado,
     etapasHechas: hechas,
-    etapaActual: estado === "ANULADO" ? "Anulado" : pendiente ? `Pendiente: ${pendiente}` : "Proceso completo",
+    etapaActual: estado === "ANULADO" ? "Anulado" : pendiente ? `Pendiente: ${pendiente}` : p.tipo === "DOCUMENTO_SUELTO" ? "Sin proceso enlazado" : "Proceso completo",
     fin: estado === "CERRADO" ? (p.fin ?? ultimoDoc?.fecha) : p.fin,
     codigos: Array.from(new Set(p.codigos.map(up).filter(Boolean))),
   };
@@ -247,6 +256,273 @@ function ingresosKardex(codigo: string): DocHistoria[] {
   ];
 }
 
+
+/** Documentos que cuelgan de una OC además de la OC misma: pago por baucher, guía de transporte, recepciones, pago programado. */
+function docsExtraOC(o: OrdenCompra): DocHistoria[] {
+  const out: DocHistoria[] = [];
+  if (o.voucherUrl && !o.bancarizacion) {
+    out.push({
+      clave: `vou-${o.id}`,
+      etapa: "Pago",
+      tipoDoc: "Pago (baucher)",
+      codigo: o.numero,
+      fecha: conAccion(o.historial, /pag|vouch|baucher/i)?.fecha ?? o.fecha,
+      estado: "PAGADO",
+      responsable: responsableDe(conAccion(o.historial, /pag|vouch|baucher/i)),
+      detalle: `${o.voucherTipo ?? "Baucher"}${o.caja ? ` · ${o.caja}` : ""}`,
+      monto: o.voucherMonto ?? o.total,
+      hecho: true,
+      adjuntos: adjuntoVoucher(o),
+      bitacora: [],
+    });
+  }
+  const t = o.transporte;
+  if (t?.fueraArequipa) {
+    out.push({
+      clave: `tr-${o.id}`,
+      etapa: "Ingreso a almacén (V°B°)",
+      tipoDoc: "Guía de transporte",
+      codigo: t.codigoGuia || o.numero,
+      fecha: t.fechaEnvio,
+      estado: t.codigoGuia ? "GUÍA REGISTRADA" : "SIN GUÍA",
+      responsable: t.registradoPor,
+      detalle: `${t.empresa ?? "Transportista"}${t.origen ? ` · desde ${t.origen}` : ""}${t.paquetes ? ` · ${t.paquetes} paquete(s)` : ""}${t.pesoKg ? ` · ${t.pesoKg} kg` : ""}${t.detalle ? ` · ${t.detalle}` : ""}`,
+      monto: t.costo,
+      hecho: !!t.codigoGuia,
+      adjuntos: t.archivo ? [{ nombre: t.archivoNombre ?? "Guía de transporte", ref: /^(data:|sb:|https?:)/.test(t.archivo) ? t.archivo : `sb:tesoreria/${t.archivo}` }] : [],
+      bitacora: [],
+    });
+  }
+  (o.recepciones ?? []).forEach((r, i) =>
+    out.push({
+      clave: `rc-${o.id}-${i}`,
+      etapa: "Ingreso a almacén (V°B°)",
+      tipoDoc: "Recepción de almacén",
+      codigo: o.numero,
+      fecha: r.fecha,
+      estado: "RECIBIDO",
+      responsable: r.persona,
+      detalle: `${r.sede}${r.lote ? ` · lote ${r.lote}` : ""} · ${r.items.map((x) => `${x.cantidad} ${x.unidad} ${x.nombre}`).join(" · ")}`,
+      hecho: true,
+      adjuntos: [],
+      bitacora: [],
+    }),
+  );
+  if (o.recepcionCerrada)
+    out.push({
+      clave: `rcc-${o.id}`,
+      etapa: "Ingreso a almacén (V°B°)",
+      tipoDoc: "Recepción cerrada con faltante",
+      codigo: o.numero,
+      fecha: o.recepcionCerrada.fecha,
+      estado: "CERRADA",
+      responsable: o.recepcionCerrada.persona,
+      detalle: o.recepcionCerrada.motivo,
+      hecho: true,
+      critico: true,
+      adjuntos: [],
+      bitacora: [],
+    });
+  if (o.pagoProgramado && !o.bancarizacion && !o.voucherUrl)
+    out.push({
+      clave: `pp-${o.id}`,
+      etapa: "Pago",
+      tipoDoc: "Pago programado",
+      codigo: o.numero,
+      fecha: o.pagoProgramado.fecha,
+      estado: "PROGRAMADO",
+      responsable: o.pagoProgramado.persona,
+      detalle: o.pagoProgramado.nota || "Programado por Finanzas",
+      hecho: false,
+      adjuntos: [],
+      bitacora: [],
+    });
+  return out;
+}
+
+/** Línea completa de una OC: OC, pago, ingresos de kardex, y lo que cuelga de ella. */
+function docsDeOC(o: OrdenCompra, facturas: Factura[], guias: { id: string; numero: string; fecha: string; estado: string; ocId: string; historial: EventoHistorial[] }[]): DocHistoria[] {
+  const f = facturas.find((x) => x.ocId === o.id);
+  const out: DocHistoria[] = [docOC(o)];
+  const pago = docPago(o.id, o.numero, o.bancarizacion ?? f?.bancarizacion, o.total);
+  if (pago) out.push(pago);
+  out.push(...ingresosKardex(o.numero));
+  out.push(...docsExtraOC(o));
+  if (f) out.push(docFactura(f));
+  guias
+    .filter((g) => g.ocId === o.id)
+    .forEach((g) =>
+      out.push({
+        clave: `gr-${g.id}`,
+        etapa: "Ingreso a almacén (V°B°)",
+        tipoDoc: "Guía de remisión",
+        codigo: g.numero,
+        fecha: g.fecha,
+        estado: g.estado,
+        responsable: quien(g.historial),
+        detalle: o.numero,
+        hecho: g.estado === "CONFORME",
+        critico: g.estado === "OBSERVADA",
+        adjuntos: [],
+        bitacora: g.historial ?? [],
+      }),
+    );
+  return out;
+}
+
+function docCotizacionProv(c: Cotizacion): DocHistoria {
+  return {
+    clave: `cot-${c.id}`,
+    etapa: "Cotización",
+    tipoDoc: "Cotización del proveedor",
+    codigo: c.numero,
+    fecha: c.fechaEmision,
+    estado: c.estado,
+    responsable: quien(c.historial),
+    detalle: `${c.proveedor} (RUC ${c.ruc})${c.reqNumero ? ` · ${c.reqNumero}` : ""}`,
+    monto: c.total,
+    hecho: true,
+    ver: { tipo: "COTI", id: c.id },
+    pdf: pdfDe((m) => m.pdfCotizacion, c),
+    adjuntos: (c.archivos ?? []).filter((a) => a.dataUrl).map((a) => ({ nombre: a.nombre, ref: a.dataUrl })),
+    bitacora: c.historial ?? [],
+  };
+}
+
+/** Cotización de Secocha (COT-SEC): sin NP todavía, o como primer paso de la NP en que se convirtió. */
+function docCotSec(c: CotizacionVenta): DocHistoria {
+  return {
+    clave: `cts-${c.id}`,
+    etapa: "Nota de pedido",
+    tipoDoc: c.estado === "CONVERTIDA" ? "Cotización de Secocha (convertida)" : "Cotización de Secocha",
+    codigo: c.numero,
+    fecha: c.fecha,
+    estado: c.estado,
+    responsable: c.vendedor,
+    detalle: `${c.cliente}${c.motivoAnulacion ? ` · anulada: ${c.motivoAnulacion}` : ""}`,
+    monto: c.total,
+    hecho: true,
+    critico: c.estado === "ANULADA",
+    adjuntos: [],
+    bitacora: c.historial ?? [],
+  };
+}
+
+/** Orden de mantenimiento de Secocha (OM-SEC): su cobro es una NP. */
+function docMantenimiento(m: OrdenMantenimiento): DocHistoria {
+  return {
+    clave: `om-${m.id}`,
+    etapa: "Nota de pedido",
+    tipoDoc: `Orden de mantenimiento (${m.tipo.toLowerCase()})`,
+    codigo: m.numero,
+    fecha: m.fecha,
+    estado: m.estado,
+    responsable: m.creadoPor,
+    detalle: `${m.cliente} · ${m.lugar === "TALLER" ? "Taller" : "Labor minera"} · ${m.ubicacion}`,
+    hecho: true,
+    critico: m.estado === "ANULADA",
+    adjuntos: [],
+    bitacora: m.historial ?? [],
+  };
+}
+
+/** Constancia de no adeudo (Secocha): CNA-<documento>, emitida al completar el pago. */
+function docCNA(cna: ConstanciaNoAdeudo, detalle: string): DocHistoria {
+  return {
+    clave: `cna-${cna.numero}`,
+    etapa: "Cobro",
+    tipoDoc: "Constancia de no adeudo",
+    codigo: cna.numero,
+    fecha: cna.fecha,
+    estado: "EMITIDA",
+    responsable: cna.usuario,
+    detalle,
+    hecho: true,
+    adjuntos: [],
+    bitacora: [],
+  };
+}
+
+function cadenaSuelta(tipo: TipoProceso, id: string, titulo: string, partes: string, inicio: string, docs: DocHistoria[], codigos: string[], monto?: number): HistoriaProceso {
+  // Lo que falta en la línea: etapas que ningún documento cubre todavía
+  ETAPAS[tipo].forEach((e) => {
+    if (!docs.some((d) => d.etapa === e)) docs.push(pendienteDoc(e, `Falta: ${e.toLowerCase()}`));
+  });
+  return cerrar({ id, tipo, titulo, partes, inicio, estado: "EN CURSO", monto, docs, codigos });
+}
+
+/**
+ * Documentos que no entran en ninguna línea (cotización sin REQ, OC sin cotización, factura suelta, CPE, COT-SEC, OM-SEC):
+ * cada uno arranca su propia línea, para que nada registrado quede fuera de la trazabilidad. Usa el código del documento inicial.
+ */
+function procesosSueltos(conocidos: Set<string>): HistoriaProceso[] {
+  const out: HistoriaProceso[] = [];
+  const nuevo = (codigo: string) => !!codigo && !conocidos.has(up(codigo));
+  const marcar = (p: HistoriaProceso) => p.codigos.forEach((c) => conocidos.add(up(c)));
+
+  const facturas = getFacturas();
+  const guias = getGuias();
+
+  // 1) Cotizaciones de proveedor sin REQ (o cuyo REQ ya no existe): con sus OC, facturas y guías
+  getCotizaciones()
+    .filter((c) => nuevo(c.numero))
+    .forEach((c) => {
+      const ocs = getOrdenes().filter((o) => o.cotizacionId === c.id && nuevo(o.numero));
+      const fs = facturas.filter((f) => !f.esGastoTesoreria && !conocidos.has(up(f.numero)) && ocs.some((o) => o.id === f.ocId));
+      const docs: DocHistoria[] = [docCotizacionProv(c), ...ocs.flatMap((o) => docsDeOC(o, fs, guias))];
+      const codigos = [c.numero, ...ocs.map((o) => o.numero), ...fs.flatMap((f) => [f.numero, f.codigo ?? "", f.djNumero ?? ""]), ...guias.filter((g) => ocs.some((o) => o.id === g.ocId)).map((g) => g.numero)];
+      const p = cadenaSuelta("COMPRA_SIN_REQ", c.numero, `Compra · ${c.numero}`, c.proveedor, c.fechaEmision, docs, codigos, c.total);
+      marcar(p);
+      out.push(p);
+    });
+
+  // 2) OC sueltas (sin cotización registrada, por ejemplo emitidas directo desde Logística)
+  getOrdenes()
+    .filter((o) => nuevo(o.numero))
+    .forEach((o) => {
+      const fs = facturas.filter((f) => !f.esGastoTesoreria && !conocidos.has(up(f.numero)) && f.ocId === o.id);
+      const docs = docsDeOC(o, fs, guias);
+      const codigos = [o.numero, o.cotizacionNumero ?? "", ...fs.flatMap((f) => [f.numero, f.codigo ?? ""])];
+      const p = cadenaSuelta("COMPRA_SIN_REQ", o.numero, `Compra · ${o.numero}`, o.proveedor, o.fecha, docs, codigos, o.total);
+      marcar(p);
+      out.push(p);
+    });
+
+  // 3) Documentos sueltos: factura de compra, comprobante de venta, COT-SEC, OM-SEC
+  const suelto = (id: string, titulo: string, partes: string, inicio: string, docs: DocHistoria[], codigos: string[], monto?: number) => {
+    const p = cerrar({ id, tipo: "DOCUMENTO_SUELTO", titulo, partes, inicio, estado: "CERRADO", monto, docs, codigos });
+    marcar(p);
+    out.push(p);
+  };
+
+  facturas
+    .filter((f) => !f.esGastoTesoreria && nuevo(f.numero) && !(f.codigo && conocidos.has(up(f.codigo))))
+    .forEach((f) => {
+      const docs: DocHistoria[] = [docFactura(f, "Comprobante")];
+      const pago = docPago(f.id, f.numero, f.bancarizacion, f.total);
+      if (pago) docs.push(pago);
+      suelto(f.numero, `Factura · ${f.numero}`, f.proveedor, f.fecha, docs, [f.numero, f.codigo ?? "", f.djNumero ?? ""], f.total);
+    });
+
+  getComprobantes()
+    .filter((c) => !c.npId && nuevo(c.numero))
+    .forEach((c) => {
+      const docs: DocHistoria[] = [docComprobante(c)];
+      if (c.constanciaNoAdeudo) docs.push(docCNA(c.constanciaNoAdeudo, c.cliente));
+      suelto(c.numero, `Comprobante · ${c.numero}`, c.cliente, c.fecha, docs, [c.numero], c.total);
+    });
+
+  getCotizacionesSec()
+    .filter((c) => !c.npId && nuevo(c.numero))
+    .forEach((c) => suelto(c.numero, `Cotización · ${c.numero}`, c.cliente, c.fecha, [docCotSec(c)], [c.numero], c.total));
+
+  getMantenimientos()
+    .filter((m) => !m.npId && nuevo(m.numero))
+    .forEach((m) => suelto(m.numero, `Mantenimiento · ${m.numero}`, m.cliente, m.fecha, [docMantenimiento(m)], [m.numero]));
+
+  return out;
+}
+
 // ------------------------------------------------------------------ COMPRA / SERVICIO desde un REQ
 function historiaReq(r: Requerimiento): HistoriaProceso {
   const servicio = r.tipo === "SERVICIO";
@@ -297,6 +573,7 @@ function historiaReq(r: Requerimiento): HistoriaProceso {
   ocs.forEach((o) => {
     codigos.push(o.numero);
     docs.push(docOC(o));
+    docs.push(...docsExtraOC(o));
     const f = facturas.find((x) => x.ocId === o.id);
     const pago = docPago(o.id, o.numero, o.bancarizacion ?? f?.bancarizacion, o.total);
     if (pago) docs.push(pago);
@@ -552,7 +829,28 @@ function historiaNP(np: NotaPedido): HistoriaProceso {
   [...comps, ...notas].forEach((c) => {
     codigos.push(c.numero);
     docs.push(docComprobante(c));
+    if (c.constanciaNoAdeudo) {
+      codigos.push(c.constanciaNoAdeudo.numero);
+      docs.push(docCNA(c.constanciaNoAdeudo, `${c.numero} · ${np.cliente}`));
+    }
   });
+  if (np.constanciaNoAdeudo) {
+    codigos.push(np.constanciaNoAdeudo.numero);
+    docs.push(docCNA(np.constanciaNoAdeudo, `${np.numero} · ${np.cliente}`));
+  }
+  // Cotización de Secocha que se convirtió en esta NP, y orden de mantenimiento cuyo cobro es esta NP
+  getCotizacionesSec()
+    .filter((c) => c.npId === np.id)
+    .forEach((c) => {
+      codigos.push(c.numero);
+      docs.push(docCotSec(c));
+    });
+  getMantenimientos()
+    .filter((m) => m.npId === np.id)
+    .forEach((m) => {
+      codigos.push(m.numero);
+      docs.push(docMantenimiento(m));
+    });
   if (np.comprobanteExterno) {
     const ce = np.comprobanteExterno;
     codigos.push(ce.numero);
@@ -754,6 +1052,7 @@ function historiaGasto(f: Factura): HistoriaProceso {
     .forEach((o) => {
       codigos.push(o.numero);
       docs.push(docOC(o, "OC / OS"));
+      docs.push(...docsExtraOC(o));
     });
   getOrdenesServicio()
     .filter((o) => o.gastoId === f.id)
@@ -816,6 +1115,7 @@ function historiaCompra(c: Compra): HistoriaProceso {
   if (oc) {
     codigos.push(oc.numero);
     docs.push(docOC(oc, "OC / OS"));
+    docs.push(...docsExtraOC(oc));
     docs.push(
       ...ingresosKardex(oc.numero).map((d) => ({
         ...d,
@@ -868,7 +1168,7 @@ export function listarProcesos(): HistoriaProceso[] {
   const reqs = new Map<string, Requerimiento>();
   [...getPendientes(), ...getProcesados()].forEach((r) => reqs.set(r.id, r));
   const equipos = getEquipos();
-  const out: HistoriaProceso[] = [
+  const base: HistoriaProceso[] = [
     ...[...reqs.values()].map(historiaReq),
     ...getNotasPedido().map(historiaNP),
     ...getOrdenesProduccion().map((op) => historiaOP(op, equipos)),
@@ -877,6 +1177,9 @@ export function listarProcesos(): HistoriaProceso[] {
       .map(historiaGasto),
     ...getCompras().map(historiaCompra),
   ];
+  // Todo lo que no cayó en una línea arranca la suya (ningún documento queda fuera)
+  const conocidos = new Set(base.flatMap((p) => p.codigos.map(up)));
+  const out = [...base, ...procesosSueltos(conocidos)];
   return out.sort((a, b) => (b.inicio ?? "").localeCompare(a.inicio ?? ""));
 }
 
