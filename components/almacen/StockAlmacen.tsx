@@ -10,7 +10,7 @@ import { getSesion } from "@/lib/auth";
 import { SEDES_STOCK, SEDE_REPUESTOS } from "@/lib/empresa";
 import { AUTORIZA_DEFECTO, ETIQUETA_KARDEX, ETIQUETA_MOTIVO, MOTIVOS_RETIRO, errorChasis, kardexDe, requiereChasis, retiroProduccion, textoChasis, type MotivoRetiro } from "@/lib/inventario";
 import { prepararSaldos, type PlanSaldos } from "@/lib/reglasStock";
-import { KEYS, importarSaldosStock, planReemplazoStock, reemplazarStock, soles, useStore } from "@/lib/storage";
+import { KEYS, enSucursal, importarSaldosStock, planReemplazoStock, reemplazarStock, soles, useStore } from "@/lib/storage";
 import { normalizarChasis } from "@/lib/utils/chasis";
 import { categoriaDe, useCatalogo } from "@/lib/productos";
 import { EtiquetaCategoria, FiltroCategoria, contarCategorias, pasaCategoria } from "@/components/productos/Categorias";
@@ -233,7 +233,8 @@ export function StockAlmacen({ stock, puedeOperar, onIrDespacho }: { stock: Stoc
                     <Button size="sm" variant="secondary" onClick={() => setKardexDe(base)} title={partes.length > 1 ? `Kardex de ${base.sede} (registro con más stock)` : "Ver Kardex"}>
                       <History size={14} /> Kardex
                     </Button>
-                    {puedeOperar && (
+                    {/* Secocha no fabrica ni tiene Orden de Despacho (Williams 2026-12-08): sin Retiro Producción ni Retiro Despacho */}
+                    {puedeOperar && !enSucursal() && (
                       <>
                         <Button size="sm" onClick={() => setRetiroDe(base)} disabled={base.cantidad <= 0} title={partes.length > 1 ? `Retiro desde ${base.sede} (${num(base.cantidad)} disponibles)` : "Retiro para producción (Vale de Producción Interno)"}>
                           <PackageMinus size={14} /> Retiro Producción
