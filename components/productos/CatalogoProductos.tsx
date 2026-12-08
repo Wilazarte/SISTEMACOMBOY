@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Combine, Eye, EyeOff, Inbox, Package, PackagePlus, Pencil, Search, Tags, X } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Tabs, Td, Textarea, cn, ejecutarAsync, toast } from "@/components/ui";
 import { precioCompraDe, ultimosPreciosCompra } from "@/lib/catalogoPrecios";
-import { isAdmin, perfilPlanta } from "@/lib/permisosPlanta";
+import { esAdminSede, isAdmin, perfilPlanta } from "@/lib/permisosPlanta";
 import { BotonFiltros, BotonNuevo } from "@/components/ui/BotonFiltros";
 import { SolicitarProducto } from "@/components/productos/ProductoInput";
 import { puedeCrearProductos } from "@/lib/productos-modelos";
@@ -138,7 +138,7 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
   const compras = useStore<Compra[]>(KEYS.COMPRAS, []);
   const ordenes = useStore<OrdenCompra[]>(KEYS.ORDENES, []);
   const sesion = getSesion();
-  const puedeVerPrecios = isAdmin(sesion) || perfilPlanta(sesion) === "logistica";
+  const puedeVerPrecios = isAdmin(sesion) || esAdminSede(sesion) || perfilPlanta(sesion) === "logistica";
   const [verPrecios, setVerPrecios] = useState(false);
   const preciosCompra = useMemo(() => (verPrecios ? ultimosPreciosCompra(compras, ordenes) : new Map()), [verPrecios, compras, ordenes]);
 

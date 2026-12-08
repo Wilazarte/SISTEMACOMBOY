@@ -6,7 +6,8 @@ import { Ban, FilePlus2, Send, Trash2, Truck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Textarea, cn, ejecutar, ejecutarAsync, toast } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
 import { imprimirComprobanteVenta, pdfComprobanteVenta } from "@/lib/pdf";
-import { KEYS, fechaPE, hoy, previewNumero, puede, r2, soles, useRol, useStore } from "@/lib/storage";
+import { KEYS, enSucursal, fechaPE, hoy, previewNumero, puede, r2, soles, useRol, useStore } from "@/lib/storage";
+import { guardarPrefillGuia, guiaDesdeComprobante } from "@/lib/guias";
 import {
   SERIE,
   despachoVacio,
@@ -138,9 +139,11 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
     const ok = emitir
       ? await ejecutarAsync(
           async () => {
-            emitido = await emitirComprobante(form, vendedor, rol, cobro, borradorId);
+            const c = await emitirComprobante(form, vendedor, rol, cobro, borradorId);
+            emitido = c;
+            if (enSucursal()) guardarPrefillGuia(guiaDesdeComprobante(c)); // Secocha: la guía sale del comprobante
           },
-          "Comprobante emitido: asiento contable y orden de despacho generados"
+          enSucursal() ? "Comprobante emitido en Secocha: ahora emita la guía de remisión" : "Comprobante emitido: asiento contable y orden de despacho generados"
         )
       : ejecutar(() => guardarBorrador(form, vendedor, rol, borradorId), "Borrador guardado");
     setEnviando(false);

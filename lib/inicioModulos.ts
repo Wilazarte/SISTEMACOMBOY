@@ -284,6 +284,9 @@ export const ACCIONES_SOPORTE: AccionInicio[] = [
 
 export const accionesDe = (modulo: ModuloInicio): AccionInicio[] => (modulo === "soporte" ? ACCIONES_SOPORTE : ACCIONES_INICIO[modulo]);
 
+/** Secocha (2026-12-08): sin Orden de Despacho; el despacho lo da la guía de remisión tras el comprobante. */
+const SIN_DESPACHO_SECOCHA = new Set(["ordenes-despacho", "despachos"]);
+
 /** Funciones de fabricación que la sucursal (Secocha) no tiene. */
 const SOLO_PLANTA = new Set(["ingresar-equipo", "equipos-produccion", "crear-op", "orden-produccion", "validar-costos-produccion"]);
 
@@ -353,6 +356,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
       if (a.slug === "requerimientos-secocha" || a.slug === "reqs-de-secocha") return false;
       // Secocha solo vende, no fabrica (Williams 2026-11-17): sin Producción ni el flujo de OP / Expediente 26W
       if (modulo === "produccion" || a.grupo === EXP || a.fase || SOLO_PLANTA.has(a.slug)) return false;
+      // Secocha (Williams 2026-12-08): ya no hay Orden de Despacho; la venta sale por NP, comprobante y guía
+      if (SIN_DESPACHO_SECOCHA.has(a.slug)) return false;
     }
     if (a.requiere && !permisos[a.requiere]) return false;
     return puedeVer(sesion, (a.permiso ?? a.destino).split("?")[0]);

@@ -109,6 +109,7 @@ export const KEYS = {
   CLASIF_CLIENTES: "ventas_clasif_clientes",
   COND_PAGO: "ventas_condiciones_pago",
   NOTAS_PEDIDO: "ventas_notas_pedido",
+  COTIZACIONES_SEC: "ventas_cotizaciones_sec",
   COMPROBANTES: "ventas_comprobantes",
   GUIAS_REMISION: "ventas_guias_remision",
   COBROS: "ventas_cobros",
@@ -317,6 +318,7 @@ const DESTINOS: Record<StoreKey, Destino> = {
   [KEYS.CLASIF_CLIENTES]: { tabla: "ventas", tipo: "clasificacion_cliente", forma: "lista" },
   [KEYS.COND_PAGO]: { tabla: "condiciones_pago", forma: "condiciones" },
   [KEYS.NOTAS_PEDIDO]: { tabla: "ventas", tipo: "nota_pedido", forma: "lista" },
+  [KEYS.COTIZACIONES_SEC]: { tabla: "ventas", tipo: "cotizacion_sec", forma: "lista" },
   [KEYS.COMPROBANTES]: { tabla: "ventas", tipo: "comprobante", forma: "lista" },
   [KEYS.GUIAS_REMISION]: { tabla: "ventas", tipo: "guia_remision", forma: "lista" },
   [KEYS.COBROS]: { tabla: "ventas", tipo: "cobro", forma: "lista" },
@@ -1019,7 +1021,7 @@ function evento(usuario: Rol, accion: string, detalle?: string): EventoHistorial
 export const nuevoEvento = evento;
 
 /** Series con correlativo atómico en Supabase (siguiente_numero). */
-export type Serie = "REQ" | "OC" | "DJ" | "NP" | "F001" | "B001" | "F005" | "B005" | "T005" | "F006" | "B006" | "T006" | "OD" | "BOL" | "GST" | "RCT" | "EQ" | "OP" | `BOL_${number}`;
+export type Serie = "REQ" | "OC" | "DJ" | "NP" | "COT" | "F001" | "B001" | "F005" | "B005" | "T005" | "F006" | "B006" | "T006" | "OD" | "BOL" | "GST" | "RCT" | "EQ" | "OP" | `BOL_${number}`;
 
 /** Actualiza la caché de contadores sin enviarla: el servidor ya tiene el valor. */
 function fijarContador(serie: Serie, n: number): void {
@@ -3037,6 +3039,39 @@ export function descontarStock(sede: string, items: { nombre: string; unidad: st
         return { sede, stock_id: e.id, producto: e.nombre, unidad: e.unidad, tipo_movimiento: ref.tipo, documento: ref.documento, chasis: ref.chasis, motivo: ref.motivo, cantidad: -i.cantidad, saldo: e.cantidad };
       })
     );
+}
+
+/** Entrada de stock: reversa de una salida anulada (NP de Secocha). Suma a la sede; si no existe el producto allí, lo crea. */
+export function devolverStock(sede: string, items: { nombre: string; unidad: string; cantidad: number }[], ref: RefKardex): void {
+  if (!sede || !items.length) return;
+  const stock = getStock();
+  const ahora = new Date().toISOString();
+  const tocados: StockItem[] = items.map((i) => {
+    const k = claveStock(sede, i.nombre, i.unidad);
+    const existente = stock.find((s) => claveStock(s.sede, s.nombre, s.unidad) === k);
+    if (existente) {
+      existente.cantidad = r2(existente.cantidad + i.cantidad);
+      existente.actualizado = ahora;
+      return existente;
+    }
+    const nuevo: StockItem = { id: uid(), sede, nombre: i.nombre, unidad: i.unidad, cantidad: i.cantidad, costoUnit: 0, actualizado: ahora };
+    stock.push(nuevo);
+    return nuevo;
+  });
+  escribir(KEYS.STOCK, stock);
+  anotarKardex(
+    items.map((i, n) => ({
+      sede,
+      stock_id: tocados[n]!.id,
+      producto: i.nombre,
+      unidad: i.unidad,
+      tipo_movimiento: "INGRESO",
+      documento: ref.documento,
+      motivo: ref.motivo,
+      cantidad: i.cantidad,
+      saldo: tocados[n]!.cantidad,
+    }))
+  );
 }
 
 /** Sede donde ingresa la mercadería de una OC: la del REQ; si no existe, el lugar de entrega. */

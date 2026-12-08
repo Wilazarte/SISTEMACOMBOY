@@ -4,7 +4,7 @@ import { MOTIVOS_DERIVACION, type Derivacion, type MotivoDerivacion, type VentaS
 
 /**
  * POST /api/sucursal/derivar-venta
- * Body: { ventaId, motivo: PRODUCTO_NO_DISPONIBLE | SERVICIO_ESPECIALIZADO | EQUIPO, detalle?, sucursal: "Arequipa Sur" }
+ * Body: { ventaId, motivo: PRODUCTO_NO_DISPONIBLE | SERVICIO_ESPECIALIZADO | EQUIPO, detalle?, sucursal: "Secocha" }
  * Marca la venta como "derivada" y crea la Orden de Despacho en Arequipa (derivación PENDIENTE_DESPACHO):
  * el Almacén / Taller Principal la ve al instante en "Despachos de Secocha" (Realtime) y emite OT + guía.
  * Usa la sesión del usuario (RLS de la tabla sucursal: solo creador / sucursal escriben ventas).

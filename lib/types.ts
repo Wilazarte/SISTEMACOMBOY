@@ -1237,3 +1237,11 @@ export interface OrdenDespacho {
   postVentaStatus?: string | null; // reservado
   actualizado?: string;
 }
+
+/** Cotización de Secocha (2026-12-08): lista propia, COT-SEC-0001. Pasa a nota de pedido o se factura; una NP nunca vuelve a cotización. */
+export interface CotizacionVenta extends Omit<NotaPedido, "estado" | "comprobanteId" | "odId" | "odNumero" | "npId"> {
+  estado: "VIGENTE" | "CONVERTIDA" | "ANULADA";
+  /** Nota de pedido creada desde esta cotización. */
+  npId?: string;
+  motivoAnulacion?: string;
+}

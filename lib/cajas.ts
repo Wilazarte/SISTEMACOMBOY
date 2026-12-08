@@ -47,6 +47,26 @@ export interface FuentePago {
 }
 
 /**
+ * Secocha (Williams 2026-12-08): medios de pago de TODO el módulo Secocha, también para registrar balances
+ * en Finanzas y gastos (como las cajas de Finanzas). Sin cuenta bancaria cargada todavía.
+ */
+export const CAJAS_SECOCHA: FuentePago[] = [
+  { nombre: "TRANSFERENCIA S/", etiqueta: "TRANSFERENCIA S/", tipo: "BANCO", descripcion: "Transferencia en soles", cuentas: [] },
+  { nombre: "TRANSFERENCIA $", etiqueta: "TRANSFERENCIA $", tipo: "BANCO", descripcion: "Transferencia en dólares", cuentas: [] },
+  { nombre: "EFECTIVO S/", etiqueta: "EFECTIVO S/", tipo: "EFECTIVO", descripcion: "Efectivo en soles", cuentas: [] },
+  { nombre: "EFECTIVO $", etiqueta: "EFECTIVO $", tipo: "EFECTIVO", descripcion: "Efectivo en dólares", cuentas: [] },
+  { nombre: "DEPÓSITO EN CUENTA S/", etiqueta: "DEPÓSITO EN CUENTA S/", tipo: "BANCO", descripcion: "Depósito en cuenta en soles", cuentas: [] },
+  { nombre: "DEPÓSITO EN CUENTA $", etiqueta: "DEPÓSITO EN CUENTA $", tipo: "BANCO", descripcion: "Depósito en cuenta en dólares", cuentas: [] },
+  { nombre: "YAPE / PLIN", etiqueta: "YAPE / PLIN", tipo: "YAPE", descripcion: "Yape o Plin", cuentas: [] },
+  { nombre: "CRÉDITO 7 DÍAS", etiqueta: "CRÉDITO 7 DÍAS", tipo: "CREDITO", descripcion: "Pago a crédito a 7 días", cuentas: [] },
+  { nombre: "CRÉDITO 15 DÍAS", etiqueta: "CRÉDITO 15 DÍAS", tipo: "CREDITO", descripcion: "Pago a crédito a 15 días", cuentas: [] },
+  { nombre: "CRÉDITO 30 DÍAS", etiqueta: "CRÉDITO 30 DÍAS", tipo: "CREDITO", descripcion: "Pago a crédito a 30 días", cuentas: [] },
+];
+
+/** Medios de pago del selector: los de Secocha en el módulo Secocha, los de Arequipa en el resto. */
+export const fuentesDePago = (secocha: boolean): FuentePago[] => (secocha ? CAJAS_SECOCHA : CAJAS_AREQUIPA);
+
+/**
  * Fuentes de pago de Arequipa, en el orden del selector. Se usan también mientras no se ejecute el SQL, para no bloquear los pagos.
  * Las cajas viejas (YAPE EMPRESA, BCP EMPRESA…) quedan INACTIVAS: sus pagos se siguen leyendo por nombre.
  */
@@ -116,7 +136,7 @@ export function componerCaja(nombre: string, detalle?: string): string {
 export function datosCaja(nombre?: string | null): FuentePago | undefined {
   const v = (nombre ?? "").trim();
   const n = normalizar(v.includes(SEPARADOR_DETALLE) ? v.slice(0, v.indexOf(SEPARADOR_DETALLE)) : v);
-  return CAJAS_AREQUIPA.find((c) => normalizar(c.nombre) === n || c.alias?.some((a) => normalizar(a) === n));
+  return [...CAJAS_AREQUIPA, ...CAJAS_SECOCHA].find((c) => normalizar(c.nombre) === n || c.alias?.some((a) => normalizar(a) === n));
 }
 
 /** Nombre de la fuente de un pago, sin su dato extra ("OTROS — Tarjeta…" -> "OTROS"); undefined si no es de Arequipa. */

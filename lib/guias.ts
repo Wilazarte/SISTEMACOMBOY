@@ -9,7 +9,7 @@
 
 import { createClient } from "./supabase/client";
 import { ErpError, KEYS, escribir, hoy, leer, nuevoEvento, puede, serieSede, siguienteNumero, uid } from "./storage";
-import type { DatosSunatPse, EstadoSunat, GuiaRemision, ItemGuia, Rol } from "./types";
+import type { ComprobanteVenta, DatosSunatPse, EstadoSunat, GuiaRemision, ItemGuia, Rol } from "./types";
 
 export const SERIE_GUIA = "T006" as const;
 
@@ -165,6 +165,39 @@ export async function enviarGuiaSunat(g: GuiaRemision, rol: Rol): Promise<GuiaRe
 export async function consultarGuiaSunat(g: GuiaRemision, rol: Rol): Promise<GuiaRemision> {
   if (!puede(rol, "venta.gestionar")) throw new ErpError("Su usuario no puede consultar guías en SUNAT.");
   return guardarRespuesta(g, await invocarGuia(g, true), rol, "Consulta SUNAT (Nubefact)");
+}
+
+const CLAVE_PREFILL_GUIA = "erp:prefill-guia";
+
+/** Secocha (2026-12-08): la guía sale del comprobante. Destino y mercadería vienen del comprobante; el transporte lo completa Logística. */
+export function guiaDesdeComprobante(c: ComprobanteVenta): DatosGuia {
+  const doc = (c.clienteDoc ?? "").trim();
+  return {
+    ...guiaVacia(),
+    clienteId: c.clienteId,
+    cliente: c.cliente,
+    clienteDoc: `${doc.length === 11 ? "RUC" : "DNI"} ${doc}`,
+    comprobanteId: c.id,
+    comprobanteNumero: c.numero,
+    items: c.items.map((l) => ({ ...lineaGuiaVacia(), descripcion: l.descripcion || l.productoNombre, unidad: l.unidad, cantidad: l.cantidad })),
+  };
+}
+
+export function guardarPrefillGuia(d: DatosGuia): void {
+  if (typeof window !== "undefined") sessionStorage.setItem(CLAVE_PREFILL_GUIA, JSON.stringify(d));
+}
+
+/** Lee y consume la guía prellenada desde el comprobante (solo Secocha la deja). */
+export function leerPrefillGuia(): DatosGuia | null {
+  if (typeof window === "undefined") return null;
+  const raw = sessionStorage.getItem(CLAVE_PREFILL_GUIA);
+  if (!raw) return null;
+  sessionStorage.removeItem(CLAVE_PREFILL_GUIA);
+  try {
+    return JSON.parse(raw) as DatosGuia;
+  } catch {
+    return null;
+  }
 }
 
 export const guiaVacia = (): DatosGuia => ({
