@@ -1,8 +1,12 @@
 "use client";
 
-// Chat grupal ÚNICO de la empresa: barra derecha fija en todos los módulos y en Secocha (components/chat/ChatGlobal.tsx).
-// Tablas chat_mensajes y chat_leidos, función chat_fijar y bucket privado chat-adjuntos:
-// supabase/migrations/20261128_chat_global.sql (antes 20261104_chat_grupal.sql, un grupo por módulo).
+// Chat de COMBOY VID (components/chat/ChatGlobal.tsx). Canales:
+//  · GENERAL: chat de la sede (Arequipa y Secocha separados)
+//  · LOGISTICA_SEDES: Logística Arequipa ↔ Secocha
+//  · PRIVADO: mensaje entre dos alias (como WhatsApp); solo lo ven quien envía y quien recibe
+//  · SOLICITUD: pedido de un módulo a otro (p. ej. Logística pide pago a Finanzas); queda con alerta hasta que se atiende
+// Tablas chat_mensajes y chat_leidos, funciones chat_fijar / chat_atender / chat_contactos y bucket chat-adjuntos:
+// supabase/migrations/20261128_chat_global.sql, 20270127_secocha_productos_puente_chat.sql y 20270130_chat_privado_alias_solicitudes.sql.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nombreDelChat, type Sesion } from "./auth";
@@ -12,11 +16,8 @@ import { getVistaSede } from "./storage";
 import { esAdminSede, isAdmin } from "./permisosPlanta";
 import { rolesDe } from "./permisos";
 
-/**
- * Canales (Williams 2026-12-08, SQL 20270127): GENERAL = chat de la sede (Arequipa y Secocha separados);
- * LOGISTICA_SEDES = Logística Arequipa + Logística Secocha (y SOPORTE).
- */
-export type CanalChat = "GENERAL" | "LOGISTICA_SEDES";
+/** GENERAL = chat de la sede; LOGISTICA_SEDES = Logística entre sedes; PRIVADO = mensaje entre dos alias; SOLICITUD = pedido entre módulos. */
+export type CanalChat = "GENERAL" | "LOGISTICA_SEDES" | "PRIVADO" | "SOLICITUD";
 
 /** ¿Ve el chat de Logística entre sedes? La base lo vuelve a validar (chat_logistica_sedes). */
 export const puedeChatLogisticaSedes = (sesion: Sesion | null): boolean =>
@@ -36,8 +37,11 @@ export type TipoMensaje = "texto" | "archivo" | "llamada";
 export interface MensajeChat {
   id: string;
   creado: string;
+  user_id?: string | null;
   usuario: string;
   nombre: string | null;
+  /** Alias de la cuenta (SQL 20270130), p. ej. LizCah_Finanzas */
+  alias?: string | null;
   modulo: string | null;
   texto: string;
   tipo?: TipoMensaje | null;
@@ -51,17 +55,30 @@ export interface MensajeChat {
   /** SQL 20270127 */
   canal?: CanalChat | null;
   sede_id?: string | null;
+  /** SQL 20270130: PRIVADO → contacto; SOLICITUD → módulo que debe atenderla */
+  destinatario_id?: string | null;
+  destino_modulo?: string | null;
+  atendida?: boolean | null;
+  atendida_por?: string | null;
+  atendida_en?: string | null;
+}
+
+export interface Contacto {
+  id: string;
+  alias: string;
+  nombre: string | null;
+  modulo: string | null;
 }
 
 export const BUCKET_CHAT = "chat-adjuntos";
 export const MAX_ADJUNTO = 50 * 1024 * 1024; // igual que file_size_limit del bucket
 const ULTIMOS = 150;
-const CAMPOS_BASE = "id,creado,usuario,nombre,modulo,texto,tipo,adjunto_path,adjunto_nombre,adjunto_mime,adjunto_bytes,fijado,fijado_por,fijado_en";
-const CAMPOS = `${CAMPOS_BASE},canal,sede_id`;
 const CLAVE_LEIDO_LOCAL = "erp-chat-global-leido";
+/** Columnas que solo existen con SQL 20270127 / 20270130: si faltan, el mensaje se guarda sin ellas (solo GENERAL). */
+const COLUMNAS_NUEVAS = ["canal", "sede_id", "destinatario_id", "destino_modulo"];
 
 const faltaSql = (e: { code?: string; message?: string } | null) =>
-  !!e && (e.code === "42P01" || e.code === "42703" || e.code === "PGRST205" || e.code === "PGRST204" || /does not exist|schema cache|column/i.test(e.message ?? ""));
+  !!e && (e.code === "42P01" || e.code === "42703" || e.code === "PGRST205" || e.code === "PGRST204" || /does not exist|schema cache|column|could not find/i.test(e.message ?? ""));
 
 const nombreSeguro = (n: string) =>
   n
@@ -81,6 +98,27 @@ export function tamanoLegible(b?: number | null): string {
   return `${(b / 1024 / 1024).toLocaleString("es-PE", { maximumFractionDigits: 1 })} MB`;
 }
 
+/** Alerta sonora corta (sin archivos): para mensajes entrantes y solicitudes sin atender. */
+export function sonarAlerta(): void {
+  try {
+    const W = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+    const Ctx = W.AudioContext ?? W.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const ganancia = ctx.createGain();
+    osc.frequency.value = 880;
+    ganancia.gain.value = 0.08;
+    osc.connect(ganancia);
+    ganancia.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.25);
+    setTimeout(() => void ctx.close(), 400);
+  } catch {
+    /* sin audio: solo queda la alerta visual */
+  }
+}
+
 const agregar = (l: MensajeChat[], m: MensajeChat) => {
   const i = l.findIndex((x) => x.id === m.id);
   if (i >= 0) {
@@ -88,23 +126,25 @@ const agregar = (l: MensajeChat[], m: MensajeChat) => {
     copia[i] = { ...copia[i], ...m };
     return copia;
   }
-  return [...l, m].sort((a, b) => a.creado.localeCompare(b.creado)).slice(-ULTIMOS);
+  return [...l, m].sort((a, b) => a.creado.localeCompare(b.creado)).slice(-ULTIMOS * 3);
 };
 
 /**
- * Un solo chat para toda la empresa. `modulo`: etiqueta del módulo desde donde se escribe (LOGISTICA, SECOCHA…),
- * se muestra junto al nombre. `leidoHasta` sale de chat_leidos (mismo dato en PC y celular).
+ * Chat único de la empresa con alias, privados y solicitudes. `modulo`: etiqueta del módulo desde donde se escribe.
+ * `privadoCon`: id del contacto si la conversación es privada. `leidoHasta` sale de chat_leidos (PC y celular).
  */
-export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: CanalChat = "GENERAL") {
+export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: CanalChat = "GENERAL", privadoCon: string | null = null) {
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
-  // Sin el SQL 20270127 (columnas canal / sede_id) el chat sigue como antes: un solo grupo
-  const [conCanales, setConCanales] = useState(true);
-  const conCanalesRef = useRef(true);
   const [faltaTabla, setFaltaTabla] = useState(false);
   const [leidoHasta, setLeidoHasta] = useState<string | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [miId, setMiId] = useState<string | null>(null);
+  const [miModulo, setMiModulo] = useState<string | null>(null);
+  const [contactos, setContactos] = useState<Contacto[]>([]);
   const pedidas = useRef(new Set<string>());
   const uid = useRef<string | null>(null);
+  // Sin SQL 20270127 / 20270130 la columna nueva no existe: se guarda sin ella (ver enviar)
+  const sinColumnasNuevas = useRef(false);
 
   useEffect(() => {
     if (!sesion) return;
@@ -112,23 +152,27 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
     let vivo = true;
     void sb.auth.getSession().then(({ data }) => {
       uid.current = data.session?.user.id ?? null;
+      if (vivo) setMiId(data.session?.user.id ?? null);
     });
-    const leer = (campos: string) => sb.from("chat_mensajes").select(campos).order("creado", { ascending: false }).limit(ULTIMOS);
-    void leer(CAMPOS).then(async (r) => {
-      let { data, error } = r;
-      if (error?.code === "42703") {
-        // Falta el SQL 20270127: chat de siempre
-        conCanalesRef.current = false;
-        if (vivo) setConCanales(false);
-        ({ data, error } = await leer(CAMPOS_BASE));
-      }
-      if (!vivo) return;
-      if (error) {
-        if (faltaSql(error)) setFaltaTabla(true);
-        return;
-      }
-      setMensajes(((data ?? []) as unknown as MensajeChat[]).reverse());
+    void sb.rpc("puente_mi_modulo").then(({ data }) => {
+      if (vivo) setMiModulo(typeof data === "string" ? data : null);
     });
+    void sb.rpc("chat_contactos").then(({ data, error }) => {
+      if (vivo && !error) setContactos((data ?? []) as Contacto[]);
+    });
+    void sb
+      .from("chat_mensajes")
+      .select("*")
+      .order("creado", { ascending: false })
+      .limit(ULTIMOS * 3)
+      .then(({ data, error }) => {
+        if (!vivo) return;
+        if (error) {
+          if (faltaSql(error)) setFaltaTabla(true);
+          return;
+        }
+        setMensajes(((data ?? []) as unknown as MensajeChat[]).reverse());
+      });
     void sb
       .from("chat_leidos")
       .select("leido_hasta")
@@ -145,14 +189,19 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
         // Primer uso: lo anterior cuenta como leído (no parpadea por el historial)
         setLeidoHasta((Date.parse(remoto) || 0) > (Date.parse(local) || 0) ? remoto : local || new Date().toISOString());
       });
-    const canal = sb
+    const canalRt = sb
       .channel("erp-chat-global")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_mensajes" }, (p) => setMensajes((l) => agregar(l, p.new as MensajeChat)))
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_mensajes" }, (p) => {
+        const m = p.new as MensajeChat;
+        setMensajes((l) => agregar(l, m));
+        // Alerta sonora de todo mensaje que llega de otro usuario
+        if (m.usuario !== sesion.usuario) sonarAlerta();
+      })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_mensajes" }, (p) => setMensajes((l) => agregar(l, p.new as MensajeChat)))
       .subscribe();
     return () => {
       vivo = false;
-      void sb.removeChannel(canal);
+      void sb.removeChannel(canalRt);
     };
   }, [sesion]);
 
@@ -177,12 +226,25 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
     async (fila: Partial<MensajeChat>): Promise<string | null> => {
       if (!sesion) return "Sin sesión";
       const v = getVistaSede();
-      const extra = conCanalesRef.current ? { canal, ...(v?.modo === "sucursal" ? { sede_id: v.propia } : {}) } : {};
-      const { data, error } = await createClient()
-        .from("chat_mensajes")
-        .insert({ usuario: sesion.usuario, nombre: nombreDelChat(sesion), modulo, texto: "", tipo: "texto", ...extra, ...fila })
-        .select(conCanalesRef.current ? CAMPOS : CAMPOS_BASE)
-        .single();
+      const sb = createClient();
+      const completo: Record<string, unknown> = {
+        usuario: sesion.usuario,
+        nombre: nombreDelChat(sesion),
+        modulo,
+        texto: "",
+        tipo: "texto",
+        canal,
+        ...(v?.modo === "sucursal" ? { sede_id: v.propia } : {}),
+        ...fila,
+      };
+      let { data, error } = await sb.from("chat_mensajes").insert(completo).select("*").single();
+      if (error?.code === "42703" && !sinColumnasNuevas.current) {
+        // Falta correr 20270127 / 20270130: solo el grupo general se puede guardar así
+        if (fila.canal === "PRIVADO" || fila.canal === "SOLICITUD") return "Falta correr supabase/migrations/20270130_chat_privado_alias_solicitudes.sql en Supabase.";
+        sinColumnasNuevas.current = true;
+        const basico = Object.fromEntries(Object.entries(completo).filter(([k]) => !COLUMNAS_NUEVAS.includes(k)));
+        ({ data, error } = await sb.from("chat_mensajes").insert(basico).select("*").single());
+      }
       if (error) return faltaSql(error) ? "Falta correr supabase/migrations/20261128_chat_global.sql en Supabase." : error.message;
       setMensajes((l) => agregar(l, data as unknown as MensajeChat));
       return null;
@@ -190,10 +252,11 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
     [sesion, modulo, canal]
   );
 
+  /** Envía texto o archivo. `extra`: destino (PRIVADO con destinatario_id; SOLICITUD con destino_modulo). */
   const enviar = useCallback(
-    async (texto: string, archivo?: File | null): Promise<string | null> => {
+    async (texto: string, archivo?: File | null, extra: Partial<MensajeChat> = {}): Promise<string | null> => {
       const t = texto.trim().slice(0, 2000);
-      if (!archivo) return t ? insertar({ texto: t }) : null;
+      if (!archivo) return t ? insertar({ ...extra, texto: t }) : null;
       if (archivo.size > MAX_ADJUNTO) return "El archivo pasa de 50 MB.";
       const sb = createClient();
       const id = uid.current ?? (await sb.auth.getSession()).data.session?.user.id;
@@ -201,25 +264,51 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
       const path = `${id}/${Date.now()}-${nombreSeguro(archivo.name)}`;
       const { error } = await sb.storage.from(BUCKET_CHAT).upload(path, archivo, { contentType: archivo.type || undefined, upsert: false });
       if (error) return /bucket not found/i.test(error.message) ? "Falta correr supabase/migrations/20261128_chat_global.sql en Supabase." : error.message;
-      return insertar({ texto: t, tipo: "archivo", adjunto_path: path, adjunto_nombre: archivo.name, adjunto_mime: archivo.type || "application/octet-stream", adjunto_bytes: archivo.size });
+      return insertar({ ...extra, texto: t, tipo: "archivo", adjunto_path: path, adjunto_nombre: archivo.name, adjunto_mime: archivo.type || "application/octet-stream", adjunto_bytes: archivo.size });
     },
     [insertar]
   );
 
-  /** Videollamada del grupo (Jitsi Meet): deja el aviso con el enlace en el chat y devuelve la URL para abrirla. */
-  const llamar = useCallback(async (): Promise<{ url: string; error: string | null }> => {
-    const url = urlSala(`Chat ${new Date().toISOString().slice(0, 16)}`);
-    const error = await insertar({ tipo: "llamada", texto: url });
-    return { url, error };
-  }, [insertar]);
+  /** Videollamada (Jitsi Meet): deja el aviso con el enlace en la conversación actual y devuelve la URL. */
+  const llamar = useCallback(
+    async (extra: Partial<MensajeChat> = {}): Promise<{ url: string; error: string | null }> => {
+      const url = urlSala(`Chat ${new Date().toISOString().slice(0, 16)}`);
+      const error = await insertar({ ...extra, tipo: "llamada", texto: url });
+      return { url, error };
+    },
+    [insertar]
+  );
 
-  const fijar = useCallback(async (id: string, valor: boolean): Promise<string | null> => {
-    const { error } = await createClient().rpc("chat_fijar", { p_id: id, p_fijar: valor });
-    if (error) return faltaSql(error) || /chat_fijar/.test(error.message) ? "Falta correr supabase/migrations/20261128_chat_global.sql en Supabase." : error.message;
-    const ahora = new Date().toISOString();
-    setMensajes((l) => l.map((m) => (m.id === id ? { ...m, fijado: valor, fijado_por: valor ? (sesion ? nombreDelChat(sesion) : null) : null, fijado_en: valor ? ahora : null } : m)));
-    return null;
-  }, [sesion]);
+  /** Solicitud a otro módulo (Logística → Finanzas, etc.): queda con alerta hasta que el módulo destino la atiende. */
+  const solicitar = useCallback(
+    (destinoModulo: string, texto: string): Promise<string | null> => {
+      if (!texto.trim()) return Promise.resolve("Escriba el detalle de la solicitud.");
+      return insertar({ canal: "SOLICITUD", destino_modulo: destinoModulo, texto: texto.trim().slice(0, 2000) });
+    },
+    [insertar]
+  );
+
+  const atender = useCallback(
+    async (id: string): Promise<string | null> => {
+      const { error } = await createClient().rpc("chat_atender", { p_id: id });
+      if (error) return faltaSql(error) || /chat_atender/.test(error.message) ? "Falta correr supabase/migrations/20270130_chat_privado_alias_solicitudes.sql en Supabase." : error.message;
+      const ahora = new Date().toISOString();
+      setMensajes((l) => l.map((m) => (m.id === id ? { ...m, atendida: true, atendida_por: sesion ? nombreDelChat(sesion) : null, atendida_en: ahora } : m)));
+      return null;
+    },
+    [sesion]
+  );
+
+  const fijar = useCallback(
+    async (id: string, valor: boolean): Promise<string | null> => {
+      const { error } = await createClient().rpc("chat_fijar", { p_id: id, p_fijar: valor });
+      if (error) return faltaSql(error) || /chat_fijar/.test(error.message) ? "Falta correr supabase/migrations/20261128_chat_global.sql en Supabase." : error.message;
+      const ahora = new Date().toISOString();
+      setMensajes((l) => l.map((m) => (m.id === id ? { ...m, fijado: valor, fijado_por: valor ? (sesion ? nombreDelChat(sesion) : null) : null, fijado_en: valor ? ahora : null } : m)));
+      return null;
+    },
+    [sesion]
+  );
 
   const marcarLeido = useCallback(async (hasta: string) => {
     setLeidoHasta((v) => (v && Date.parse(v) >= Date.parse(hasta) ? v : hasta));
@@ -233,11 +322,38 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
   }, []);
 
   const corte = leidoHasta ? Date.parse(leidoHasta) : NaN;
-  // Sin leer: los de cualquier canal que el usuario ve (general de su sede + Logística entre sedes)
-  const visibles = conCanales ? mensajes.filter((m) => enCanal(m, "GENERAL") || (m.canal === "LOGISTICA_SEDES" && puedeChatLogisticaSedes(sesion))) : mensajes;
-  const sinLeer = Number.isNaN(corte) ? 0 : visibles.filter((m) => Date.parse(m.creado) > corte && m.usuario !== sesion?.usuario).length;
-  const sinLeerCanal = (c: CanalChat) => (Number.isNaN(corte) || !conCanales ? 0 : mensajes.filter((m) => enCanal(m, c) && Date.parse(m.creado) > corte && m.usuario !== sesion?.usuario).length);
-  const delCanal = conCanales ? mensajes.filter((m) => enCanal(m, canal)) : mensajes;
+  const sinCorte = Number.isNaN(corte);
+  // Lo que cada usuario ve lo filtra la base (RLS); aquí solo se separan las sedes del chat general
+  const esNoLeido = (m: MensajeChat) => !sinCorte && Date.parse(m.creado) > corte && m.usuario !== sesion?.usuario;
+  const sinLeer = mensajes.filter((m) => enCanal(m, (m.canal ?? "GENERAL") as CanalChat) && esNoLeido(m)).length;
+  const sinLeerCanal = (c: CanalChat) => mensajes.filter((m) => enCanal(m, c) && esNoLeido(m)).length;
+  const sinLeerPorContacto = (id: string) => mensajes.filter((m) => m.canal === "PRIVADO" && m.user_id === id && esNoLeido(m)).length;
 
-  return { mensajes: delCanal, conCanales, sinLeerCanal, faltaTabla, urls, leidoHasta, sinLeer, enviar, llamar, fijar, marcarLeido };
+  const delVista = privadoCon
+    ? mensajes.filter((m) => m.canal === "PRIVADO" && ((m.user_id === miId && m.destinatario_id === privadoCon) || (m.user_id === privadoCon && m.destinatario_id === miId)))
+    : mensajes.filter((m) => (m.canal ?? "GENERAL") === canal && enCanal(m, canal));
+
+  const solicitudes = mensajes.filter((m) => m.canal === "SOLICITUD");
+  const pendientesMios = solicitudes.filter((m) => !m.atendida && !!miModulo && m.destino_modulo === miModulo);
+
+  return {
+    mensajes: delVista,
+    faltaTabla,
+    urls,
+    leidoHasta,
+    sinLeer,
+    sinLeerCanal,
+    sinLeerPorContacto,
+    contactos,
+    solicitudes,
+    pendientesMios,
+    miId,
+    miModulo,
+    enviar,
+    llamar,
+    solicitar,
+    atender,
+    fijar,
+    marcarLeido,
+  };
 }
