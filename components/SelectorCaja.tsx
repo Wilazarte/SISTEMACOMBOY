@@ -1,7 +1,8 @@
 "use client";
 
 import { Input, Select, cn } from "@/components/ui";
-import { componerCaja, datosCaja, nombreCaja, partirCaja, textoCuenta, useCajas } from "@/lib/cajas";
+import { componerCaja, datosCaja, fuentesDePago, nombreCaja, partirCaja, textoCuenta, useCajas } from "@/lib/cajas";
+import { enSucursal } from "@/lib/storage";
 
 /**
  * "COMPROBANTE DE PAGO Y ORIGEN · ¿DE QUÉ CUENTA SE REALIZA EL PAGO? *": el mismo selector en todos los pagos.
@@ -11,7 +12,9 @@ import { componerCaja, datosCaja, nombreCaja, partirCaja, textoCuenta, useCajas 
  * Sin `encabezado` cuando el formulario ya tiene el título "Comprobante de pago y origen" (emitir OC).
  */
 export function SelectorCaja({ value, onChange, encabezado = true, className }: { value: string; onChange: (caja: string) => void; encabezado?: boolean; className?: string }) {
-  const cajas = useCajas();
+  const cajasBD = useCajas();
+  // Secocha (2026-12-08): sus medios de pago fijos, también en balances y gastos
+  const cajas = enSucursal() ? fuentesDePago(true).map((f) => ({ nombre: f.nombre })) : cajasBD;
   const { base, detalle } = partirCaja(value);
   const def = datosCaja(base);
   const seleccion = def?.nombre ?? base;
