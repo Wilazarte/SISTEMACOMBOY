@@ -11,6 +11,7 @@ import { Field, Input, Select, Textarea } from "@/components/erp-comercial/ui/in
 import { Dialog, DialogContent, DialogTrigger } from "@/components/erp-comercial/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/erp-comercial/ui/tabs";
 import { ConfirmDelete } from "@/components/erp-comercial/equipos/equipos-table";
+import { AnalisisPrecios } from "@/components/erp-comercial/competencia/analisis";
 import { api } from "@/lib/erp-comercial/api-client";
 import { cn, parseJSON, soles } from "@/lib/erp-comercial/utils";
 
@@ -25,6 +26,7 @@ export function CompetenciaClient({ competidores, equipos, equipoInicial }: { co
         <TabsList>
           <TabsTrigger value="competidores">Competidores</TabsTrigger>
           <TabsTrigger value="comparativa">Comparativa lado a lado</TabsTrigger>
+          <TabsTrigger value="analisis">Análisis de precios</TabsTrigger>
         </TabsList>
         <div className="flex gap-2">
           <ProductoForm competidores={competidores} equipos={equipos} />
@@ -38,6 +40,9 @@ export function CompetenciaClient({ competidores, equipos, equipoInicial }: { co
       </TabsContent>
       <TabsContent value="comparativa">
         <Comparativa competidores={competidores} equipos={equipos} inicial={equipoInicial} />
+      </TabsContent>
+      <TabsContent value="analisis">
+        <AnalisisPrecios competidores={competidores} equipos={equipos} />
       </TabsContent>
     </Tabs>
   );
