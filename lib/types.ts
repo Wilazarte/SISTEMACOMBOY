@@ -1050,6 +1050,8 @@ export interface ComprobanteVenta {
   clienteDireccion: string;
   npId?: string;
   npNumero?: string;
+  /** Secocha (Williams 2026-12-08): una factura de varias notas de pedido / cotizaciones. Incluye npId (la primera). */
+  npIds?: string[];
   items: LineaVenta[];
   conIgv: boolean;
   /** Precios de las líneas con IGV incluido (Williams 2026-11-14). Los anteriores no lo tienen: precios sin IGV. */
