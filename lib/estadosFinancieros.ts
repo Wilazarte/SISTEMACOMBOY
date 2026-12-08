@@ -140,6 +140,7 @@ const suma = <T,>(l: T[], f: (x: T) => number) => r2(l.reduce((a, x) => a + (Num
 const finDeMes = (anio: number, mes: number) => `${anio}-${String(mes).padStart(2, "0")}-${String(new Date(anio, mes, 0).getDate()).padStart(2, "0")}`;
 const diaAnterior = (f: string) => {
   const d = new Date(`${f}T12:00:00`);
+  if (isNaN(d.getTime())) return f; // fecha no válida: no romper el cálculo
   d.setDate(d.getDate() - 1);
   return d.toISOString().slice(0, 10);
 };
