@@ -203,6 +203,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "whatsapp-campanas", label: "WhatsApp: campañas masivas", grupo: "WhatsApp comercial", destino: "/erp/whatsapp/campanas" },
     { slug: "whatsapp-plantillas", label: "WhatsApp: plantillas de mensaje", grupo: "WhatsApp comercial", destino: "/erp/whatsapp/plantillas" },
     { slug: "automatizaciones", label: "Automatizaciones comerciales", grupo: "WhatsApp comercial", destino: "/erp/automatizaciones" },
+    { slug: "erp-configuracion", label: "Configuración de CRM y automatizaciones", grupo: "WhatsApp comercial", destino: "/erp/configuracion" },
 
     { slug: "precios-venta", label: "Precios de venta (con IGV, por tipo de cliente)", grupo: "Precios y cotización", destino: "/logistica/precios-venta" },
     { slug: "precios-compra", label: "Precios de compra con flete (costo puesto en Arequipa)", grupo: "Precios y cotización", destino: "/ventas/precios-compra" },
