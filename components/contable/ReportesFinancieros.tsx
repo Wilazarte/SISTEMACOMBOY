@@ -4,7 +4,7 @@
 // Los cálculos están en lib/estadosFinancieros.ts; aquí solo se muestran, se exportan (PDF / Excel) y se editan
 // los datos de apertura que el ERP no registra (capital, saldos iniciales, gastos financieros…).
 
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, ChevronRight, FileDown, FileSpreadsheet, Gauge, Plus, Settings2, Trash2, Wallet } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Textarea, cn, ejecutar } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
@@ -605,7 +605,40 @@ const COLOR: Record<Semaforo, { borde: string; punto: string; texto: string; eti
 };
 const EVOLUCION = ["liq", "acida", "end", "mn", "pc"];
 
+/** Si Ratios falla al calcular, muestra el motivo en vez de dejar la pantalla en blanco (el menú sigue visible). */
+class RatiosSeguro extends Component<{ children: ReactNode }, { error: string | null }> {
+  state: { error: string | null } = { error: null };
+  static getDerivedStateFromError(e: unknown) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  componentDidCatch(e: unknown, info: { componentStack?: string | null }) {
+    console.error("Ratios financieros:", e, info.componentStack);
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <Card>
+          <div className="space-y-3 p-5">
+            <Aviso>No se pudieron calcular los ratios del periodo elegido. Motivo técnico: {this.state.error}</Aviso>
+            <p className="text-[12px] text-plomo-500">Pruebe otro año o mes en el filtro de arriba. Si sigue igual, envíe a soporte este motivo técnico.</p>
+            <Button size="sm" variant="secondary" onClick={() => this.setState({ error: null })}>Reintentar</Button>
+          </div>
+        </Card>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function RatiosTab({ periodo }: { periodo: Periodo }) {
+  return (
+    <RatiosSeguro>
+      <RatiosTabInterno periodo={periodo} />
+    </RatiosSeguro>
+  );
+}
+
+function RatiosTabInterno({ periodo }: { periodo: Periodo }) {
   const f = useFuentesEEFF();
   const r = useMemo(() => ratiosPeriodo(f, periodo), [f, periodo]);
   const hastaMes = Number(r.corte.slice(5, 7));
