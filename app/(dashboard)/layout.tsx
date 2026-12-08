@@ -8,7 +8,6 @@ import { EV_PESTANA, Kbd, Toaster, toast, type PestanaActiva } from "@/component
 import { VisorPDF } from "@/components/VisorPDF";
 import { DocViewerHost, abrirDoc, type DocRef } from "@/components/doc-viewer";
 import { ObservacionesGerencia } from "@/components/ObservacionesGerencia";
-import { Campana } from "@/components/shell/Campana";
 import { CommandPalette, IconoDoc, type Comando } from "@/components/shell/CommandPalette";
 import { useIr } from "@/components/shell/ir";
 import { accionesDe, hrefSub, moduloDe, navDe } from "@/components/shell/nav";
@@ -363,7 +362,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               <Kbd>K</Kbd>
             </span>
           </button>
-          <Campana notifs={notifs} vistas={prefs.notifVistas ?? []} />
           {locales > 0 && (
             <button
               onClick={subirLocales}

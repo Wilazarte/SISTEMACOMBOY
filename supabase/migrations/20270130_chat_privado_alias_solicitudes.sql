@@ -19,8 +19,9 @@
 alter table public.perfiles add column if not exists alias text;
 create unique index if not exists perfiles_alias_unico on public.perfiles (alias) where alias is not null;
 
--- nombre_completo viene como "NOMBRES APELLIDOS" (nombre_completo en gestionar-acceso).
--- Apellido = la penúltima palabra si hay 3 o más; si son 2, la segunda.
+-- nombre_completo viene como "NOMBRES APELLIDO_PATERNO APELLIDO_MATERNO" (gestionar-acceso).
+-- Alias = 3 letras del nombre + 3 letras del PRIMER apellido (Williams 2026-12-08) + módulo o cargo.
+-- Primer apellido = penúltima palabra si hay 3 o más; si son 2, la segunda.
 create or replace function public.alias_base(p_nombre_completo text, p_modulo text) returns text
 language plpgsql immutable as $$
 declare
