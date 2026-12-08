@@ -73,7 +73,7 @@ export function InicioModulo({ modulo }: { modulo: ModuloInicio }) {
   return (
     <div className="w-full space-y-4 text-white">
       {/* Acceso rápido a los 4 módulos (solo SOPORTE): fila discreta arriba, no compite con las acciones del módulo */}
-      {(permisosPlanta(sesion).canViewOtherModules || (sesion?.rolesExtra?.length ?? 0) > 0) && <AccesosModulos sesion={sesion} actual={modulo === "soporte" ? undefined : (modulo as ModuloPlanta)} />}
+      {modulo !== "soporte" && (permisosPlanta(sesion).canViewOtherModules || (sesion?.rolesExtra?.length ?? 0) > 0) && <AccesosModulos sesion={sesion} actual={modulo as ModuloPlanta} />}
 
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.08] glass-card glass-blur px-5 py-4">
         <div>
@@ -109,10 +109,10 @@ export function InicioModulo({ modulo }: { modulo: ModuloInicio }) {
       </header>
 
       {/* SOPORTE (Williams 2026-12-07): sus funciones a la vista, no solo en la barra lateral (crear usuario, etc.) */}
-      {/* Módulos como tarjetas (Williams 2026-12-08): nombre, resumen, personas, configuración y riesgo. Las funciones
-          de Soporte siguen debajo, sin el grupo Módulos (esas funciones ahora están en las tarjetas). */}
+      {/* Módulos como tarjetas (Williams 2026-12-08): nombre, resumen, personas, configuración y riesgo. Los botones
+          de módulos de arriba salen en SOPORTE (Williams 2026-12-08); las funciones de Soporte traen todas sus opciones. */}
       {modulo === "soporte" && <TarjetasModulos />}
-      {modulo === "soporte" && <FuncionesSoporte acciones={acciones.filter((a) => a.grupo !== "Módulos")} />}
+      {modulo === "soporte" && <FuncionesSoporte acciones={acciones} />}
 
       {/* KPIs del módulo en una fila (Williams 2026-11-16: la columna izquierda queda solo para los avisos) */}
       <FilaKpis key={modulo} modulo={modulo} />
