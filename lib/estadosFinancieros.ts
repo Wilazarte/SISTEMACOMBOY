@@ -595,8 +595,8 @@ export function estadoResultados(f: FuentesEEFF, desde: string, hasta: string): 
   // Gastos de personal: planilla cerrada (sueldo bruto); sin acceso a la planilla, lo pagado
   const planilla = f.planilla
     ? suma(
-        f.planilla.filter((h) => dia(h.fecha_cierre) >= desde && dia(h.fecha_cierre) <= hasta),
-        (h) => Number(h.total_bruto) || Number(h.total_neto) || Number(h.total_pagar) || 0
+        f.planilla.filter((h) => !!h && dia(h.fecha_cierre) >= desde && dia(h.fecha_cierre) <= hasta),
+        (h) => Number(h?.total_bruto) || Number(h?.total_neto) || Number(h?.total_pagar) || 0
       )
     : c.planillaPagos;
   const dep = depreciacionRango(f.activos, desde, hasta);

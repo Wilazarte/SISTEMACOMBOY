@@ -236,8 +236,11 @@ function exigirPermiso(): string {
 // ---------------------------------------------------------------------
 
 /** Meses completos entre dos fechas YYYY-MM-DD, contando el mes de inicio y sin contar el mes en curso. */
-const mesesEntre = (desde: string, hasta: string): number =>
-  Math.max(0, (Number(hasta.slice(0, 4)) - Number(desde.slice(0, 4))) * 12 + (Number(hasta.slice(5, 7)) - Number(desde.slice(5, 7))));
+const mesesEntre = (desde: string | null | undefined, hasta: string | null | undefined): number => {
+  // Sin fecha válida no hay meses depreciados (evita caer al renderizar Ratios / Estados financieros)
+  if (typeof desde !== "string" || typeof hasta !== "string" || desde.length < 7 || hasta.length < 7) return 0;
+  return Math.max(0, (Number(hasta.slice(0, 4)) - Number(desde.slice(0, 4))) * 12 + (Number(hasta.slice(5, 7)) - Number(desde.slice(5, 7))));
+};
 
 export interface Depreciacion {
   /** Fecha desde la que se deprecia (uso o compra). */
