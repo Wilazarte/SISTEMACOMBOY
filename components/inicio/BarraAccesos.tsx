@@ -33,6 +33,7 @@ import {
   Tags,
   Target,
   FileText,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { esSoporteReal } from "@/lib/permisosPlanta";
@@ -84,6 +85,7 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   Costos: Landmark,
   Calidad: PackageCheck,
   "Máquinas y mantenimiento": Settings,
+  Mantenimientos: Wrench,
   "Documentos técnicos": BookOpen,
   "Puente entre módulos": ArrowLeftRight,
   Módulos: LayoutGrid,
@@ -127,8 +129,11 @@ const agrupar = (acciones: AccionInicio[]): [string, AccionInicio[]][] => {
 function seccionesSecocha(sesion: Sesion): Seccion[] {
   const de = (m: ModuloInicio) => agrupar(accionesPermitidas(sesion, m));
   const finanzas = de("finanzas");
+  const ventas = de("ventas");
   const lista: Seccion[] = [
-    { id: "ventas", label: "Comercial", icono: Receipt, modulo: "ventas", grupos: de("ventas") },
+    { id: "ventas", label: "Comercial", icono: Receipt, modulo: "ventas", grupos: ventas.filter(([g]) => g !== "Mantenimientos") },
+    // Submódulo Mantenimientos de Secocha (Williams 2026-12-08): orden de mantenimiento, reparación o garantía
+    { id: "mantenimientos", label: "Mantenimientos", icono: Wrench, modulo: "ventas", grupos: ventas.filter(([g]) => g === "Mantenimientos") },
     // Logística y Almacén (2026-12-07): las funciones de Almacén ya están dentro de Logística, sin sección aparte
     { id: "logistica", label: "Logística y Almacén", icono: Truck, modulo: "logistica", grupos: de("logistica") },
     // En Secocha la Tesorería se llama ADM Secocha (Williams 2026-11-22)

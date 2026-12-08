@@ -1250,6 +1250,59 @@ export interface OrdenDespacho {
 }
 
 /** Cotización de Secocha (2026-12-08): lista propia, COT-SEC-0001. Pasa a nota de pedido o se factura; una NP nunca vuelve a cotización. */
+/** Secocha (Williams 2026-12-08): orden de mantenimiento, reparación o garantía de fábrica (OM-SEC-0001). */
+export type TipoMantenimiento = "MANTENIMIENTO" | "REPARACION" | "GARANTIA";
+export type LugarMantenimiento = "TALLER" | "LABOR_MINERA";
+/** ABIERTA (en trabajo) → TERMINADA (reporte del mecánico listo) → CERRADA (cobro generado o garantía sin cobro) · ANULADA. */
+export type EstadoMantenimiento = "ABIERTA" | "TERMINADA" | "CERRADA" | "ANULADA";
+
+export interface OrdenMantenimiento {
+  id: string;
+  numero: string; // OM-SEC-0001
+  /** Fecha del servicio. */
+  fecha: string;
+  tipo: TipoMantenimiento;
+  lugar: LugarMantenimiento;
+  /** Taller / nombre de la labor minera, nivel, tajo, etc. */
+  ubicacion: string;
+  clienteId: string;
+  cliente: string; // empresa a quien se realizó el servicio
+  clienteDoc: string;
+  /** Representante del cliente: nombre y número de contacto. */
+  contactoNombre: string;
+  contactoTelefono: string;
+  /** Equipo atendido: descripción, marca/modelo, N° de serie, horómetro. */
+  equipo: string;
+  equipoSerie: string;
+  horometro: string;
+  /** Repuestos usados (del stock de Secocha o libres) con su precio (con IGV). */
+  repuestos: LineaVenta[];
+  /** Tiempo de trabajo. */
+  horaInicio: string;
+  horaFin: string;
+  horas: number;
+  /** Mano de obra por hora (con IGV). 0 en garantía. */
+  tarifaHora: number;
+  /** Mecánico(s) que realizaron el servicio. */
+  mecanicos: string;
+  /** Quién autorizó el servicio (cliente o Secocha). */
+  autorizadoPor: string;
+  /** Reporte del mecánico. */
+  falla: string;
+  trabajoRealizado: string;
+  recomendaciones: string;
+  observaciones: string;
+  estado: EstadoMantenimiento;
+  /** Nota de pedido generada para el cobro (cuentas por cobrar y comprobante electrónico). */
+  npId?: string;
+  npNumero?: string;
+  /** Garantía cerrada: los repuestos salieron del stock sin cobro. */
+  stockDescontado?: boolean;
+  motivoAnulacion?: string;
+  creadoPor: string;
+  historial: EventoHistorial[];
+}
+
 export interface CotizacionVenta extends Omit<NotaPedido, "estado" | "comprobanteId" | "odId" | "odNumero" | "npId"> {
   estado: "VIGENTE" | "CONVERTIDA" | "ANULADA";
   /** Nota de pedido creada desde esta cotización. */

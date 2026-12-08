@@ -213,6 +213,9 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "despachos", label: "Órdenes de despacho (seguimiento)", grupo: "Pedidos y despacho", destino: `${V}?tab=despachos` },
     { slug: "requerimientos-secocha", label: "Requerimientos de Secocha", grupo: "Pedidos y despacho", destino: `${V}?tab=secocha` },
 
+    // Solo en Secocha (Williams 2026-12-08): mantenimiento, reparación o garantía de fábrica, en taller o labor minera
+    { slug: "mantenimientos", label: "Órdenes de mantenimiento, reparación y garantía", grupo: "Mantenimientos", destino: `${V}?tab=mantenimientos` },
+
     { slug: "comprobantes", label: "Emitir Factura / Boleta (Comprobantes)", grupo: "Facturación y cobranza", destino: `${V}?tab=comprobantes`, requiere: "canEmitFactura" },
     { slug: "guias-remision", label: "Guías de Remisión", grupo: "Facturación y cobranza", destino: `${V}?tab=guias`, requiere: "canEmitFactura" },
     { slug: "cuentas-por-cobrar", label: "Cuentas por cobrar", grupo: "Facturación y cobranza", destino: `${V}?tab=cobrar` },
@@ -287,7 +290,7 @@ export const ACCIONES_SOPORTE: AccionInicio[] = [
 export const accionesDe = (modulo: ModuloInicio): AccionInicio[] => (modulo === "soporte" ? ACCIONES_SOPORTE : ACCIONES_INICIO[modulo]);
 
 /** Comercial de Secocha (Williams 2026-12-08): clientes, cotizaciones y NP, comprobantes electrónicos y guías. Lo demás se quita. */
-const COMERCIAL_SECOCHA = new Set(["clientes", "base-clientes", "notas-pedido", "comprobantes", "guias-remision"]);
+const COMERCIAL_SECOCHA = new Set(["clientes", "base-clientes", "notas-pedido", "comprobantes", "guias-remision", "mantenimientos"]);
 
 /** Secocha (2026-12-08): sin Orden de Despacho; el despacho lo da la guía de remisión tras el comprobante. */
 const SIN_DESPACHO_SECOCHA = new Set(["ordenes-despacho", "despachos"]);
@@ -356,6 +359,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
     if (nivelDeAccion(sesion, modulo, a.slug) === "ninguno") return false;
     // Lista de precios propia de Secocha: el acceso aparece solo dentro de Secocha
     if (a.slug === "precios-venta-sede" && !enSucursal()) return false;
+    // Mantenimientos es un submódulo solo de Secocha: Arequipa no lo ve
+    if (a.slug === "mantenimientos" && !enSucursal()) return false;
     // Ya dentro de Secocha: sin enlace a la Secocha antigua
     if (enSucursal()) {
       if (modulo === "soporte" && a.slug === "secocha") return false;
