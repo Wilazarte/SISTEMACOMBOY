@@ -9,7 +9,8 @@ import { VerificarDni } from "@/components/VerificarDni";
 import { MAX_DOCUMENTO, TIPOS_DOCUMENTO, avisoDniDuplicado, limpiarDocumento, nombreDesdeDni } from "@/lib/dni";
 import { EstadoRuc } from "@/components/EstadoRuc";
 import { UNIDADES } from "@/lib/empresa";
-import { KEYS, cargarCondicionesPago, r2, soles, useStore } from "@/lib/storage";
+import { KEYS, cargarCondicionesPago, enSucursal, r2, soles, useStore } from "@/lib/storage";
+import { getSedes, sedeCentral } from "@/lib/sedes";
 import { clasificacionesCliente, DETALLE_LUGAR, LARGO_DOC, LUGARES_ENTREGA, lugarConDireccion, calcularLinea, lineaVacia, totalesVenta, validarDocumento } from "@/lib/ventas";
 import { normalizarEquipo, sedeEquipo, type EquipoTerminado } from "@/lib/equipos";
 import type { ClasificacionCliente, Cliente, CondicionPago, DatosDespacho, LugarEntrega, LineaVenta, StockItem, TipoDocCliente } from "@/lib/types";
@@ -18,9 +19,21 @@ import { BotonFormatoEquipo, CamposFormatoEquipo } from "@/components/ventas/For
 import { precioEquipo, precioGuardado, precioParaTipo, sinIgv, usePreciosVenta, type PrecioVenta } from "@/lib/preciosVenta";
 
 /** Datos de Ventas sincronizados con Supabase (tiempo real). */
+/**
+ * Los clientes que Secocha importó (con sede Secocha) solo se ven en Secocha: Arequipa no los lista.
+ * La base sigue compartida para Secocha (ve todos). Sin sedes cargadas no filtra.
+ */
+export function clientesVisiblesEnSede(lista: Cliente[]): Cliente[] {
+  if (enSucursal()) return lista;
+  const central = sedeCentral(getSedes())?.id;
+  if (!central) return lista;
+  return lista.filter((c) => !c.sedeId || c.sedeId === central);
+}
+
 export function useVentas() {
+  const todos = useStore<Cliente[]>(KEYS.CLIENTES, []);
   return {
-    clientes: useStore<Cliente[]>(KEYS.CLIENTES, []),
+    clientes: useMemo(() => clientesVisiblesEnSede(todos), [todos]),
     condiciones: useStore<CondicionPago[]>(KEYS.COND_PAGO, []),
     stock: useStore<StockItem[]>(KEYS.STOCK, []),
   };
