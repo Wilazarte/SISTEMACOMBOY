@@ -5,6 +5,8 @@
 // (lib/funcionesNuevas.ts, marcadas "en preparación").
 
 import { puedeVer, type Sesion } from "./auth";
+import { CRM_SOLO_SOPORTE, esRutaErpComercial } from "./modulosERP";
+import { isAdmin } from "./permisosPlanta";
 import { permisosPlanta, type PermisosPlanta } from "./permisosPlanta";
 import { enSucursal } from "./storage";
 import { FASES, NOMBRE_PERFIL, RESPONSABLE, TITULO_FASE, type Fase } from "./expedientes";
@@ -375,6 +377,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
       // Puente en Secocha (Williams 2026-12-08): solo Logística Secocha <-> Logística Arequipa
       if (a.slug === "puente" && modulo !== "logistica") return false;
     }
+    // CRM oculto hasta terminarlo (Williams 2026-12-09): solo SOPORTE lo ve en el INICIO
+    if (CRM_SOLO_SOPORTE && esRutaErpComercial(a.destino) && !isAdmin(sesion)) return false;
     if (a.requiere && !permisos[a.requiere]) return false;
     return puedeVer(sesion, (a.permiso ?? a.destino).split("?")[0]);
   });

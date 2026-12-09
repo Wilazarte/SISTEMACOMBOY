@@ -36,6 +36,12 @@ export const RUTA_FUNCIONES_NUEVAS = "/funciones-nuevas";
 /** Pantallas de fabricación (expedientes 26W): las usan Logística, Producción, Finanzas y Almacén en sus fases. */
 const EXPEDIENTES = ["/erp/lotes", "/erp/expediente"];
 
+/**
+ * Williams 2026-12-09: el CRM se oculta hasta terminarlo; solo SOPORTE lo ve y lo prueba.
+ * Mientras sea true, ningún otro rol (ni Comercial) ve sus pantallas, su menú ni sus APIs.
+ */
+export const CRM_SOLO_SOPORTE = true;
+
 /** ERP Comercial (CRM, competencia, WhatsApp, cotizaciones, fichas): parte del módulo Comercial. */
 export const RUTAS_ERP_COMERCIAL = ["/erp/crm", "/erp/clientes", "/erp/comercial", "/erp/competencia", "/erp/cotizaciones", "/erp/precios", "/erp/equipos", "/erp/fichas", "/erp/whatsapp", "/erp/automatizaciones", "/erp/configuracion"];
 
@@ -90,7 +96,7 @@ function rutasDeUnModulo(sesion: Sesion | null): string[] {
         "/logistica/precios-venta",
         "/logistica/solicitudes-productos",
         "/logistica/catalogo-productos",
-        ...RUTAS_ERP_COMERCIAL,
+        ...(CRM_SOLO_SOPORTE ? [] : RUTAS_ERP_COMERCIAL),
         RUTA_FUNCIONES_NUEVAS,
       ];
     case "logistica":
