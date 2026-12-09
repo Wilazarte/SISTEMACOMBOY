@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { EstadoRuc } from "@/components/EstadoRuc";
 import { nombreDesdeDni } from "@/lib/dni";
 import { rucSunat } from "@/lib/ruc";
@@ -276,7 +276,13 @@ export function FormGasto({
   const retencion = esRHE ? retencionRHE(d.importe || 0, d.retencion ?? true) : 0;
   const neto = r2(netoDetraccion - retencion);
   const rucMal = d.ruc.length === 11 && !rucValido(d.ruc);
-  const subOC = r2(filas.reduce((a, f) => a + (f.cantidad || 0) * (f.precioUnit || 0), 0));
+  // Con OC, el importe total es la suma de los productos (mismos precios a céntimos que guarda la OC): no se digita a mano
+  const subOC = r2(filas.reduce((a, f) => a + (f.cantidad || 0) * r2(f.precioUnit || 0), 0));
+  const importeDeLineas = orden === "OC" && !enUsd && filas.some((f) => f.nombre.trim());
+  useEffect(() => {
+    if (importeDeLineas && Math.abs((d.importe || 0) - subOC) > 0.001) set("importe", subOC);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importeDeLineas, subOC]);
   // Precios de la OC con IGV incluido: su total es la suma de las líneas (la factura desglosa base e IGV)
   const totalOC = subOC;
   const igvOC = d.comprobante === "FACTURA" ? desglosarIgv(subOC).igv : 0;
@@ -409,7 +415,9 @@ export function FormGasto({
         <Field
           label={enUsd ? "Importe total (US$) *" : "Importe total (S/) *"}
           hint={
-            enUsd
+            importeDeLineas
+              ? "Suma de los productos de la OC (no se digita)"
+              : enUsd
               ? d.tipoCambio
                 ? `Equivale a ${soles(d.importe || 0)}${d.comprobante === "FACTURA" ? " · con IGV incluido" : ""}`
                 : "Ingrese el tipo de cambio para ver el importe en soles"
@@ -447,6 +455,7 @@ export function FormGasto({
               min={0}
               step="0.01"
               value={(enUsd ? d.importeUsd : d.importe) || ""}
+              disabled={importeDeLineas}
               onChange={(e) => {
                 const v = parseFloat(e.target.value) || 0;
                 if (enUsd) setUsd({ importeUsd: v });
