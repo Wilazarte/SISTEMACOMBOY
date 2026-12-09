@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, FileDown, FileSpreadsheet, Upload } from "lucide-react";
 import { Button, Modal, cn, toast } from "@/components/ui";
-import { CABECERA_CLIENTES, INSTRUCCIONES_CLIENTES, leerFilasClientes, type FilaClienteErronea, type ResultadoClientes } from "@/lib/clientesExcel";
+import { CABECERA_CLIENTES, FILA_EJEMPLO, INSTRUCCIONES_CLIENTES, leerFilasClientes, type FilaClienteErronea, type ResultadoClientes } from "@/lib/clientesExcel";
 import { getClientes, guardarImportacionClientes } from "@/lib/ventas";
 import { guardarExcel } from "@/lib/guardarArchivo";
 import { sedeActualId } from "@/lib/sedes";
@@ -13,7 +13,7 @@ import { enSucursal } from "@/lib/storage";
 export async function descargarPlantillaClientes(): Promise<void> {
   const XLSX = await import("xlsx");
   const libro = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet([CABECERA_CLIENTES]), "Clientes");
+  XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet([CABECERA_CLIENTES, FILA_EJEMPLO]), "Clientes");
   XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet(INSTRUCCIONES_CLIENTES.map((t) => [t])), "Instrucciones");
   await guardarExcel(libro, "Plantilla-importar-clientes.xlsx");
 }

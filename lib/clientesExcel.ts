@@ -28,6 +28,10 @@ export const COLUMNAS_CLIENTES = {
 
 export const CABECERA_CLIENTES: string[] = Object.values(COLUMNAS_CLIENTES);
 
+/** Fila de ejemplo de la plantilla (CODIGO sin RUC). Se ignora al importar: bórrela o déjela, no se guarda. */
+export const CODIGO_EJEMPLO = "EJEMPLO-01";
+export const FILA_EJEMPLO: string[] = ["CODIGO", CODIGO_EJEMPLO, "EJEMPLO NOMBRE COMERCIAL", "", "", "", "", "", "", "", ""];
+
 export const INSTRUCCIONES_CLIENTES: string[] = [
   "Cómo llenar la plantilla de clientes",
   "1. Escriba un cliente por fila, desde la fila 2 de la hoja «Clientes». No cambie los nombres de las columnas.",
@@ -39,6 +43,7 @@ export const INSTRUCCIONES_CLIENTES: string[] = [
   "5. Clasificacion vacía = NUEVO. Linea Credito en soles, vacía = 0.",
   "6. Un documento que ya existe en la base no se modifica: solo se completan sus campos vacíos.",
   "7. Un mismo documento no puede repetirse en el archivo.",
+  "3d. La fila de ejemplo (EJEMPLO-01) se ignora al importar; puede borrarla o dejarla.",
   "8. Antes de guardar se muestra una vista previa con los errores por fila. Las filas válidas se guardan; las demás no.",
 ];
 
@@ -97,6 +102,7 @@ export function leerFilasClientes(filas: Record<string, unknown>[], existentes: 
   filas.forEach((fila, i) => {
     const numero = i + 2; // fila 1 = encabezado
     if (Object.values(fila).every((v) => String(v ?? "").trim() === "")) return;
+    if (String(campo(fila, COLUMNAS_CLIENTES.numero)).trim().toUpperCase() === CODIGO_EJEMPLO) return;
     filasLeidas++;
     const razon = String(campo(fila, COLUMNAS_CLIENTES.razon)).trim().toUpperCase();
     const errs: string[] = [];
