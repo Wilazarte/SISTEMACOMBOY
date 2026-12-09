@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Toaster } from "sonner";
-import "./erp-comercial.css";
+import "../../(dashboard)/erp/erp-comercial.css";
 import { MobileNav } from "@/components/erp-comercial/sidebar";
 
 // ERP Comercial + WhatsApp: ya no tiene menú propio. Su navegación es el INICIO de Comercial
