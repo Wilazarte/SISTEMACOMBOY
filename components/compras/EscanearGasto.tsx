@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { Camera, FileUp, ScanLine, X } from "lucide-react";
 import { Button, cn, toast } from "@/components/ui";
 import { MAX_ARCHIVO, hoy, soles, subirComprobanteGasto } from "@/lib/storage";
@@ -345,8 +345,39 @@ export function EscanearGasto({ onLeido, rol, modo = "gasto" }: { onLeido: (r: R
     }
   };
 
+  // Arrastrar un archivo desde la carpeta de la PC a la zona, o pegarlo con Ctrl+V
+  const [arrastrando, setArrastrando] = useState(false);
+  const soltar = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setArrastrando(false);
+    if (ocupado) return;
+    escanear(e.dataTransfer.files?.[0]);
+  };
+  const pegar = (e: ClipboardEvent<HTMLDivElement>) => {
+    const archivo = Array.from(e.clipboardData?.files ?? [])[0];
+    if (!archivo || ocupado) return;
+    e.preventDefault();
+    escanear(archivo);
+  };
+
   return (
-    <div className="rounded-xl border border-dashed border-corp/40 bg-corp/5 p-4">
+    <div
+      tabIndex={0}
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        if (!arrastrando) setArrastrando(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setArrastrando(false);
+      }}
+      onDrop={soltar}
+      onPaste={pegar}
+      className={cn(
+        "rounded-xl border border-dashed border-corp/40 bg-corp/5 p-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-corp/40",
+        arrastrando && "border-corp bg-corp/15 ring-2 ring-corp/40"
+      )}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <ScanLine size={18} className="text-corp" />
         <span className="mr-auto text-sm font-semibold text-fg">{txt.titulo}</span>
@@ -359,7 +390,7 @@ export function EscanearGasto({ onLeido, rol, modo = "gasto" }: { onLeido: (r: R
           <FileUp size={14} /> {txt.boton}
         </Button>
       </div>
-      <p className="mt-1 text-xs text-plomo-500">{txt.ayuda}</p>
+      <p className="mt-1 text-xs text-plomo-500">{txt.ayuda} También puede arrastrar el archivo hasta aquí o pegarlo con Ctrl+V (haga clic en el recuadro antes).</p>
       {ocupado && (
         <div className="mt-3">
           <div className="h-2 overflow-hidden rounded-full bg-plomo-100">
