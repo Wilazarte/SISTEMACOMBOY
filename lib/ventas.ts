@@ -225,6 +225,35 @@ export function eliminarCliente(id: string): void {
   escribir(KEYS.CLIENTES, getClientes().filter((c) => c.id !== id));
 }
 
+/**
+ * Guarda las filas validadas de la importación de clientes (lib/clientesExcel.ts). Nunca borra ni cambia lo que ya existe:
+ * un documento nuevo se crea; uno ya registrado solo recibe los campos que estaban vacíos.
+ */
+export function guardarImportacionClientes(filas: { cliente: Cliente; existente?: Cliente }[]): { creados: number; completados: number } {
+  const lista = getClientes();
+  const r = { creados: 0, completados: 0 };
+  const completables = ["razonSocial", "direccionFiscal", "telefono", "email", "contacto", "laborMinera", "clasificacion", "sedeId"] as const;
+  for (const { cliente, existente } of filas) {
+    if (existente) {
+      const i = lista.findIndex((c) => c.id === existente.id);
+      if (i < 0) continue;
+      const actual = lista[i];
+      const completado: Cliente = { ...actual };
+      for (const k of completables) if (!actual[k] && cliente[k]) (completado as unknown as Record<string, unknown>)[k] = cliente[k];
+      if (!actual.lineaCredito && cliente.lineaCredito) completado.lineaCredito = cliente.lineaCredito;
+      if (JSON.stringify(completado) !== JSON.stringify(actual)) {
+        lista[i] = completado;
+        r.completados++;
+      }
+    } else {
+      lista.unshift({ ...cliente, id: uid(), created_at: new Date().toISOString(), direccionesEntrega: [] });
+      r.creados++;
+    }
+  }
+  if (r.creados || r.completados) escribir(KEYS.CLIENTES, lista);
+  return r;
+}
+
 /** Importar clientes desde Excel: columnas Tipo Doc, Numero, Razon Social, Direccion, Telefono, Email, Contacto, Linea Credito. */
 export function importarClientes(filas: Record<string, unknown>[]): { creados: number; actualizados: number; errores: string[] } {
   const lista = getClientes();
