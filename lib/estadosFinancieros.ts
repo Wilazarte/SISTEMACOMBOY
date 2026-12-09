@@ -140,6 +140,7 @@ const suma = <T,>(l: T[], f: (x: T) => number) => r2(l.reduce((a, x) => a + (Num
 const finDeMes = (anio: number, mes: number) => `${anio}-${String(mes).padStart(2, "0")}-${String(new Date(anio, mes, 0).getDate()).padStart(2, "0")}`;
 const diaAnterior = (f: string) => {
   const d = new Date(`${f}T12:00:00`);
+  if (isNaN(d.getTime())) return f; // fecha no válida: no romper el cálculo
   d.setDate(d.getDate() - 1);
   return d.toISOString().slice(0, 10);
 };
@@ -718,8 +719,14 @@ function prestamosAl(f: FuentesEEFF, corte: string, movs: MovFlujo[], ne: NoEfec
 
 /** Primer año con datos en el ERP (para calcular resultados acumulados de años anteriores). */
 function primerAnio(f: FuentesEEFF): number {
-  const fechas = [...f.comprobantes.map((c) => c.fecha), ...f.notas.map((n) => n.fecha), ...f.facturas.map((x) => x.fecha), ...f.compras.map((c) => c.fecha)].map(dia).filter((x) => /^\d{4}/.test(x));
-  return fechas.length ? Math.min(...fechas.map((x) => Number(x.slice(0, 4)))) : new Date().getFullYear();
+  // Solo años razonables: una fecha mal digitada (p. ej. 0001) haría recorrer miles de años y colgar la pantalla
+  const actual = new Date().getFullYear();
+  const fechas = [...f.comprobantes.map((c) => c.fecha), ...f.notas.map((n) => n.fecha), ...f.facturas.map((x) => x.fecha), ...f.compras.map((c) => c.fecha)]
+    .map(dia)
+    .filter((x) => /^\d{4}/.test(x))
+    .map((x) => Number(x.slice(0, 4)))
+    .filter((y) => y >= 2000 && y <= actual);
+  return fechas.length ? Math.min(...fechas) : actual;
 }
 
 export function resultadosAcumuladosAl(f: FuentesEEFF, anio: number): { monto: number; origen: string } {
