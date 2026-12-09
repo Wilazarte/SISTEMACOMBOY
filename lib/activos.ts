@@ -45,6 +45,7 @@ export const MODULOS_ACTIVO: { value: string; label: string }[] = [
   { value: "finanzas", label: "Finanzas" },
   { value: "logistica", label: "Logística" },
   { value: "produccion", label: "Producción" },
+  { value: "gerencia", label: "Gerencia" },
 ];
 export const nombreModuloActivo = (v: string | undefined): string => MODULOS_ACTIVO.find((m) => m.value === v)?.label ?? (v ? v : "Sin módulo");
 const SEDE_SECOCHA = "Sucursal Secocha";
