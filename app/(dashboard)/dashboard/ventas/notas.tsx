@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Ban, Banknote, Calculator, CalendarClock, Check, Copy, FileCheck2, FileText, Pencil, Plus, Receipt, Truck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Textarea, ejecutar, ejecutarAsync } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
-import { pdfNotaPedido } from "@/lib/pdf";
+import { pdfCotizacionSec, pdfNotaPedido } from "@/lib/pdf";
 import { codigoDesdeNumero } from "@/lib/utils/codigos";
 import { KEYS, enSucursal, fechaPE, hoy, puede, soles, useRol, useStore } from "@/lib/storage";
 import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, aprobarNP, aprobarNPSinDespacho, anularCotizacionSec, cotizacionANotaPedido, cotizacionAFacturar, crearCotizacionSec, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
@@ -612,24 +612,29 @@ function ListaCotizacionesSec({
                 <span className="font-semibold text-fg">{c.numero}</span> · {c.cliente} · {soles(c.total)}
                 <span className="ml-2 text-xs text-plomo-500">{c.estado}</span>
               </div>
-              {habilitado && c.estado === "VIGENTE" && (
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={enviando}
-                    onClick={() => ejecutarAsync(() => cotizacionANotaPedido(c.id, vendedor, rol), `${c.numero} pasó a nota de pedido`)}
-                  >
-                    <FileText size={14} /> Pasar a NP
-                  </Button>
-                  <Button size="sm" variant="warning" disabled={enviando} onClick={() => facturar(c)}>
-                    <Receipt size={14} /> Facturar
-                  </Button>
-                  <Button size="sm" variant="danger" onClick={() => { setAnular(c); setMotivo(""); }}>
-                    <Ban size={14} /> Anular
-                  </Button>
-                </div>
-              )}
+              <div className="flex flex-wrap gap-1">
+                <Button size="sm" variant="secondary" onClick={() => pdfCotizacionSec(c)} title="Vista previa: Ver, Imprimir, Descargar y WhatsApp">
+                  <FileText size={14} /> Vista previa
+                </Button>
+                {habilitado && c.estado === "VIGENTE" && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={enviando}
+                      onClick={() => ejecutarAsync(() => cotizacionANotaPedido(c.id, vendedor, rol), `${c.numero} pasó a nota de pedido`)}
+                    >
+                      <FileText size={14} /> Pasar a NP
+                    </Button>
+                    <Button size="sm" variant="warning" disabled={enviando} onClick={() => facturar(c)}>
+                      <Receipt size={14} /> Facturar
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => { setAnular(c); setMotivo(""); }}>
+                      <Ban size={14} /> Anular
+                    </Button>
+                  </>
+                )}
+              </div>
             </li>
           ))}
         </ul>
