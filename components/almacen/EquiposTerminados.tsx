@@ -25,6 +25,7 @@ import {
 import { KEYS, abrirArchivo, fechaPE, hoy, useStore } from "@/lib/storage";
 import { ArchivoImg } from "@/components/ArchivoRef";
 import { trazabilidadEquipo } from "@/lib/trazabilidad";
+import { codigoCrmDe } from "@/lib/codigosCrm";
 import type { OrdenProduccion } from "@/lib/produccion";
 
 const fechaHora = (iso?: string) => {
@@ -122,6 +123,7 @@ export function EquiposTerminados({ puedeRegistrar, nuevo, onNuevoCerrado }: { p
               <Td>
                 <p className="font-semibold text-fg">{e.modelo}</p>
                 <p className="text-xs text-plomo-500">{e.tipo_equipo}</p>
+                {codigoCrmDe(e.modelo, e.tipo_equipo) && <p className="text-xs font-semibold text-acento">Código CRM: {codigoCrmDe(e.modelo, e.tipo_equipo)}</p>}
               </Td>
               <Td className="text-xs">{e.codigo_chasis}</Td>
               <Td>{e.marca_motor}</Td>
