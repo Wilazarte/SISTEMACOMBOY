@@ -8,7 +8,7 @@
 // =====================================================================
 
 import type { Cliente, TipoDocCliente } from "./types";
-import { validarDocumentoPersona } from "./dni";
+import { validarDocumentoPersona, type TipoDocumento } from "./dni";
 import { rucSunat } from "./ruc";
 
 /** Encabezados de la plantilla y de la hoja "Clientes". */
@@ -110,7 +110,7 @@ export function leerFilasClientes(filas: Record<string, unknown>[], existentes: 
     if (!numDoc) errs.push("falta el número de documento");
     else if (!tipo) errs.push(`tipo de documento «${String(campo(fila, COLUMNAS_CLIENTES.tipo)) || "vacío"}» no válido (RUC, DNI, CE o PASAPORTE)`);
     else {
-      const e = validarDocumentoPersona(tipo, numDoc);
+      const e = validarDocumentoPersona(tipo as TipoDocumento, numDoc);
       if (e) errs.push(e);
       else if (tipo === "RUC" && !porDoc.has(numDoc) && !rucSunat(numDoc)) errs.push("RUC no validado con SUNAT (valídelo en Nuevo cliente antes de importar)");
     }
