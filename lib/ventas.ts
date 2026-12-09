@@ -241,7 +241,7 @@ export function eliminarCliente(id: string): void {
 export function guardarImportacionClientes(filas: { cliente: Cliente; existente?: Cliente }[]): { creados: number; completados: number } {
   const lista = getClientes();
   const r = { creados: 0, completados: 0 };
-  const completables = ["razonSocial", "direccionFiscal", "telefono", "email", "contacto", "laborMinera", "clasificacion", "sedeId"] as const;
+  const completables = ["razonSocial", "nombreComercial", "direccionFiscal", "telefono", "email", "contacto", "laborMinera", "clasificacion", "sedeId"] as const;
   for (const { cliente, existente } of filas) {
     if (existente) {
       const i = lista.findIndex((c) => c.id === existente.id);
