@@ -110,6 +110,9 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // Expedientes 26W (/erp/lotes, /erp/expediente/…): el flujo pasa por las 4 áreas de la planta; cada una actúa solo en sus fases.
   // VENTAS no participa del flujo de fabricación (Williams, 2026-11-16: módulo propio solo de ventas)
   // ERP Comercial (/erp/crm, /erp/competencia, /erp/whatsapp…): es del módulo Comercial (regla de arriba) y de SOPORTE
+  // APIs del ERP Comercial (/erp/api/*, Williams 2026-12-09): solo el Comercial de Arequipa (módulo principal ventas) y SOPORTE.
+  // Antes la regla genérica de /erp dejaba pasar a Logística, Almacén, Producción y Finanzas (hallazgo 1 del reporte).
+  if (ruta === "/erp/api" || ruta.startsWith("/erp/api/")) return isAdmin(sesion) || perfilPlanta(sesion) === "ventas";
   if (esRutaErpComercial(ruta)) return isAdmin(sesion);
   if (ruta === RUTA_ERP || ruta.startsWith(`${RUTA_ERP}/`)) {
     const p = perfilPlanta(sesion);
