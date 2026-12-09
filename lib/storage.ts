@@ -1017,7 +1017,9 @@ export function useStore<T>(key: StoreKey, fallback: T, activa = true): T {
 export function personaActual(): { persona?: string; cuenta?: string } {
   const s = getSesion();
   if (!s) return {};
-  const persona = (s.nombreCompleto || s.nombre || s.usuario || "").trim();
+  // Nunca un correo como nombre (Williams 2026-12-09): si falta el nombre, se guarda solo la cuenta.
+  const nombre = (s.nombreCompleto || s.nombre || "").trim();
+  const persona = nombre && !nombre.includes("@") ? nombre : "";
   return { ...(persona ? { persona } : {}), ...(s.usuario ? { cuenta: s.usuario } : {}) };
 }
 
@@ -1998,7 +2000,7 @@ export function registrarTransporteOC(ocId: string, t: TransporteCompra, rol: Ro
   const oc = getOrdenes().find((o) => o.id === ocId);
   if (!oc) throw new ErpError("OC no encontrada.");
   const sesion = getSesion();
-  const persona = sesion?.nombreCompleto || sesion?.nombre || sesion?.usuario || "";
+  const persona = sesion?.nombreCompleto || sesion?.nombre || "";
   let limpio: TransporteCompra;
   if (!t.fueraArequipa) {
     limpio = { fueraArequipa: false, registradoPor: persona, registradoEn: new Date().toISOString() };
@@ -2816,7 +2818,8 @@ const usuarioActual = () => getSesion()?.usuario ?? "sistema";
 /** Nombre real del usuario (para el historial): nombre completo, si no el nombre, si no el usuario. */
 const nombreActual = () => {
   const s = getSesion();
-  return s?.nombreCompleto || s?.nombre || s?.usuario || "sistema";
+  const nombre = s?.nombreCompleto || s?.nombre || "";
+  return nombre && !nombre.includes("@") ? nombre : s?.usuario && !s.usuario.includes("@") ? s.usuario : "sistema";
 };
 
 function anotarKardex(movs: Omit<MovimientoKardex, "id" | "fecha" | "usuario">[]): void {

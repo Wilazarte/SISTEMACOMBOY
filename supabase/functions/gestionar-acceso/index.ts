@@ -211,7 +211,7 @@ Deno.serve(async (req) => {
     const { data: fila, error } = await admin.from("accesos_sistema").update(cambios).eq("id", id).select("*").single();
     if (error) return json({ error: error.message }, 500);
     if (acc.user_id) {
-      await cambiarPerfil({ nombre: datos.nombre_completo, nombre_completo: datos.nombre_completo, correo: datos.correo, email: datos.correo, rol: mod!.rol, ...extraPerfil(extrasAntes), ...extraPermisos(), modulos: rutasTodas, modulo_asignado: mod!.moduloAsignado });
+      await cambiarPerfil({ usuario: datos.correo, nombre: datos.nombre_completo, nombre_completo: datos.nombre_completo, correo: datos.correo, email: datos.correo, rol: mod!.rol, ...extraPerfil(extrasAntes), ...extraPermisos(), modulos: rutasTodas, modulo_asignado: mod!.moduloAsignado });
       if (datos.correo !== acc.correo) await admin.auth.admin.updateUserById(acc.user_id, { email: datos.correo, email_confirm: true });
     }
     const cambiados = ["nombre_completo", "correo", "puesto", "celular", "fecha_inicio", "fecha_cese", "modulo", "dni"].filter((k) => String((acc as Record<string, unknown>)[k] ?? "") !== String((datos as Record<string, unknown>)[k] ?? ""));
