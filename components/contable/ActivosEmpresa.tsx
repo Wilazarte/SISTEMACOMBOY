@@ -10,6 +10,7 @@ import {
   CONDICIONES,
   DIAS_AVISO_MANTENIMIENTO,
   ESTADOS_ACTIVO,
+  MODULOS_ACTIVO,
   MOTIVOS_BAJA,
   SEDES_ACTIVO,
   activoVacio,
@@ -21,6 +22,7 @@ import {
   guardarActivo,
   mantenimientosPendientes,
   nombreCategoria,
+  nombreModuloActivo,
   normalizarActivo,
   puedeEditarActivos,
   registrarDevolucion,
@@ -191,8 +193,8 @@ export function ActivosEmpresa() {
                   </Td>
                   <Td className="text-xs">{nombreCategoria(a.categoria)}</Td>
                   <Td>
-                    <p>{a.sede}</p>
-                    {a.area && <p className="text-xs text-plomo-500">{a.area}</p>}
+                    <p>{nombreModuloActivo(a.modulo)}</p>
+                    <p className="text-xs text-plomo-500">{[a.sede, a.area].filter(Boolean).join(" · ")}</p>
                   </Td>
                   <Td>{a.responsable || <span className="text-xs text-plomo-500">Sin asignar</span>}</Td>
                   <Td className="whitespace-nowrap text-right">{soles(a.costo)}</Td>
@@ -332,7 +334,15 @@ function FormActivo({
         <Field label="N° de serie / IMEI / placa">
           <Input value={d.serie} onChange={(e) => set("serie", e.target.value)} />
         </Field>
-        <Field label="Ubicación (sede) *">
+        <Field label="Módulo *" hint="Comercial, Finanzas, Logística o Producción">
+          <Select
+            value={d.modulo ?? ""}
+            onChange={(e) => set("modulo", e.target.value)}
+            placeholder={id ? "Sin módulo (registro anterior)" : "Elija el módulo"}
+            options={MODULOS_ACTIVO.map((m) => ({ value: m.value, label: m.label }))}
+          />
+        </Field>
+        <Field label="Sede *">
           <Select value={d.sede} onChange={(e) => set("sede", e.target.value)} options={sedesFormulario().map((s) => ({ value: s, label: s }))} />
         </Field>
         <Field label="Área / lugar" hint="Ej. Oficina de Tesorería, Taller de soldadura">
@@ -471,7 +481,7 @@ function DetalleActivo({ a, puede, trabajadores, onClose, onEditar }: { a: Activ
         {dato("Categoría", nombreCategoria(a.categoria))}
         {dato("Marca / modelo", [a.marca, a.modelo].filter(Boolean).join(" "))}
         {dato("N° de serie", a.serie)}
-        {dato("Ubicación", [a.sede, a.area].filter(Boolean).join(" · "))}
+        {dato("Módulo · ubicación", [nombreModuloActivo(a.modulo), a.sede, a.area].filter(Boolean).join(" · "))}
         {dato("Responsable", a.responsable ? `${a.responsable}${a.responsableCargo ? ` · ${a.responsableCargo}` : ""}` : "Sin asignar")}
         {dato("Condición", a.condicion)}
         {dato("Compra", `${fechaPE(a.fechaCompra)}${a.proveedor ? ` · ${a.proveedor}` : ""}`)}

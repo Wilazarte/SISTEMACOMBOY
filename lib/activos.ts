@@ -38,6 +38,15 @@ export const tasaCategoria = (id: string): number => CATEGORIAS_ACTIVO.find((c) 
 
 /** Ubicaciones: la lista central de sedes (lib/empresa.ts). */
 export const SEDES_ACTIVO: readonly string[] = SEDES;
+
+/** Módulos del ERP donde se usa el activo (Williams 2026-12-09). Los valores coinciden con lib/accesos.ts. */
+export const MODULOS_ACTIVO: { value: string; label: string }[] = [
+  { value: "ventas", label: "Comercial" },
+  { value: "finanzas", label: "Finanzas" },
+  { value: "logistica", label: "Logística" },
+  { value: "produccion", label: "Producción" },
+];
+export const nombreModuloActivo = (v: string | undefined): string => MODULOS_ACTIVO.find((m) => m.value === v)?.label ?? (v ? v : "Sin módulo");
 const SEDE_SECOCHA = "Sucursal Secocha";
 export const sedeActivoDefecto = (): string => (enSucursal() ? SEDE_SECOCHA : "Adm Aqp");
 const esSecocha = (sede: string): boolean => /secocha/i.test(sede);
@@ -100,7 +109,9 @@ export interface Activo {
   marca: string;
   modelo: string;
   serie: string;
-  /** Ubicación: sede (lib/empresa.ts SEDES) y lugar dentro de la sede. */
+  /** Módulo al que pertenece el activo (MODULOS_ACTIVO). Vacío = registros anteriores sin módulo asignado. */
+  modulo?: string;
+  /** Sede física (lib/empresa.ts SEDES) y lugar dentro de la sede. */
   sede: string;
   area: string;
   estado: EstadoActivo;
@@ -140,6 +151,7 @@ export type DatosActivo = Pick<
   | "marca"
   | "modelo"
   | "serie"
+  | "modulo"
   | "sede"
   | "area"
   | "estado"
@@ -191,6 +203,7 @@ export function normalizarActivo(a: Partial<Activo> & { id: string }): Activo {
     marca: txt(a.marca),
     modelo: txt(a.modelo),
     serie: txt(a.serie),
+    modulo: txt(a.modulo),
     sede: txt(a.sede) || "Adm Aqp",
     area: txt(a.area),
     estado: (ESTADOS_ACTIVO.some((e) => e.id === a.estado) ? a.estado : "OPERATIVO") as EstadoActivo,
@@ -379,7 +392,7 @@ function conSede(a: Activo): Activo {
 
 function validar(d: DatosActivo): void {
   if (!d.nombre.trim()) throw new ErpError("Escriba el nombre del activo (ej. Laptop Lenovo ThinkPad).");
-  if (!d.sede) throw new ErpError("Elija la ubicación (sede) del activo.");
+  if (!d.sede) throw new ErpError("Elija la sede del activo.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fechaCompra)) throw new ErpError("Indique la fecha de compra.");
   if (d.fechaCompra > hoy()) throw new ErpError("La fecha de compra no puede ser futura.");
   if (!(d.costo >= 0)) throw new ErpError("El costo de compra no es válido.");
@@ -402,6 +415,9 @@ function buscar(id: string): { lista: Activo[]; a: Activo } {
 
 export function guardarActivo(datos: DatosActivo, id?: string): Activo {
   const usuario = exigirPermiso();
+  // Registros nuevos: el módulo es obligatorio. Los antiguos sin módulo se pueden editar y guardar sin cambiarlo.
+  if (!id && !datos.modulo) throw new ErpError("Elija el módulo al que pertenece el activo.");
+  if (datos.modulo && !MODULOS_ACTIVO.some((m) => m.value === datos.modulo)) throw new ErpError("El módulo del activo no es válido.");
   const d: DatosActivo = {
     ...datos,
     nombre: datos.nombre.trim().toUpperCase(),
