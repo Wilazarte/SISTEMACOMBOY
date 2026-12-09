@@ -4,7 +4,7 @@
 // =====================================================================
 
 import { HOME_PERFIL, RUTA_NO_AUTORIZADO, esSoporteReal, homePlantaDe, isAdmin, perfilPlanta, permisosPlanta } from "./permisosPlanta";
-import { esRutaErpComercial, rutaEnSuModulo } from "./modulosERP";
+import { CRM_SOLO_SOPORTE, esRutaErpComercial, rutaEnSuModulo } from "./modulosERP";
 
 /** Roles con permisos definidos en el ERP. Cualquier otro rol de la tabla perfiles se trata como solo lectura. */
 export type RolAuth = "creador" | "tesoreria" | "almacen" | "planilla" | "gerencia" | "sucursal" | "ventas";
@@ -112,7 +112,7 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   // ERP Comercial (/erp/crm, /erp/competencia, /erp/whatsapp…): es del módulo Comercial (regla de arriba) y de SOPORTE
   // APIs del ERP Comercial (/erp/api/*, Williams 2026-12-09): solo el Comercial de Arequipa (módulo principal ventas) y SOPORTE.
   // Antes la regla genérica de /erp dejaba pasar a Logística, Almacén, Producción y Finanzas (hallazgo 1 del reporte).
-  if (ruta === "/erp/api" || ruta.startsWith("/erp/api/")) return isAdmin(sesion) || perfilPlanta(sesion) === "ventas";
+  if (ruta === "/erp/api" || ruta.startsWith("/erp/api/")) return isAdmin(sesion) || (!CRM_SOLO_SOPORTE && perfilPlanta(sesion) === "ventas");
   if (esRutaErpComercial(ruta)) return isAdmin(sesion);
   if (ruta === RUTA_ERP || ruta.startsWith(`${RUTA_ERP}/`)) {
     const p = perfilPlanta(sesion);
