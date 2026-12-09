@@ -8,13 +8,14 @@
 // corregir y volver a subir (los activos del Excel se AGREGAN como nuevos; el código ACT-xxxx se asigna solo).
 // =====================================================================
 
-import { CATEGORIAS_ACTIVO, CONDICIONES, ESTADOS_ACTIVO, depreciacion, nombreCategoria, tasaCategoria, type Activo, type DatosActivo, type EstadoActivo } from "./activos";
+import { CATEGORIAS_ACTIVO, CONDICIONES, ESTADOS_ACTIVO, MODULOS_ACTIVO, depreciacion, nombreCategoria, tasaCategoria, type Activo, type DatosActivo, type EstadoActivo } from "./activos";
 import { SEDES } from "./empresa";
 
 /** Encabezados del Excel (exportación y plantilla usan los mismos). */
 export const COLUMNAS = {
   nombre: "Nombre",
   categoria: "Categoría",
+  modulo: "Módulo",
   sede: "Sede",
   fechaCompra: "Fecha compra",
   costo: "Costo (S/)",
@@ -53,6 +54,7 @@ export function filasExportacion(lista: Activo[]): Record<string, string | numbe
       Código: a.codigo,
       [COLUMNAS.nombre]: a.nombre,
       [COLUMNAS.categoria]: nombreCategoria(a.categoria),
+      [COLUMNAS.modulo]: MODULOS_ACTIVO.find((m) => m.value === a.modulo)?.label ?? "",
       [COLUMNAS.sede]: a.sede,
       [COLUMNAS.fechaCompra]: a.fechaCompra,
       [COLUMNAS.costo]: a.costo,
@@ -95,8 +97,8 @@ export function filasListas(sedes: readonly string[]): (string | number)[][] {
 export const INSTRUCCIONES_PLANTILLA: string[] = [
   "Cómo llenar la plantilla de activos",
   "1. Escriba un activo por fila, desde la fila 2 de la hoja «Activos». No cambie los nombres de las columnas.",
-  "2. Obligatorios: Nombre, Categoría, Sede, Fecha compra (AAAA-MM-DD o DD/MM/AAAA).",
-  "3. Categoría y Sede: use los nombres de la hoja «Listas».",
+  "2. Obligatorios: Nombre, Categoría, Módulo, Sede, Fecha compra (AAAA-MM-DD o DD/MM/AAAA).",
+  "3. Categoría y Sede: use los nombres de la hoja «Listas». Módulo: Comercial, Finanzas, Logística o Producción.",
   "4. Costo (S/) es sin IGV. Si la tasa anual se deja vacía, se usa la de la categoría (validar con el contador).",
   "5. Estado vacío = Operativo. Los activos de baja se registran desde la ficha, no por Excel.",
   "6. Serie: si ya existe en el registro o se repite en el archivo, esa fila no se importa.",
@@ -172,6 +174,8 @@ export function leerFilasActivos(filas: Record<string, unknown>[], sedes: readon
 
     const cat = CATEGORIAS_ACTIVO.find((c) => norm(c.id) === norm(campo(fila, COLUMNAS.categoria)) || norm(nombreCategoria(c.id)) === norm(campo(fila, COLUMNAS.categoria)));
     const sede = sedes.find((s) => norm(s) === norm(campo(fila, COLUMNAS.sede)));
+    const moduloTxt = norm(campo(fila, COLUMNAS.modulo));
+    const modulo = MODULOS_ACTIVO.find((m) => norm(m.label) === moduloTxt || m.value === moduloTxt)?.value;
     const estadoTxt = norm(campo(fila, COLUMNAS.estado));
     const estado = estadoTxt === "" ? "OPERATIVO" : ESTADOS_ACTIVO.find((e) => norm(e.nombre) === estadoTxt || e.id === estadoTxt)?.id;
     const condicionTxt = norm(campo(fila, COLUMNAS.condicion));
@@ -188,6 +192,7 @@ export function leerFilasActivos(filas: Record<string, unknown>[], sedes: readon
 
     if (!nombre) errs.push("falta el nombre");
     if (!cat) errs.push(`categoría «${String(campo(fila, COLUMNAS.categoria)) || "vacía"}» no existe (vea la hoja Listas)`);
+    if (!modulo) errs.push(`módulo «${String(campo(fila, COLUMNAS.modulo)) || "vacío"}» no válido (Comercial, Finanzas, Logística o Producción)`);
     if (!sede) errs.push(`sede «${String(campo(fila, COLUMNAS.sede)) || "vacía"}» no existe o no está permitida`);
     if (estado === undefined) errs.push(`estado «${String(campo(fila, COLUMNAS.estado))}» no válido`);
     if (estado === "BAJA") errs.push("los activos de baja se registran desde la ficha, no por Excel");
@@ -204,7 +209,7 @@ export function leerFilasActivos(filas: Record<string, unknown>[], sedes: readon
       else if (seriesArchivo.has(serie)) errs.push(`la serie ${serie} se repite en el archivo`);
     }
     // Tipos de cada campo: si hay algún error, la fila va a la lista de errores
-    if (errs.length || !cat || !sede || estado === undefined || estado === "BAJA" || condicion === undefined || !fechaCompra || fechaUso === null || proximo === null || costo === null || residual === null || tasa === null || frecuencia === null) {
+    if (errs.length || !cat || !sede || !modulo || estado === undefined || estado === "BAJA" || condicion === undefined || !fechaCompra || fechaUso === null || proximo === null || costo === null || residual === null || tasa === null || frecuencia === null) {
       errores.push({ fila: numero, nombre: nombre || "(sin nombre)", error: errs.join("; ") || "dato no válido" });
       return;
     }
@@ -218,6 +223,7 @@ export function leerFilasActivos(filas: Record<string, unknown>[], sedes: readon
         modelo: String(campo(fila, COLUMNAS.modelo)).trim(),
         serie,
         sede,
+        modulo,
         area: String(campo(fila, COLUMNAS.area)).trim(),
         estado: estado as EstadoActivo,
         condicion: condicion as string,

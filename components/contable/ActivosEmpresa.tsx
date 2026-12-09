@@ -10,6 +10,7 @@ import {
   CONDICIONES,
   DIAS_AVISO_MANTENIMIENTO,
   ESTADOS_ACTIVO,
+  MODULOS_ACTIVO,
   MOTIVOS_BAJA,
   SEDES_ACTIVO,
   activoVacio,
@@ -21,6 +22,7 @@ import {
   guardarActivo,
   mantenimientosPendientes,
   nombreCategoria,
+  nombreModuloActivo,
   normalizarActivo,
   puedeEditarActivos,
   registrarDevolucion,
@@ -72,7 +74,7 @@ export function ActivosEmpresa() {
   const [cat, setCat] = useState("");
   const [sede, setSede] = useState("");
   const [estado, setEstado] = useState("VIGENTES");
-  const [form, setForm] = useState<{ datos: DatosActivo; id?: string } | null>(null);
+  const [form, setForm] = useState<{ datos: DatosActivo; id?: string; responsable?: string } | null>(null);
   const [ver, setVer] = useState<string | null>(null);
   const [importar, setImportar] = useState(false);
 
@@ -191,8 +193,8 @@ export function ActivosEmpresa() {
                   </Td>
                   <Td className="text-xs">{nombreCategoria(a.categoria)}</Td>
                   <Td>
-                    <p>{a.sede}</p>
-                    {a.area && <p className="text-xs text-plomo-500">{a.area}</p>}
+                    <p>{nombreModuloActivo(a.modulo)}</p>
+                    <p className="text-xs text-plomo-500">{[a.sede, a.area].filter(Boolean).join(" · ")}</p>
                   </Td>
                   <Td>{a.responsable || <span className="text-xs text-plomo-500">Sin asignar</span>}</Td>
                   <Td className="whitespace-nowrap text-right">{soles(a.costo)}</Td>
@@ -217,7 +219,16 @@ export function ActivosEmpresa() {
         con el contador.
       </p>
 
-      {form && <FormActivo inicial={form.datos} id={form.id} onClose={() => setForm(null)} onGuardado={(id) => setVer(id)} />}
+      {form && (
+        <FormActivo
+          inicial={form.datos}
+          id={form.id}
+          responsableInicial={form.responsable ?? ""}
+          trabajadores={trabajadores}
+          onClose={() => setForm(null)}
+          onGuardado={(id) => setVer(id)}
+        />
+      )}
       {importar && (
         <ImportarActivos open onClose={() => setImportar(false)} sedes={sedesFormulario()} seriesExistentes={seriesVigentes} />
       )}
@@ -229,7 +240,7 @@ export function ActivosEmpresa() {
           onClose={() => setVer(null)}
           onEditar={() => {
             const { id, ...datos } = sel;
-            setForm({ datos: datos as DatosActivo, id });
+            setForm({ datos: datos as DatosActivo, id, responsable: sel.responsable });
             setVer(null);
           }}
         />
@@ -240,13 +251,63 @@ export function ActivosEmpresa() {
 
 // ---------------------------------------------------------------- Formulario
 
-function FormActivo({ inicial, id, onClose, onGuardado }: { inicial: DatosActivo; id?: string; onClose: () => void; onGuardado: (id: string) => void }) {
+/**
+ * Responsable elegido en la ficha del activo. Usa las mismas fichas de entrega y devolución que la pestaña Ficha de entrega,
+ * así el historial no se duplica: cambiar de persona abre una ficha nueva (la anterior queda devuelta) y dejarlo vacío registra la devolución.
+ */
+function sincronizarResponsable(activoId: string, nuevo: string, previo: string, trabajadores: Trabajador[], sede: string, condicion: string) {
+  const n = nuevo.trim();
+  const p = previo.trim();
+  if (n.toUpperCase() === p.toUpperCase()) return;
+  if (!n) {
+    registrarDevolucion(activoId, hoy(), condicion);
+    return;
+  }
+  const w = trabajadores.find((x) => x.nombre.trim().toUpperCase() === n.toUpperCase());
+  registrarEntrega(activoId, {
+    fecha: hoy(),
+    responsable: n,
+    dni: w?.dni ?? "",
+    cargo: w?.cargo ?? "",
+    sede,
+    condicion,
+    accesorios: "",
+    observaciones: "Asignado desde la ficha del activo",
+  });
+}
+
+function FormActivo({
+  inicial,
+  id,
+  responsableInicial,
+  trabajadores,
+  onClose,
+  onGuardado,
+}: {
+  inicial: DatosActivo;
+  id?: string;
+  responsableInicial: string;
+  trabajadores: Trabajador[];
+  onClose: () => void;
+  onGuardado: (id: string) => void;
+}) {
   const [d, setD] = useState<DatosActivo>(inicial);
+  const [resp, setResp] = useState(responsableInicial);
   const set = <K extends keyof DatosActivo>(k: K, v: DatosActivo[K]) => setD((x) => ({ ...x, [k]: v }));
   const prev = useMemo(() => depreciacion({ ...d, baja: undefined }), [d]);
+  // Solo trabajadores de la misma sede (Secocha no ve trabajadores de Arequipa)
+  const opcionesResp = useMemo(() => {
+    const nombres = trabajadores.filter((w) => w.activo !== false && (w.sede || "") === d.sede).map((w) => w.nombre);
+    if (resp && !nombres.some((x) => x.toUpperCase() === resp.toUpperCase())) nombres.unshift(resp);
+    return nombres;
+  }, [trabajadores, d.sede, resp]);
   const guardar = () => {
     let nuevo = "";
-    if (ejecutar(() => (nuevo = guardarActivo(d, id).id), id ? "Activo actualizado" : "Activo registrado")) {
+    const ok = ejecutar(() => {
+      nuevo = guardarActivo(d, id).id;
+      sincronizarResponsable(nuevo, resp, responsableInicial, trabajadores, d.sede, d.condicion);
+    }, id ? "Activo actualizado" : "Activo registrado");
+    if (ok) {
       onClose();
       onGuardado(nuevo);
     }
@@ -273,7 +334,15 @@ function FormActivo({ inicial, id, onClose, onGuardado }: { inicial: DatosActivo
         <Field label="N° de serie / IMEI / placa">
           <Input value={d.serie} onChange={(e) => set("serie", e.target.value)} />
         </Field>
-        <Field label="Ubicación (sede) *">
+        <Field label="Módulo *" hint="Comercial, Finanzas, Logística o Producción">
+          <Select
+            value={d.modulo ?? ""}
+            onChange={(e) => set("modulo", e.target.value)}
+            placeholder={id ? "Sin módulo (registro anterior)" : "Elija el módulo"}
+            options={MODULOS_ACTIVO.map((m) => ({ value: m.value, label: m.label }))}
+          />
+        </Field>
+        <Field label="Sede *">
           <Select value={d.sede} onChange={(e) => set("sede", e.target.value)} options={sedesFormulario().map((s) => ({ value: s, label: s }))} />
         </Field>
         <Field label="Área / lugar" hint="Ej. Oficina de Tesorería, Taller de soldadura">
@@ -281,6 +350,13 @@ function FormActivo({ inicial, id, onClose, onGuardado }: { inicial: DatosActivo
         </Field>
         <Field label="Estado">
           <Select value={d.estado} onChange={(e) => set("estado", e.target.value as DatosActivo["estado"])} options={ESTADOS_ACTIVO.filter((x) => x.id !== "BAJA").map((x) => ({ value: x.id, label: x.nombre }))} />
+        </Field>
+        <Field label="Responsable (trabajador)" hint="Trabajadores de la misma sede. Al guardar queda registrada la ficha de entrega." className="sm:col-span-2">
+          <Select
+            value={resp}
+            onChange={(e) => setResp(e.target.value)}
+            options={[{ value: "", label: "Sin asignar (en custodia de la empresa)" }, ...opcionesResp.map((n) => ({ value: n, label: n }))]}
+          />
         </Field>
 
         <p className="pt-2 text-xs font-bold uppercase tracking-wider text-plomo-500 sm:col-span-3">Compra</p>
@@ -405,7 +481,7 @@ function DetalleActivo({ a, puede, trabajadores, onClose, onEditar }: { a: Activ
         {dato("Categoría", nombreCategoria(a.categoria))}
         {dato("Marca / modelo", [a.marca, a.modelo].filter(Boolean).join(" "))}
         {dato("N° de serie", a.serie)}
-        {dato("Ubicación", [a.sede, a.area].filter(Boolean).join(" · "))}
+        {dato("Módulo · ubicación", [nombreModuloActivo(a.modulo), a.sede, a.area].filter(Boolean).join(" · "))}
         {dato("Responsable", a.responsable ? `${a.responsable}${a.responsableCargo ? ` · ${a.responsableCargo}` : ""}` : "Sin asignar")}
         {dato("Condición", a.condicion)}
         {dato("Compra", `${fechaPE(a.fechaCompra)}${a.proveedor ? ` · ${a.proveedor}` : ""}`)}

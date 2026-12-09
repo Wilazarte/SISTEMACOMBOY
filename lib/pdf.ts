@@ -23,7 +23,7 @@ import { COMPROBANTES } from "./comprobantes";
 import { imprimirPDF, mostrarPDF, registrarZonaFirma } from "./visorPdf";
 import { textoEquipo } from "./equipoDoc";
 import { montoEnLetras } from "./letras";
-import { cuadroDepreciacion, depreciacion, nombreCategoria, type Activo, type Depreciacion, type EntregaActivo } from "./activos";
+import { cuadroDepreciacion, depreciacion, nombreCategoria, nombreModuloActivo, type Activo, type Depreciacion, type EntregaActivo } from "./activos";
 
 type RGB = [number, number, number];
 // Plantilla corporativa COMBOY VID
@@ -2129,11 +2129,14 @@ export function pdfGuiaRemision(t: Traslado): void {
 // ACTIVOS DE LA EMPRESA (Finanzas › Contabilidad › Activos)
 // =====================================================================
 
-/** Ficha de entrega de un activo a su responsable (firman quien entrega y quien recibe, con huella). */
+/**
+ * Acta de entrega de un activo a su responsable (Williams 2026-12-09): cláusulas de cuidado y responsabilidad,
+ * firma de quien entrega y de quien recibe, con huella. El descuento por daño solo se aplica conforme a ley.
+ */
 export function pdfFichaEntregaActivo(a: Activo, e: EntregaActivo): void {
   guardar(
     construir({
-      titulo: "FICHA DE ENTREGA DE ACTIVO",
+      titulo: "ACTA DE ENTREGA DE ACTIVO",
       numero: e.numero,
       estado: e.devuelto ? `DEVUELTO ${fechaPE(e.devuelto)}` : "VIGENTE",
       datos: [
@@ -2146,7 +2149,7 @@ export function pdfFichaEntregaActivo(a: Activo, e: EntregaActivo): void {
         ["Responsable", e.responsable],
         ["DNI", e.dni || "-"],
         ["Cargo", e.cargo || "-"],
-        ["Ubicación", [e.sede, a.area].filter(Boolean).join(" · ")],
+        ["Módulo · ubicación", [nombreModuloActivo(a.modulo), e.sede, a.area].filter(Boolean).join(" · ")],
         ["Estado al entregar", e.condicion],
         ["Entregado por", e.entregadoPor],
       ],
@@ -2161,9 +2164,13 @@ export function pdfFichaEntregaActivo(a: Activo, e: EntregaActivo): void {
       ],
       notas: [
         ...(e.observaciones ? [`Observaciones: ${e.observaciones}`] : []),
-        "COMPROMISO DEL RESPONSABLE: recibo el bien descrito en buen estado y me comprometo a usarlo solo para labores de la empresa, " +
-          "cuidarlo, no prestarlo ni trasladarlo sin autorización, avisar de inmediato cualquier falla, pérdida o robo, y devolverlo con sus " +
-          "accesorios al término de mi labor o cuando la empresa lo solicite. La pérdida o daño por negligencia podrá ser descontado conforme a ley.",
+        "CLÁUSULAS DE CUIDADO Y RESPONSABILIDAD",
+        "1. Recepción: recibo el bien y sus accesorios descritos en esta acta en buen estado, salvo lo anotado en observaciones.",
+        "2. Cuidado y uso: me comprometo a usarlo solo para labores de la empresa, a cuidarlo, y a no prestarlo ni trasladarlo sin autorización escrita.",
+        "3. Aviso: informaré de inmediato cualquier falla, pérdida, robo o daño.",
+        "4. Responsabilidad: si el bien se daña, se pierde o se inutiliza por mi negligencia, imprudencia o uso indebido, respondo por su reparación o reposición. " +
+          "La empresa podrá descontar el costo de mis remuneraciones solo en la forma que permita la ley y con mi autorización escrita.",
+        "5. Devolución: devolveré el bien con sus accesorios al término de mis labores o cuando la empresa lo solicite. Mientras no lo devuelva, sigo responsable de su custodia.",
       ],
       qr: `${EMPRESA.ruc}|ACTIVO|${a.codigo}|${e.numero}|${e.dni || e.responsable}`,
       qrTexto: [`Activo ${a.codigo}`, `Ficha ${e.numero}`, `Responsable: ${e.responsable}`],
