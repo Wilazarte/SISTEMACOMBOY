@@ -43,8 +43,8 @@ export default async function EquipoDetalle({ params, searchParams }: { params: 
         subtitle={[equipo.codigo, equipo.marca, equipo.categoria].filter(Boolean).join(" · ")}
         actions={
           <>
-            <Button asChild variant="outline"><Link href={`/erp/equipos/${equipo.id}/ficha`} target="_blank"><Printer />Imprimir ficha</Link></Button>
-            <Button asChild variant="outline"><a href={`/erp/api/equipos/${equipo.id}/pdf`} target="_blank"><FileDown />PDF</a></Button>
+            <Button asChild variant="outline"><Link href={`/erp/equipos/${equipo.id}/ficha`}><Printer />Imprimir ficha</Link></Button>
+            <Button asChild variant="outline"><a href={`/erp/api/equipos/${equipo.id}/pdf`}><FileDown />PDF</a></Button>
             <EquipoForm equipo={equipo} trigger={<Button variant="secondary"><Pencil />Editar</Button>} />
             <Button asChild variant="whatsapp"><Link href={`/erp/whatsapp/ofertas?equipo=${equipo.id}`}><Send />Enviar oferta</Link></Button>
           </>

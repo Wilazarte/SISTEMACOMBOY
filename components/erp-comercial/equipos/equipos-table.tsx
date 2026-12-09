@@ -105,7 +105,7 @@ export function EquiposTable({ equipos }: { equipos: (Equipo & { cotizado: numbe
                   <TD>
                     <div className="flex justify-end gap-1">
                       <Button asChild size="icon" variant="ghost" title="Ver detalle"><Link href={`/erp/equipos/${e.id}`}><Eye /></Link></Button>
-                      <Button asChild size="icon" variant="ghost" title="Ficha PDF"><a href={`/erp/api/equipos/${e.id}/pdf`} target="_blank"><FileDown /></a></Button>
+                      <Button asChild size="icon" variant="ghost" title="Ficha PDF"><a href={`/erp/api/equipos/${e.id}/pdf`}><FileDown /></a></Button>
                       <Button asChild size="icon" variant="ghost" title="Enviar oferta por WhatsApp"><Link href={`/erp/whatsapp/ofertas?equipo=${e.id}`}><Send className="text-wa" /></Link></Button>
                       <EquipoForm equipo={e} trigger={<Button size="icon" variant="ghost" title="Editar"><Pencil /></Button>} />
                       <ConfirmDelete onConfirm={() => eliminar(e)} />
