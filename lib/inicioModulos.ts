@@ -95,7 +95,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "cotizaciones", label: "Cotizaciones de proveedores", grupo: "Proveedores y compras", destino: `${C}?tab=cotizaciones` },
     { slug: "ordenes-oc-os", label: "Órdenes de compra y servicio (la OC es la solicitud de pago)", grupo: "Proveedores y compras", destino: `${C}?tab=ordenes` },
     { slug: "solicitud-pago", label: "Estado de pago de mis OC (Finanzas)", grupo: "Proveedores y compras", destino: "/logistica/pagos-oc" },
-    { slug: "gastos-pagados", label: "Registrar gastos pagados (con cotización de origen)", grupo: "Proveedores y compras", destino: "/logistica/gastos-pagados" },
+    { slug: "gastos-pagados", label: "Registrar gastos pagados", grupo: "Proveedores y compras", destino: "/logistica/gastos-pagados" },
     { slug: "facturas-compra", label: "Facturas de compra", grupo: "Proveedores y compras", destino: `${C}?tab=facturas` },
     { slug: "solicitudes-productos", label: "Solicitudes de productos nuevos (de Comercial)", grupo: "Proveedores y compras", destino: "/logistica/solicitudes-productos" },
 

@@ -315,7 +315,6 @@ export function FormGasto({
   };
 
   const guardar = async () => {
-    if (exigeOrigen && !origenId) return toast("Elija la cotización de origen: el gasto de Logística debe registrar la cotización.", "error");
     setGuardando(true);
     let id = "";
     let dj: Factura | undefined;
@@ -672,7 +671,7 @@ export function FormGasto({
           <p className="text-sm font-semibold text-fg">Cotización del proveedor</p>
           {exigeOrigen && (
             <div className="mt-3 grid gap-4 md:grid-cols-3">
-              <Field label="Cotización de origen *" hint="Obligatoria: sin requerimiento, pero con cotización registrada">
+              <Field label="Cotización de origen (opcional)" hint="Si la elige, copia proveedor, RUC y N° de cotización">
                 <Select
                   value={origenId}
                   onChange={(e) => elegirOrigen(e.target.value)}
@@ -680,7 +679,7 @@ export function FormGasto({
                   options={cotizacionesOrigen!.map((c) => ({ value: c.id, label: `${c.numero} · ${c.proveedor} · ${soles(c.total)}` }))}
                 />
               </Field>
-              {cotizacionesOrigen!.length === 0 && <p className="text-sm text-amber-700 md:col-span-2">No hay cotizaciones registradas. Regístrelas primero en Logística › Cotizaciones.</p>}
+              {cotizacionesOrigen!.length === 0 && <p className="text-sm text-amber-700 md:col-span-2">No hay cotizaciones registradas en Logística. Puede registrar el gasto sin elegir una.</p>}
             </div>
           )}
           <div className="mt-3 grid gap-4 md:grid-cols-3">
