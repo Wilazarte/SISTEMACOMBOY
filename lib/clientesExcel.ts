@@ -59,6 +59,8 @@ export interface FilaClienteErronea {
   fila: number;
   nombre: string;
   error: string;
+  /** RUC de la fila cuando el error es que no está validado con SUNAT (para validarlo en lote). */
+  documento?: string;
 }
 
 export interface ResultadoClientes {
@@ -143,7 +145,8 @@ export function leerFilasClientes(filas: Record<string, unknown>[], existentes: 
     if (numDoc && vistos.has(numDoc)) errs.push(`el documento ${numDoc} se repite en el archivo`);
 
     if (errs.length || !tipo) {
-      errores.push({ fila: numero, nombre: razon || "(sin nombre)", error: errs.join("; ") || "dato no válido" });
+      const sinSunat = tipo === "RUC" && errs.some((e) => e.includes("no validado con SUNAT"));
+      errores.push({ fila: numero, nombre: razon || "(sin nombre)", error: errs.join("; ") || "dato no válido", documento: sinSunat ? numDoc : undefined });
       return;
     }
     vistos.add(numDoc);
