@@ -1,5 +1,6 @@
-import { PIN_ERP } from "./pin";
 "use client";
+
+import { PIN_ERP } from "./pin";
 
 // =====================================================================
 // VENTAS — flujo COMBOY VID:

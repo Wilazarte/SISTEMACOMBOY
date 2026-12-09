@@ -1,5 +1,6 @@
-import { PIN_ERP } from "./pin";
 "use client";
+
+import { PIN_ERP } from "./pin";
 
 // =====================================================================
 // Capa de datos (Supabase + Realtime). Toda la lógica de negocio pasa por
