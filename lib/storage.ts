@@ -1,5 +1,7 @@
 "use client";
 
+import { PIN_ERP } from "./pin";
+
 // =====================================================================
 // Capa de datos (Supabase + Realtime). Toda la lógica de negocio pasa por
 // aquí; las páginas solo usan useStore / get* / las acciones exportadas.
@@ -2703,7 +2705,7 @@ export async function importarAsistenciaReloj(
 }
 
 /** Contraseña para agregar días justificados (la base la vuelve a validar). */
-export const CLAVE_JUSTIFICAR = "012810";
+export const CLAVE_JUSTIFICAR = PIN_ERP;
 
 /**
  * Asistencia importada › agregar días JUSTIFICADOS (solo agrega, nunca quita). Cada día justificado

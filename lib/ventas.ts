@@ -1,5 +1,7 @@
 "use client";
 
+import { PIN_ERP } from "./pin";
+
 // =====================================================================
 // VENTAS — flujo COMBOY VID:
 // Nota de Pedido -> Aprobada -> Factura/Boleta -> Orden de Despacho (Almacén) -> Cobro
@@ -1757,7 +1759,7 @@ export function registrarCobro(
 // ---------------------------------------------------------------------
 
 /** PIN que pide Cuentas por cobrar para editar o eliminar un cobro (Williams 2026-11-16). */
-const PIN_EDITAR_COBRO = "012810";
+const PIN_EDITAR_COBRO = PIN_ERP;
 
 export type DatosCobroEditado = { monto: number; medio: CobroVenta["medio"]; cuenta: string; referencia: string; fecha: string; observacion?: string };
 
