@@ -3575,9 +3575,9 @@ export async function registrarGastoCompleto(
     }));
     // Mismo criterio que el gasto: precios con IGV incluido; la factura desglosa el IGV, boleta / recibo / DJ no
     const afecto = f.igv > 0;
-    const { subtotal, igv, total } = totalesLineas(items, afecto, true);
-    if (Math.abs(total - f.total) > 0.05)
-      throw new ErpError(`El total de la OC (${soles(total)}) no coincide con el importe del gasto (${soles(f.total)}). Revise cantidades y precios${afecto ? " (con IGV incluido)" : ""}.`);
+    // El total de la OC es el importe del comprobante (lo que se paga): si las líneas difieren por céntimos o redondeo,
+    // no se bloquea el registro. Las líneas quedan como se digitaron.
+    const { subtotal, igv, total } = desglosarIgv(f.total, afecto);
     const numero = formatear("OC", await siguiente("OC"));
     oc = {
       id: uid(),
