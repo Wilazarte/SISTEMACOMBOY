@@ -425,9 +425,14 @@ const COMPARTIDAS_SEDES = new Set<string>([KEYS.PROVEEDORES, KEYS.CLIENTES, KEYS
  */
 const VISIBLES_EN_CENTRAL = new Set<string>([KEYS.REQS_SECOCHA_AQP]);
 
+/**
+ * Williams 2026-12-09: Secocha NO ve datos de Arequipa (stock, clientes, proveedores, trabajadores…).
+ * La base compartida solo aplica al ERP central; en modo Secocha proveedores y clientes se filtran por sede.
+ */
 const filtraSede = (key: StoreKey): boolean => {
   const d = DESTINOS[key];
-  if (!vistaSede || d.forma !== "lista" || !TABLAS_POR_SEDE.has(d.tabla) || COMPARTIDAS_SEDES.has(key)) return false;
+  if (!vistaSede || d.forma !== "lista" || !TABLAS_POR_SEDE.has(d.tabla)) return false;
+  if (vistaSede.modo === "central" && COMPARTIDAS_SEDES.has(key)) return false;
   if (vistaSede.modo === "central" && VISIBLES_EN_CENTRAL.has(key)) return false;
   return !(vistaSede.modo === "central" && COMPARTIDAS_ALMACEN.has(key));
 };

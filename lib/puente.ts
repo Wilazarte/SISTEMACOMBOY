@@ -80,8 +80,8 @@ export const REGLAS: ReglaPuente[] = [
   { ...r("LOGISTICA", "LOGISTICA", "CONSULTA_PROVEEDOR", "Consulta de proveedor o precio de compra"), entreSedes: true },
 ];
 
-/** Reglas que puede usar el usuario: en Secocha solo las de Logística entre sedes. */
-export const reglasPara = (enSede: boolean): ReglaPuente[] => (enSede ? REGLAS.filter((x) => x.entreSedes) : REGLAS);
+/** Reglas que puede usar el usuario. Williams 2026-12-09: Secocha no recibe datos de Arequipa; entre sedes solo va el chat, así que en Secocha no hay reglas de puente. */
+export const reglasPara = (enSede: boolean): ReglaPuente[] => (enSede ? [] : REGLAS);
 
 /** Límites explícitos que se muestran en pantalla (lo que NO pasa por el puente). */
 export const LIMITES: string[] = [
@@ -90,7 +90,7 @@ export const LIMITES: string[] = [
   "Comercial ve el precio de compra con flete, pero no el proveedor, los pagos ni las cuentas de Finanzas.",
   "Cada usuario envía solo desde su módulo; Soporte puede enviar a nombre de cualquiera y ve todo. Gerencia solo mira.",
   "Una solicitud de pago a Finanzas exige el N° de la orden de compra: sin OC no hay pago.",
-  "Arequipa y Secocha tienen sus datos separados. Lo único que pasa de una sede a la otra es Logística Arequipa ↔ Logística Secocha.",
+  "Arequipa y Secocha tienen sus datos separados. Entre sedes solo se comunican por el chat, que queda registrado en Gestión documental.",
 ];
 
 export const destinosDe = (origen: ModuloPuente, enSede = false): ModuloPuente[] => [...new Set(reglasPara(enSede).filter((x) => x.origen === origen).map((x) => x.destino))];
