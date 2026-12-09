@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CheckSquare, FileSpreadsheet, KeyRound, Lock, Save } from "lucide-react";
 import { Button, Input, Modal, cn, toast } from "@/components/ui";
 import { CLAVE_JUSTIFICAR, justificarAsistencia, sumarDias } from "@/lib/storage";
+import { esSoporte, getSesion } from "@/lib/auth";
 import { HORA_TARDANZA, horasReales, limpiarHora } from "@/lib/asistencia";
 import { guardarExcel } from "@/lib/guardarArchivo";
 import type { DiaJustificado } from "@/lib/types";
@@ -88,6 +89,11 @@ export function AsistenciaDias({ periodo, trabajador, fechas, diasReloj, justifi
   const tardanzas = filas.filter((f) => f.tardanza).length;
 
   const desbloquear = () => {
+    // Williams 2026-12-09: el PIN solo lo usa SOPORTE para hacer cambios
+    if (!esSoporte(getSesion())) {
+      toast("Solo SOPORTE puede justificar días.", "error");
+      return;
+    }
     if (clave !== CLAVE_JUSTIFICAR) {
       toast("Contraseña de edición incorrecta.", "error");
       return;

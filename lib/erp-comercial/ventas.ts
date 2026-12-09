@@ -30,7 +30,8 @@ export async function convertirCotizacionEnVenta(cotizacionId: string) {
       include: { items: true },
     });
     for (const it of venta.items) {
-      await tx.equipo.update({ where: { id: it.equipoId }, data: { stock: { decrement: it.cantidad } } });
+      // Williams 2026-12-09: el stock de equipos lo lleva Almacén (equipos terminados por chasis, lib/equipos.ts).
+      // Ya no se descuenta el contador de Prisma (Equipo.stock), que nunca se reponía.
       if (it.intervaloMantenimientoMeses > 0) {
         // programa los proximos 4 mantenimientos
         for (let k = 1; k <= 4; k++) {
