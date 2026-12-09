@@ -788,7 +788,8 @@ export interface AsistenciaPeriodo {
 // (documentos JSON en la tabla public.ventas; despachos en public.almacen)
 // =====================================================================
 
-export type TipoDocCliente = "DNI" | "RUC" | "CE" | "PASAPORTE";
+/** CODIGO: cliente de Secocha sin RUC/DNI; el código lo designa el usuario y sirve de N° en cotización y NP. */
+export type TipoDocCliente = "DNI" | "RUC" | "CE" | "PASAPORTE" | "CODIGO";
 
 export interface Cliente {
   id: string;
@@ -812,6 +813,8 @@ export interface Cliente {
   tipoPrecio?: string;
   /** Sede que lo registró (solo informativo: la base es compartida). */
   sedeId?: string;
+  /** Secocha: nombre comercial que sale en cotización y nota de pedido aunque el cliente ya tenga RUC y razón social formal. */
+  nombreComercial?: string;
   // ---- Persona con DNI (RENIEC vía Decolecta): razonSocial guarda el nombre completo ----
   nombres?: string;
   apellidoPaterno?: string;

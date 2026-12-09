@@ -6,10 +6,10 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { Button, Field, Input, Select, cn } from "@/components/ui";
 import { VerificarDni } from "@/components/VerificarDni";
-import { MAX_DOCUMENTO, TIPOS_DOCUMENTO, avisoDniDuplicado, limpiarDocumento, nombreDesdeDni } from "@/lib/dni";
+import { MAX_DOCUMENTO, TIPOS_DOCUMENTO, avisoDniDuplicado, limpiarDocumento, nombreDesdeDni, type TipoDocumento } from "@/lib/dni";
 import { EstadoRuc } from "@/components/EstadoRuc";
 import { UNIDADES } from "@/lib/empresa";
-import { KEYS, cargarCondicionesPago, r2, soles, useStore } from "@/lib/storage";
+import { KEYS, cargarCondicionesPago, enSucursal, r2, soles, useStore } from "@/lib/storage";
 import { clasificacionesCliente, DETALLE_LUGAR, LARGO_DOC, LUGARES_ENTREGA, lugarConDireccion, calcularLinea, lineaVacia, totalesVenta, validarDocumento } from "@/lib/ventas";
 import { normalizarEquipo, sedeEquipo, type EquipoTerminado } from "@/lib/equipos";
 import type { ClasificacionCliente, Cliente, CondicionPago, DatosDespacho, LugarEntrega, LineaVenta, StockItem, TipoDocCliente } from "@/lib/types";
@@ -300,6 +300,10 @@ export function SelectorCliente({
   );
 }
 
+/** Número de documento al escribir: CODIGO admite letras, números y guion; el resto sigue las reglas de cada tipo. */
+const limpiarNumDoc = (tipo: TipoDocCliente, v: string): string =>
+  tipo === "CODIGO" ? v.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20) : limpiarDocumento(tipo as TipoDocumento, v);
+
 /** Formulario de cliente (completo o rápido). */
 export function FormCliente({
   form,
@@ -322,6 +326,11 @@ export function FormCliente({
     onChange({ ...x, razonSocial: [x.nombres, x.apellidoPaterno, x.apellidoMaterno].map((t) => (t ?? "").trim()).filter(Boolean).join(" ").toUpperCase() });
   };
   const clasificaciones = clasificacionesCliente(useStore<ClasificacionCliente[]>(KEYS.CLASIF_CLIENTES, []));
+  const enSecocha = enSucursal();
+  const opcionesTipoDoc: { value: string; label: string }[] = [
+    ...TIPOS_DOCUMENTO,
+    ...(enSecocha || form.tipoDoc === "CODIGO" ? [{ value: "CODIGO", label: "Sin RUC: código interno" }] : []),
+  ];
   // Un cliente con una clasificación que ya no está en la lista la conserva hasta que se cambie
   const opcionesClasif = form.clasificacion && !clasificaciones.includes(form.clasificacion) ? [...clasificaciones, form.clasificacion] : clasificaciones;
   return (
@@ -331,20 +340,22 @@ export function FormCliente({
           value={form.tipoDoc}
           onChange={(e) => {
             const tipoDoc = e.target.value as TipoDocCliente;
-            onChange({ ...form, tipoDoc, numDoc: limpiarDocumento(tipoDoc, form.numDoc), dniVerificadoAt: undefined });
+            // Secocha: un cliente con código (sin RUC) que pasa a RUC conserva su nombre comercial para cotización y NP
+            const nombreComercial = form.tipoDoc === "CODIGO" && tipoDoc === "RUC" ? form.nombreComercial || form.razonSocial : form.nombreComercial;
+            onChange({ ...form, tipoDoc, numDoc: limpiarNumDoc(tipoDoc, form.numDoc), nombreComercial, dniVerificadoAt: undefined });
           }}
-          options={TIPOS_DOCUMENTO}
+          options={opcionesTipoDoc}
         />
       </Field>
       <Field
         label="Número *"
-        hint={dupDni ?? errDoc ?? (form.tipoDoc === "RUC" ? "11 dígitos · se valida en SUNAT (obligatorio) y completa razón social y dirección" : form.tipoDoc === "DNI" ? "8 dígitos · pulse Verificar para traer nombres y apellidos de RENIEC" : LARGO_DOC[form.tipoDoc])}
+        hint={dupDni ?? errDoc ?? (form.tipoDoc === "RUC" ? "11 dígitos · se valida en SUNAT (obligatorio) y completa razón social y dirección" : form.tipoDoc === "DNI" ? "8 dígitos · pulse Verificar para traer nombres y apellidos de RENIEC" : form.tipoDoc === "CODIGO" ? "Código que usted designa; sale como N° en cotización y nota de pedido. Para comprobante, edítelo con RUC." : LARGO_DOC[form.tipoDoc])}
       >
         <Input
           value={form.numDoc}
           inputMode={form.tipoDoc === "RUC" || form.tipoDoc === "DNI" ? "numeric" : "text"}
-          maxLength={MAX_DOCUMENTO[form.tipoDoc]}
-          onChange={(e) => onChange({ ...form, numDoc: limpiarDocumento(form.tipoDoc, e.target.value), dniVerificadoAt: undefined })}
+          maxLength={form.tipoDoc === "CODIGO" ? 20 : MAX_DOCUMENTO[form.tipoDoc]}
+          onChange={(e) => onChange({ ...form, numDoc: limpiarNumDoc(form.tipoDoc, e.target.value), dniVerificadoAt: undefined })}
           className={cn(form.numDoc && (errDoc || dupDni ? "border-red-400" : "border-emerald-400"))}
         />
         {form.tipoDoc === "RUC" && (
@@ -372,7 +383,17 @@ export function FormCliente({
           />
         )}
       </Field>
-      {form.tipoDoc !== "RUC" && (
+      {form.tipoDoc === "CODIGO" && (
+        <Field label="Nombre comercial *" hint="Sale en cotización y nota de pedido">
+          <Input value={form.razonSocial} onChange={(e) => set("razonSocial", e.target.value.toUpperCase())} />
+        </Field>
+      )}
+      {form.tipoDoc === "RUC" && enSecocha && (
+        <Field label="Nombre comercial" hint="Opcional. Si lo llena, sale en cotización y nota de pedido en vez de la razón social">
+          <Input value={form.nombreComercial ?? ""} onChange={(e) => set("nombreComercial", e.target.value.toUpperCase())} />
+        </Field>
+      )}
+      {form.tipoDoc !== "RUC" && form.tipoDoc !== "CODIGO" && (
         <>
           <Field label="Nombres">
             <Input value={form.nombres ?? ""} onChange={(e) => setPersona({ nombres: e.target.value })} />

@@ -155,9 +155,16 @@ export function totalesVenta(items: LineaVenta[], conIgv: boolean, descuento: nu
 // Clientes
 // ---------------------------------------------------------------------
 
-export const LARGO_DOC: Record<TipoDocCliente, string> = LARGO_DOCUMENTO;
+export const LARGO_DOC: Record<TipoDocCliente, string> = { ...LARGO_DOCUMENTO, CODIGO: "3 a 20 letras o números (lo designa usted)" };
 
-export const validarDocumento = (tipo: TipoDocCliente, num: string): string | null => validarDocumentoPersona(tipo, num);
+/** Código de cliente sin RUC (solo Secocha): letras, números y guion. */
+const CODIGO_CLIENTE = /^[A-Z0-9-]{3,20}$/;
+
+export const validarDocumento = (tipo: TipoDocCliente, num: string): string | null =>
+  tipo === "CODIGO" ? (CODIGO_CLIENTE.test(num) ? null : "El código debe tener de 3 a 20 letras, números o guion.") : validarDocumentoPersona(tipo, num);
+
+/** Nombre que sale en cotización y nota de pedido: en Secocha el nombre comercial, si lo tiene. */
+export const nombreEnDocumento = (c: Cliente): string => (enSucursal() && c.nombreComercial?.trim() ? c.nombreComercial : c.razonSocial);
 
 export const clienteVacio = (): Cliente => ({
   id: "",
@@ -181,9 +188,10 @@ export function guardarCliente(data: Cliente): Cliente {
   const numDoc = data.numDoc.trim().toUpperCase();
   const err = validarDocumento(data.tipoDoc, numDoc);
   if (err) throw new ErpError(err);
+  if (data.tipoDoc === "CODIGO" && !enSucursal()) throw new ErpError("El cliente sin RUC (código) se registra en Secocha.");
   if (data.tipoDoc === "RUC") exigirRucSunat(numDoc, "del cliente");
   // Persona con DNI: nombres y apellidos por separado (de RENIEC o a mano) y el nombre completo en razonSocial
-  const persona = data.tipoDoc !== "RUC";
+  const persona = data.tipoDoc !== "RUC" && data.tipoDoc !== "CODIGO";
   const nombres = persona ? (data.nombres ?? "").trim().toUpperCase() : "";
   const apellidoPaterno = persona ? (data.apellidoPaterno ?? "").trim().toUpperCase() : "";
   const apellidoMaterno = persona ? (data.apellidoMaterno ?? "").trim().toUpperCase() : "";
@@ -206,6 +214,7 @@ export function guardarCliente(data: Cliente): Cliente {
     direccionFiscal: data.direccionFiscal.trim(),
     direccionesEntrega: data.direccionesEntrega.map((d) => d.trim()).filter(Boolean),
     email: data.email.trim(),
+    nombreComercial: (data.nombreComercial ?? "").trim().toUpperCase() || undefined,
     laborMinera: (data.laborMinera ?? "").trim().toUpperCase(),
     clasificacion: (data.clasificacion ?? "").trim().toUpperCase(),
     tipoPrecio: (data.tipoPrecio ?? "").trim() || undefined,
@@ -450,7 +459,7 @@ function armarNP(data: DatosNP): Omit<NotaPedido, "id" | "numero" | "vendedor" |
   return {
     ...data,
     preciosConIgv,
-    cliente: cliente.razonSocial,
+    cliente: nombreEnDocumento(cliente),
     clienteDoc: `${cliente.tipoDoc} ${cliente.numDoc}`,
     condPagoNombre: cond.nombre,
     ...plazo,
@@ -1073,6 +1082,7 @@ function armarComprobante(data: DatosComprobante, existente?: ComprobanteVenta):
   const cliente = getClientes().find((c) => c.id === data.clienteId);
   if (!cliente) throw new ErpError("Seleccione el cliente.");
   if (cliente.tipoDoc === "RUC") exigirRucSunat(cliente.numDoc, `de ${cliente.razonSocial}`);
+  if (cliente.tipoDoc === "CODIGO") throw new ErpError(`Para emitir comprobante edite a ${nombreEnDocumento(cliente)} e ingrese su RUC y razón social.`);
   if (data.tipo === "FACTURA" && cliente.tipoDoc !== "RUC") throw new ErpError("La factura requiere un cliente con RUC. Para DNI/CE emita boleta.");
   const cond = getCondicionesPago().find((c) => c.id === data.condPagoId);
   if (!cond) throw new ErpError("Seleccione la condición de pago.");
