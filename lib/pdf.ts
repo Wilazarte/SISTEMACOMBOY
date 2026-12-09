@@ -17,7 +17,7 @@ import { toast } from "@/components/ui";
 import type { Adelanto } from "./adelantos";
 import type { HistorialDetalle, HistorialPlanilla } from "./historial";
 import type { ConcesionContratista, LugarEntrega, OrdenMantenimiento } from "./types";
-import type { ComprobanteVenta, Cotizacion, Factura, Guia, GuiaRemision, LineaVenta, NotaPedido, OrdenCompra, OrdenDespacho, OrdenServicio, Requerimiento } from "./types";
+import type { ComprobanteVenta, Cotizacion, CotizacionVenta, Factura, Guia, GuiaRemision, LineaVenta, NotaPedido, OrdenCompra, OrdenDespacho, OrdenServicio, Requerimiento } from "./types";
 import type { Traslado, VentaSucursal } from "./sucursal-modelos";
 import { COMPROBANTES } from "./comprobantes";
 import { imprimirPDF, mostrarPDF, registrarZonaFirma } from "./visorPdf";
@@ -1181,6 +1181,23 @@ const tipoDocSunat = (doc: string) => (doc.startsWith("RUC") ? "6" : doc.startsW
 
 export function pdfNotaPedido(n: NotaPedido): void {
   guardar(construir(bloqueNotaPedido(n)), codigoDesdeNumero("NP", n.numero, n.fecha));
+}
+
+/**
+ * Cotización de Secocha (COT-SEC): mismo diseño que la nota de pedido, con título COTIZACIÓN y sin QR de pago.
+ * Pasa por mostrarPDF (vista previa con Ver, Imprimir, Descargar y WhatsApp).
+ */
+export function pdfCotizacionSec(c: CotizacionVenta, whatsapp?: { numero?: string; texto?: string }): void {
+  const b = bloqueNotaPedido(c as NotaPedido);
+  const bloque: Bloque = {
+    ...b,
+    titulo: "COTIZACIÓN",
+    numero: c.numero,
+    datos: b.datos.map(([k, v]) => (k === "N° NP" ? (["N° cotización", v] as [string, string]) : ([k, v] as [string, string]))),
+    qr: undefined,
+    qrTexto: undefined,
+  };
+  mostrarPDF(construir(bloque), c.numero, whatsapp ?? { texto: `Cotización ${c.numero} - COMBOY VID` });
 }
 
 function bloqueNotaPedido(n: NotaPedido): Bloque {
