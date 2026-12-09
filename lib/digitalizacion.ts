@@ -15,9 +15,3 @@ export const ADELANTOS_DESDE = "2026-12-01";
 
 /** true si el adelanto (fecha YYYY-MM-DD) sí mueve caja. */
 export const adelantoMueveCaja = (fecha?: string | null): boolean => !!fecha && fecha.slice(0, 10) >= ADELANTOS_DESDE;
-
-/** La fecha de pago no puede ser anterior a la fecha de emisión del documento. Devuelve el error o null. */
-export function errorFechaPago(fechaEmision: string, fechaPago: string): string | null {
-  if (!fechaPago || !fechaEmision) return null;
-  return fechaPago.slice(0, 10) < fechaEmision.slice(0, 10) ? `La fecha de pago (${fechaPago}) no puede ser anterior a la fecha de emisión (${fechaEmision}).` : null;
-}
