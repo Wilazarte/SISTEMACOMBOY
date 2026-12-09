@@ -2,15 +2,16 @@
 
 import { FiltrosPlegables } from "@/components/ui/BotonFiltros";
 import { useState } from "react";
-import { Download, Pencil, Plus, Tags, Trash2, Upload } from "lucide-react";
+import { Download, FileDown, Pencil, Plus, Tags, Trash2, Upload } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, cn, ejecutar, toast } from "@/components/ui";
 import { KEYS, puede, soles, useRol, useStore } from "@/lib/storage";
 import { getSesion } from "@/lib/auth";
 import { puedeGestionarClientes } from "@/lib/proveedores";
-import { MEDIOS_PAGO, TIPOS_CONDICION, clasificacionesCliente, guardarClasificaciones, clienteVacio, eliminarCliente, eliminarCondicion, guardarCliente, guardarCondicion, importarClientes, saldoCliente } from "@/lib/ventas";
+import { MEDIOS_PAGO, TIPOS_CONDICION, clasificacionesCliente, guardarClasificaciones, clienteVacio, eliminarCliente, eliminarCondicion, guardarCliente, guardarCondicion, saldoCliente } from "@/lib/ventas";
 import type { ClasificacionCliente, Cliente, CondicionPago } from "@/lib/types";
 import { FormCliente, useVentas } from "./comun";
 import { guardarExcel } from "@/lib/guardarArchivo";
+import { ImportarClientes, descargarPlantillaClientes } from "@/components/ventas/ImportarClientes";
 
 // =====================================================================
 // CONFIGURACIÓN · CONDICIONES DE PAGO (tabla public.condiciones_pago)
@@ -186,27 +187,13 @@ export function Clientes({ logistica = false }: { logistica?: boolean }) {
     await guardarExcel(libro, "base-clientes.xlsx");
   };
 
-  const importar = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const XLSX = await import("xlsx");
-      const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
-      const filas = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: false });
-      const r = importarClientes(filas);
-      toast(`Clientes: ${r.creados} nuevo(s), ${r.actualizados} actualizado(s)${r.errores.length ? ` · ${r.errores.length} con error` : ""}`, r.errores.length && !r.creados && !r.actualizados ? "error" : "ok");
-      if (r.errores.length) console.warn("Errores de importación de clientes:", r.errores);
-    } catch {
-      toast("No se pudo leer el Excel de clientes.", "error");
-    }
-  };
+  const [importarAbierto, setImportarAbierto] = useState(false);
 
   return (
     <Card>
       <CardHeader
         title={logistica ? "Base de clientes" : "Clientes"}
-        subtitle="Base única para Arequipa y Secocha. Columnas para importar: Tipo Doc, Numero, Razon Social, Labor Minera, Clasificacion, Direccion, Telefono, Email, Contacto, Linea Credito."
+        subtitle="Base única para Arequipa y Secocha. Importe con la plantilla Excel: no se borra ni cambia lo ya registrado, y los documentos repetidos o RUC sin validar SUNAT no se importan."
         action={
           <div className="flex flex-wrap gap-2">
             <FiltrosPlegables activos={q ? 1 : 0}>
@@ -228,10 +215,12 @@ export function Clientes({ logistica = false }: { logistica?: boolean }) {
                 <Button variant="secondary" onClick={() => setEditarClasif(clasificaciones.join("\n"))}>
                   <Tags size={16} /> Clasificaciones
                 </Button>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-plomo-200 bg-surface px-4 py-2 text-sm font-medium text-slate-700 hover:bg-plomo-50">
+                <Button variant="secondary" onClick={() => void descargarPlantillaClientes()}>
+                  <FileDown size={16} /> Plantilla
+                </Button>
+                <Button variant="secondary" onClick={() => setImportarAbierto(true)}>
                   <Upload size={16} /> Importar Excel
-                  <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importar} />
-                </label>
+                </Button>
                 <Button variant="warning" onClick={() => setForm(clienteVacio())}>
                   <Plus size={16} /> Nuevo cliente
                 </Button>
@@ -337,6 +326,7 @@ export function Clientes({ logistica = false }: { logistica?: boolean }) {
           </form>
         )}
       </Modal>
+      <ImportarClientes open={importarAbierto} onClose={() => setImportarAbierto(false)} />
     </Card>
   );
 }
