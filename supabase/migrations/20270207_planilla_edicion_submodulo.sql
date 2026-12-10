@@ -1,5 +1,5 @@
 -- =====================================================================
--- 20270206 · Planilla: editar según Soporte › Usuarios y accesos (Williams 2026-12-10)
+-- 20270207 · Planilla: editar según Soporte › Usuarios y accesos (Williams 2026-12-10)
 --
 -- Regla: lo que decide Soporte por submódulo (Edición / Solo lectura / Ninguno) es la única restricción.
 -- Antes, planilla_escribir y planilla_conceptos leían solo el rol principal (mi_rol()): un usuario con
