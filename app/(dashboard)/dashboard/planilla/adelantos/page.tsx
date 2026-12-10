@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, HandCoins, Lock, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, Select, Textarea, cn, ejecutarAsync } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
+import { puedeEditarModulo } from "@/lib/permisos";
 import { SelectorCaja } from "@/components/SelectorCaja";
 import { CAJA_POR_DEFECTO } from "@/lib/cajas";
 import { ESTADOS_ADELANTO, ESTADOS_EDITABLES, MEDIOS_PAGO, crearAdelanto, editarAdelanto, eliminarAdelanto, listarAdelantos, type Adelanto, type DatosAdelanto, type EstadoAdelanto } from "@/lib/adelantos";
@@ -18,7 +19,7 @@ const vacio = (): DatosAdelanto => ({ trabajador_nombre: "", dni: "", fecha: hoy
 /** Planilla › Adelantos: formulario arriba (registrar / editar) y tabla abajo. */
 export default function AdelantosPage() {
   const sesion = getSesion();
-  const puedeEditar = !sesion?.soloLectura && ["creador", "planilla", "tesoreria", "admin"].includes(sesion?.rol ?? "");
+  const puedeEditar = puedeEditarModulo(sesion, "finanzas");
   const trabajadores = useTrabajadores();
   const [lista, setLista] = useState<Adelanto[]>([]);
   const [cargando, setCargando] = useState(true);
