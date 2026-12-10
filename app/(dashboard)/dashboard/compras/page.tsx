@@ -102,7 +102,7 @@ import {
 import { ALMACENES, ALMACEN_DEFECTO, SEDES, UNIDADES } from "@/lib/empresa";
 import { pdfCotizacion, pdfFactura, pdfOrdenCompra, pdfRequerimiento } from "@/lib/pdf";
 import { asientoOrdenCompra, reasentarOrdenCompra } from "@/lib/contable";
-import { getSesion, puedeVer } from "@/lib/auth";
+import { esSoporte, getSesion, puedeVer } from "@/lib/auth";
 import { perfilPlanta } from "@/lib/permisosPlanta";
 import { rolesDe } from "@/lib/permisos";
 import { usePuedeEn } from "@/components/compras/usePuedeEn";
@@ -694,6 +694,7 @@ function RegistrarCompra({
   // Edición: el mismo formulario de "Registrar compra" con los datos de la compra
   const [editando, setEditando] = useState<Compra | null>(null);
   const [borrar, setBorrar] = useState<Compra | null>(null);
+  const [pinBorrar, setPinBorrar] = useState("");
   const [editGasto, setEditGasto] = useState<Factura | null>(null);
   const [verCompra, setVerCompra] = useState<Compra | null>(null);
   const editarEnFormulario = (c: Compra) => {
@@ -1076,8 +1077,8 @@ function RegistrarCompra({
                       <Pencil size={15} />
                     </Button>
                   </span>
-                  <span className="tip" data-tip={p.ok ? "Eliminar" : p.motivo}>
-                    <Button size="sm" variant="ghost" disabled={!p.ok} onClick={() => setBorrar(c)} aria-label="Eliminar">
+                  <span className="tip" data-tip={esSoporte(sesion) ? "Eliminar (SOPORTE, con PIN)" : "Solo SOPORTE puede eliminar"}>
+                    <Button size="sm" variant="ghost" disabled={!esSoporte(sesion)} onClick={() => setBorrar(c)} aria-label="Eliminar">
                       <Trash2 size={15} className="text-red-600" />
                     </Button>
                   </span>
@@ -1158,6 +1159,9 @@ function RegistrarCompra({
             Se elimina la compra y se <b>saca del almacén {borrar?.sede}</b> lo que ingresó ({borrar?.items.length} producto(s)), como AJUSTE en el kardex. Si esos productos ya se usaron, no se podrá eliminar.
           </span>
         </div>
+        <Field label="PIN de validación (SOPORTE) *" className="mt-4">
+          <Input type="password" value={pinBorrar} onChange={(e) => setPinBorrar(e.target.value)} />
+        </Field>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setBorrar(null)}>
             Cancelar
@@ -1165,7 +1169,8 @@ function RegistrarCompra({
           <Button
             variant="danger"
             onClick={() => {
-              if (borrar && ejecutar(() => eliminarCompra(borrar.id, rol), `${borrar.numero} eliminada · stock ajustado`)) {
+              if (borrar && ejecutar(() => eliminarCompra(borrar.id, rol, pinBorrar), `${borrar.numero} eliminada · stock ajustado`)) {
+                setPinBorrar("");
                 if (editando?.id === borrar.id) cancelarEdicion();
                 setBorrar(null);
               }

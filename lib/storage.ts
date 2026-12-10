@@ -9,7 +9,7 @@ import { PIN_ERP } from "./pin";
 
 import { useEffect, useMemo, useState } from "react";
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/supabase-js";
-import { getSesion, rolNegocio } from "./auth";
+import { esSoporte, getSesion, rolNegocio } from "./auth";
 import { rolesDe } from "./permisos";
 import { createClient } from "./supabase/client";
 import { errorCaja, nombreCaja } from "./cajas";
@@ -4205,8 +4205,14 @@ function textoPagoCompra(c: Pick<Compra, "caja" | "pago">): string {
   return `PENDIENTE (${p.formaPago === "CREDITO" ? "crédito" : "contado"}, vence ${fechaPE(p.fechaVencimiento)}) · cuenta ${c.caja}`;
 }
 
-/** Elimina una compra registrada y saca del almacén lo que ingresó (AJUSTE en el kardex). */
-export function eliminarCompra(id: string, rol: Rol): void {
+/**
+ * Elimina una compra registrada y saca del almacén lo que ingresó (AJUSTE en el kardex).
+ * Williams 2026-12-10: solo SOPORTE, con la clave PIN_ERP (012810).
+ */
+export function eliminarCompra(id: string, rol: Rol, pin: string): void {
+  const sesion = getSesion();
+  if (!esSoporte(sesion)) throw new ErpError("Solo SOPORTE puede eliminar compras.");
+  if (pin.trim() !== PIN_ERP) throw new ErpError("PIN de validación incorrecto.");
   const c = getCompras().find((x) => x.id === id);
   if (!c) throw new ErpError("Compra no encontrada.");
   descontarStock(c.sede, c.items, { tipo: "AJUSTE", documento: `Anulación ${c.numero}`, motivo: `Compra eliminada por ${usuarioActual()} (${rol})` });
