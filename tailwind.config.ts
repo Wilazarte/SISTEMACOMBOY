@@ -11,19 +11,21 @@ const t = (nombre: string) => `color-mix(in srgb, var(--${nombre}) calc(<alpha-v
 // ERP Comercial (app/(erp)/erp): tokens shadcn en canales RGB (tema Pizarra). Las variables solo existen dentro de .erp-comercial
 // (app/(erp)/erp/erp-comercial.css), así que no cambian nada en el resto del sistema.
 const h = (nombre: string) => `rgb(var(--${nombre}) / <alpha-value>)`;
+// Superficies, texto y bordes siguen el tema elegido (variables de app/themes.css); los botones son pastel fijos
+// en todos los temas (Williams 2026-12-07), por eso primary/secondary/accent/destructive siguen en canales RGB.
 const erpColores = {
-  border: h("border"),
-  input: h("input"),
-  ring: h("ring"),
-  background: h("background"),
-  foreground: h("foreground"),
+  border: t("border"),
+  input: t("input-border"),
+  ring: t("secundario"),
+  background: t("bg"),
+  foreground: t("text"),
   primary: { DEFAULT: h("primary"), foreground: h("primary-foreground") },
   secondary: { DEFAULT: h("secondary"), foreground: h("secondary-foreground") },
   destructive: { DEFAULT: h("destructive"), foreground: h("destructive-foreground") },
-  muted: { DEFAULT: h("muted"), foreground: h("muted-foreground") },
+  muted: { DEFAULT: t("soft"), foreground: t("text-muted") },
   accent: { DEFAULT: h("accent"), foreground: h("accent-foreground") },
-  card: { DEFAULT: h("card"), foreground: h("card-foreground") },
-  popover: { DEFAULT: h("popover"), foreground: h("popover-foreground") },
+  card: { DEFAULT: t("card-bg"), foreground: t("text") },
+  popover: { DEFAULT: t("card-bg"), foreground: t("text") },
   wa: { DEFAULT: "#25D366", dark: "#128C7E", bubble: "#005c4b", panel: "#111b21", chat: "#0b141a", in: "#202c33" },
 };
 

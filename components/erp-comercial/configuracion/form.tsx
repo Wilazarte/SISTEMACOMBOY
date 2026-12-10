@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/erp-comercial/ui/button";
+import { Input } from "@/components/erp-comercial/ui/input";
 
 const CAMPOS_NUMERICOS: { clave: string; label: string }[] = [
   { clave: "diasSinContactoProspecto", label: "Días sin contacto para alertar en el pipeline" },
@@ -30,15 +32,15 @@ export function ConfiguracionForm({ inicial }: { inicial: Record<string, string>
   }
 
   return (
-    <div className="max-w-2xl space-y-4 rounded-md border border-[#B8C0C2] bg-white p-5">
+    <div className="max-w-2xl space-y-4 rounded-md border bg-card p-5 text-foreground">
       {CAMPOS_NUMERICOS.map((c) => (
         <label key={c.clave} className="block text-sm">
-          <span className="mb-1 block text-[#4A5C6A]">{c.label}</span>
-          <input
+          <span className="mb-1 block text-muted-foreground">{c.label}</span>
+          <Input
             type="number"
             min={0}
             max={365}
-            className="w-32 rounded-md border border-[#B8C0C2] px-2 py-1"
+            className="w-32"
             value={valores[c.clave] ?? ""}
             onChange={(e) => setValores({ ...valores, [c.clave]: e.target.value })}
           />
@@ -48,15 +50,16 @@ export function ConfiguracionForm({ inicial }: { inicial: Record<string, string>
         <label key={c.clave} className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
+            className="h-4 w-4 accent-[#5D6B6B]"
             checked={valores[c.clave] === "true"}
             onChange={(e) => setValores({ ...valores, [c.clave]: e.target.checked ? "true" : "false" })}
           />
           {c.label}
         </label>
       ))}
-      <button onClick={guardar} disabled={guardando} className="rounded-md bg-[#5D6B6B] px-4 py-2 text-sm text-white disabled:opacity-60">
+      <Button onClick={guardar} disabled={guardando}>
         {guardando ? "Guardando…" : "Guardar"}
-      </button>
+      </Button>
     </div>
   );
 }
