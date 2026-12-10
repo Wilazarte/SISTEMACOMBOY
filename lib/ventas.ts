@@ -36,7 +36,7 @@ import type { CotizacionVenta } from "./types";
 import { exigirRucSunat } from "./ruc";
 import { LARGO_DOCUMENTO, validarDocumentoPersona } from "./dni";
 import { esSoporte, getSesion } from "./auth";
-import { disponibleEquipo, equipoDeLinea, marcarEquiposVendidos, sedeEquipo } from "./equipos";
+import { disponibleEquipo, equipoDeLinea, liberarEquiposVendidos, marcarEquiposVendidos, sedeEquipo } from "./equipos";
 import { getDerivaciones, getReqsSuc, getSucursal, marcarAceptadoVentas, type ProductoTraslado, type Traslado } from "./sucursal";
 import { asientoAjusteVenta, asientoDe, asientoNotaPedido, eliminarAsientosDiario, esAsientoContable, revertirAsiento, revertirAsientoId } from "./contable";
 import type {
@@ -1375,6 +1375,62 @@ export function anularComprobante(id: string, motivo: string, rol: Rol, opciones
       actualizarNP(npId, (n) => ({ ...n, estado: "APROBADA", comprobanteId: undefined, historial: [...n.historial, nuevoEvento(rol, "Comprobante anulado", c.numero)] }));
 }
 
+/** Devuelve al almacén lo que salió con los despachos de una orden (AJUSTE en kardex). */
+function devolverDespachos(od: OrdenDespacho, documento: string): void {
+  for (const m of od.despachos) {
+    const items = m.lineas.flatMap((l) => {
+      const li = od.items.find((x) => x.id === l.lineaId);
+      return li && li.productoNombre && l.cantidad > 0 ? [{ nombre: li.productoNombre, unidad: li.unidad, cantidad: l.cantidad }] : [];
+    });
+    if (items.length) devolverStock(m.sede, items, { tipo: "AJUSTE", documento, motivo: "Reversa por documento eliminado (SOPORTE)" });
+  }
+}
+
+/**
+ * SOPORTE + PIN (Williams 2026-12-10): elimina una nota de pedido que ya no tiene comprobante.
+ * Revierte: cobros de la NP (con sus asientos), stock de su orden de despacho y el stock que se
+ * descontó al aprobarla (Secocha), asientos de la NP, y los equipos vendidos con ella (vuelven a DISPONIBLE).
+ */
+export function eliminarNPSoporte(npId: string, pin: string, rol: Rol): void {
+  const usuario = exigirSoporteYPin(pin);
+  const np = getNotasPedido().find((n) => n.id === npId);
+  if (!np) throw new ErpError("Nota de pedido no encontrada.");
+  if (np.comprobanteId && getComprobantes().some((c) => c.id === np.comprobanteId))
+    throw new ErpError(`La ${np.numero} ya tiene comprobante: elimine primero el comprobante.`);
+
+  // 1) cobros de la NP: se quitan (sus asientos salen de los libros abajo)
+  escribir(KEYS.COBROS, getCobros().filter((x) => x.npId !== np.id));
+
+  // 2) orden de despacho de la NP: el stock despachado vuelve al almacén
+  const od = getDespachos().find((o) => o.npId === np.id);
+  if (od) {
+    devolverDespachos(od, `${od.numero} · ${np.numero} eliminado`);
+    escribir(KEYS.DESPACHOS, getDespachos().filter((o) => o.id !== od.id));
+  }
+
+  // 3) stock descontado al aprobar la NP (Secocha): vuelve a la sede de la NP
+  const aprobadaConStock = np.historial.some((h) => h.accion === "Aprobada" && (h.detalle ?? "").includes("Stock descontado"));
+  const vista = getVistaSede();
+  const sedeNP = (np as { sedeId?: string }).sedeId ?? (vista?.modo === "sucursal" ? vista.propia : "");
+  if (aprobadaConStock && sedeNP) {
+    const salidas = np.items
+      .filter((it) => it.productoNombre && !equipoDeLinea(it))
+      .map((it) => ({ nombre: it.productoNombre, unidad: it.unidad, cantidad: it.cantidad }));
+    if (salidas.length) devolverStock(sedeNP, salidas, { tipo: "AJUSTE", documento: `${np.numero} eliminada`, motivo: "Reversa por NP eliminada (SOPORTE)" });
+  }
+
+  // 4) asientos: la NP y sus cobros salen de los libros
+  escribir(KEYS.ASIENTOS, getAsientos().filter((a) => a.comprobanteId !== np.id));
+  const asientoNP = asientoDe("NP", np.id);
+  if (asientoNP) eliminarAsientosDiario([asientoNP.id]);
+
+  // 5) equipos vendidos con esta NP vuelven a DISPONIBLE
+  liberarEquiposVendidos(np.numero, usuario);
+
+  // 6) se quita la NP
+  escribir(KEYS.NOTAS_PEDIDO, getNotasPedido().filter((n) => n.id !== np.id));
+}
+
 /**
  * SOPORTE + PIN (Williams 2026-12-10): elimina un comprobante y revierte lo que generó.
  * - cobros del comprobante: se quitan y se revierte su asiento;
@@ -1397,13 +1453,7 @@ export function eliminarComprobanteSoporte(id: string, pin: string, rol: Rol): v
   // 2) despachos de la orden: el stock vuelve al almacén
   const od = c.odId ? getDespachos().find((o) => o.id === c.odId) : undefined;
   if (od) {
-    for (const m of od.despachos) {
-      const items = m.lineas.flatMap((l) => {
-        const li = od.items.find((x) => x.id === l.lineaId);
-        return li && li.productoNombre && l.cantidad > 0 ? [{ nombre: li.productoNombre, unidad: li.unidad, cantidad: l.cantidad }] : [];
-      });
-      if (items.length) devolverStock(m.sede, items, { tipo: "AJUSTE", documento: `${od.numero} · ${c.numero} eliminado`, motivo: "Reversa por comprobante eliminado (SOPORTE)" });
-    }
+    devolverDespachos(od, `${od.numero} · ${c.numero} eliminado`);
     const ahora = new Date().toISOString();
     if (od.npId) {
       // La orden pertenece a la NP: queda pendiente, sin despachos

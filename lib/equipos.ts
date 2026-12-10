@@ -131,6 +131,22 @@ export function marcarEquiposVendidos(chasis: string[], od: string, cliente: str
   vendidos.forEach((e) => registrarMovimiento({ tipo: "SALIDA", chasis: e.codigo_chasis, equipo_id: e.id, cantidad: 1, de_sede: deSede, a_cliente: cliente, od, usuario }));
 }
 
+/** Devuelve a DISPONIBLE los equipos vendidos bajo un documento eliminado (SOPORTE, Williams 2026-12-10). */
+export function liberarEquiposVendidos(documento: string, usuario: string): number {
+  const lista = getEquipos();
+  const libres = lista.filter((e) => e.estado === "VENDIDO" && e.vendido_od === documento);
+  if (!libres.length) return 0;
+  const ahora = new Date().toISOString();
+  escribir(
+    KEYS.EQUIPOS,
+    lista.map((e) =>
+      libres.some((x) => x.id === e.id) ? { ...e, estado: "DISPONIBLE" as const, vendido_od: undefined, fecha_venta: undefined, fecha_salida: undefined, cliente: undefined, actualizado: ahora } : e
+    )
+  );
+  libres.forEach((e) => registrarMovimiento({ tipo: "INGRESO", chasis: e.codigo_chasis, equipo_id: e.id, cantidad: 1, a_sede: sedeEquipo(e), od: documento, usuario }));
+  return libres.length;
+}
+
 /** Transferir un equipo DISPONIBLE a otra sede (botón "Transferir desde…"). */
 export function transferirEquipo(codigoChasis: string, aSede: string, usuario: string, od?: string): EquipoTerminado {
   const e = getEquipos().find((x) => norm(x.codigo_chasis) === norm(codigoChasis) && x.estado === "DISPONIBLE");
