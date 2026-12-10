@@ -10,6 +10,7 @@ import { PIN_ERP } from "./pin";
 import { useEffect, useMemo, useState } from "react";
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { getSesion, rolNegocio } from "./auth";
+import { rolesDe } from "./permisos";
 import { createClient } from "./supabase/client";
 import { errorCaja, nombreCaja } from "./cajas";
 import type {
@@ -4318,7 +4319,7 @@ async function reservarNumeroOS(): Promise<string> {
   if (error) {
     if (error.code === "42501") throw new ErpError(error.message);
     if (error.code === "PGRST202" || /could not find the function/i.test(error.message))
-      throw new ErpError("Falta la numeración de Órdenes de Servicio en Supabase: ejecute supabase/migrations/20261030_orden_servicio.sql.");
+      throw new ErpError("Falta la numeración de Órdenes de Servicio en Supabase: ejecute supabase/migrations/20261030_orden_servicio.sql y 20270205_orden_servicio_logistica.sql.");
     throw new ErpError(`No se pudo obtener el número de la OS: ${error.message}`);
   }
   const anio = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric" }).format(new Date()));
@@ -4338,9 +4339,18 @@ export function totalesOS(items: Pick<ItemServicio, "cantidad" | "precioUnit">[]
   return totalesLineas(items, conIgv, true);
 }
 
-/** Emite la OS (Tesorería / Creador). El adjunto es opcional y va a Storage (tesoreria/ordenes_servicio/…). */
+/**
+ * Quién emite OC y OS (Williams 2026-12-10): quien tenga oc.crear (Tesorería / Creador) o cualquier usuario
+ * con Logística que no esté en solo lectura. Mismo criterio que la OC (PR #195). No hay otro límite.
+ */
+export function puedeEmitirCompras(rol: Rol): boolean {
+  const s = getSesion();
+  return puede(rol, "oc.crear") || (!!s && !s.soloLectura && rolesDe(s).includes("logistica"));
+}
+
+/** Emite la OS (Logística, Tesorería o Creador). El adjunto es opcional y va a Storage (tesoreria/ordenes_servicio/…). */
 export async function emitirOrdenServicio(data: DatosOrdenServicio, adjunto: File | null, rol: Rol): Promise<OrdenServicio> {
-  if (!puede(rol, "oc.crear")) throw new ErpError("Solo Tesorería puede emitir órdenes de servicio.");
+  if (!puedeEmitirCompras(rol)) throw new ErpError("Su usuario no puede emitir órdenes de servicio (solo Logística, Tesorería o Creador).");
   if (!data.proveedor.trim()) throw new ErpError("Ingrese el proveedor.");
   const errDoc = errorDocProveedor(data.proveedor, data.ruc);
   if (errDoc) throw new ErpError(errDoc);
@@ -4439,12 +4449,12 @@ export function aprobarOrdenServicio(id: string, rol: Rol): OrdenServicio {
   });
 }
 
-/** Anula la OS: Gerencia siempre; Tesorería solo mientras está PENDIENTE. */
+/** Anula la OS: Gerencia siempre; quien la emite (Logística / Tesorería) solo mientras está PENDIENTE. */
 export function anularOrdenServicio(id: string, motivo: string, rol: Rol): OrdenServicio {
   if (!motivo.trim()) throw new ErpError("Indique el motivo de la anulación.");
   return actualizarOS(id, (o) => {
     if (o.estado === "ANULADA") throw new ErpError(`La ${o.numero} ya está anulada.`);
-    if (!puede(rol, "dj.aprobar") && !(puede(rol, "oc.crear") && o.estado === "PENDIENTE"))
+    if (!puede(rol, "dj.aprobar") && !(puedeEmitirCompras(rol) && o.estado === "PENDIENTE"))
       throw new ErpError("Solo Gerencia puede anular una orden de servicio aprobada.");
     return { ...o, estado: "ANULADA", motivoAnulacion: motivo.trim(), historial: [...o.historial, evento(rol, "Orden de servicio anulada", motivo.trim())] };
   });
