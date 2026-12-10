@@ -3,13 +3,13 @@
 import { FiltrosPlegables } from "@/components/ui/BotonFiltros";
 import { ListaDocs, type FilaDoc } from "@/components/ui/ListaDocs";
 import { useState } from "react";
-import { Ban, Banknote, Calculator, CalendarClock, Check, Copy, FileCheck2, FileText, Pencil, Plus, Receipt, Truck } from "lucide-react";
+import { Ban, Banknote, Calculator, CalendarClock, Check, Copy, FileCheck2, FileText, Pencil, Plus, Receipt, Trash2, Truck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Textarea, ejecutar, ejecutarAsync } from "@/components/ui";
-import { getSesion } from "@/lib/auth";
+import { esSoporte, getSesion } from "@/lib/auth";
 import { pdfCotizacionSec, pdfNotaPedido } from "@/lib/pdf";
 import { codigoDesdeNumero } from "@/lib/utils/codigos";
 import { KEYS, enSucursal, fechaPE, hoy, puede, soles, useRol, useStore } from "@/lib/storage";
-import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, aprobarNP, aprobarNPSinDespacho, anularCotizacionSec, cotizacionANotaPedido, cotizacionAFacturar, crearCotizacionSec, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
+import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, eliminarNPSoporte, aprobarNP, aprobarNPSinDespacho, anularCotizacionSec, cotizacionANotaPedido, cotizacionAFacturar, crearCotizacionSec, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
 import type { Cliente, CondicionPago, CostosNP, CotizacionVenta, DatosDespacho, NotaPedido, OrdenDespacho } from "@/lib/types";
 import { AvisoCondiciones, CUENTAS_COBRO, DatosDespachoForm, FormCliente, LineasEditor, SelectorCliente, TotalesVenta, useCargaCondiciones, useVentas, medioCobro } from "./comun";
 import { FormCondicion, condVacia } from "./maestros";
@@ -45,6 +45,8 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
   const carga = useCargaCondiciones(!!form); // se vuelve a leer de Supabase al abrir la nota de pedido
   const activas = condiciones.filter((c) => c.activo);
   const [anular, setAnular] = useState<NotaPedido | null>(null);
+  const [eliminarNP, setEliminarNP] = useState<NotaPedido | null>(null);
+  const [pinNP, setPinNP] = useState("");
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [filtro, setFiltro] = useState("");
@@ -265,6 +267,11 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
                 {habilitado && (n.estado === "PENDIENTE_COSTEO" || n.estado === "PENDIENTE" || n.estado === "APROBADA") && (
                   <Button size="sm" variant="ghost" title="Anular" onClick={() => { setMotivo(""); setAnular(n); }}>
                     <Ban size={14} className="text-red-600" />
+                  </Button>
+                )}
+                {esSoporte(getSesion()) && !n.comprobanteId && (
+                  <Button size="sm" variant="ghost" title="Eliminar (SOPORTE, con PIN): revierte cobros, stock, equipos y asientos" onClick={() => { setPinNP(""); setEliminarNP(n); }}>
+                    <Trash2 size={14} className="text-red-600" />
                   </Button>
                 )}
               </div>
@@ -516,6 +523,20 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
           </Button>
           <Button variant="danger" onClick={() => anular && ejecutar(() => anularNP(anular.id, motivo, rol), `${anular.numero} anulada`) && setAnular(null)}>
             Anular
+          </Button>
+        </div>
+      </Modal>
+      <Modal open={!!eliminarNP} onClose={() => setEliminarNP(null)} title={`Eliminar ${eliminarNP?.numero ?? ""}`}>
+        <p className="mb-3 text-sm text-plomo-600">Se elimina la nota de pedido y se revierte: cobros (con su asiento), stock de su orden de despacho, stock descontado al aprobar, equipos vendidos (vuelven a DISPONIBLE) y asientos. Solo SOPORTE, con la clave.</p>
+        <Field label="PIN de validación (SOPORTE) *">
+          <Input type="password" value={pinNP} onChange={(e) => setPinNP(e.target.value)} />
+        </Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setEliminarNP(null)}>
+            Cancelar
+          </Button>
+          <Button variant="danger" onClick={() => eliminarNP && ejecutar(() => eliminarNPSoporte(eliminarNP.id, pinNP, rol), `${eliminarNP.numero} eliminada`) && (setEliminarNP(null), setPinNP(""))}>
+            Eliminar nota de pedido
           </Button>
         </div>
       </Modal>

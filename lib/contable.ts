@@ -214,6 +214,16 @@ export function revertirAsiento(tipo: OrigenAsiento, id: string, motivo: string,
 }
 
 /** Revierte un asiento concreto por id (p. ej. el ajuste de una factura anulada). */
+/**
+ * Quita del libro diario los asientos indicados junto con sus reversas (Williams 2026-12-10: que desaparezcan
+ * de los libros al eliminar un documento; las cajas no tienen descuadre porque también se quitan los cobros).
+ */
+export function eliminarAsientosDiario(ids: string[]): void {
+  const lista = getAsientosDiario();
+  const quitar = new Set(lista.filter((a) => ids.includes(a.id) || (a.revierte && ids.includes(a.revierte))).map((a) => a.id));
+  if (quitar.size) escribir(KEYS.CONTABLE_ASIENTOS, lista.filter((a) => !quitar.has(a.id)));
+}
+
 export function revertirAsientoId(id: string, motivo: string, usuario: string): AsientoDiario | null {
   const lista = getAsientosDiario();
   const a = lista.find((x) => x.id === id);
