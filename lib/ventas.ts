@@ -1375,6 +1375,74 @@ export function anularComprobante(id: string, motivo: string, rol: Rol, opciones
       actualizarNP(npId, (n) => ({ ...n, estado: "APROBADA", comprobanteId: undefined, historial: [...n.historial, nuevoEvento(rol, "Comprobante anulado", c.numero)] }));
 }
 
+/**
+ * SOPORTE + PIN (Williams 2026-12-10): elimina un comprobante y revierte lo que generó.
+ * - cobros del comprobante: se quitan y se revierte su asiento;
+ * - despachos de su orden: el stock vuelve al almacén (entrada en kardex) y la orden queda sin despachos;
+ * - asiento de venta: se revierte (o solo el ajuste si la NP ya lo tenía en contabilidad);
+ * - las NP vinculadas vuelven a APROBADA; sus cobros propios (npId) no se tocan.
+ * Los equipos vendidos y los cobros de NP no se revierten aquí.
+ */
+export function eliminarComprobanteSoporte(id: string, pin: string, rol: Rol): void {
+  exigirSoporteYPin(pin);
+  const c = getComprobantes().find((x) => x.id === id);
+  if (!c) throw new ErpError("Comprobante no encontrado.");
+  if (c.estadoSunat === "ACEPTADO" || c.estadoSunat === "OBSERVADO")
+    throw new ErpError(`${c.numero} fue aceptado por SUNAT: no se puede eliminar. Anúlelo con Baja o nota de crédito.`);
+
+  // 1) cobros del comprobante (no los de la NP): se quitan y se revierte su asiento
+  const cobros = getCobros().filter((x) => x.comprobanteId === c.id && !x.npId);
+  if (cobros.length) {
+    escribir(KEYS.COBROS, getCobros().filter((x) => !cobros.some((y) => y.id === x.id)));
+    escribir(KEYS.ASIENTOS, [...cobros.map((cb) => asientoCobroManual(cb, `Reversa cobro eliminado ${c.numero} · ${cb.cliente}`, -1)), ...getAsientos()]);
+  }
+
+  // 2) despachos de la orden: el stock vuelve al almacén
+  const od = c.odId ? getDespachos().find((o) => o.id === c.odId) : undefined;
+  if (od) {
+    for (const m of od.despachos) {
+      const items = m.lineas.flatMap((l) => {
+        const li = od.items.find((x) => x.id === l.lineaId);
+        return li && li.productoNombre && l.cantidad > 0 ? [{ nombre: li.productoNombre, unidad: li.unidad, cantidad: l.cantidad }] : [];
+      });
+      if (items.length) devolverStock(m.sede, items, { tipo: "AJUSTE", documento: `${od.numero} · ${c.numero} eliminado`, motivo: "Reversa por comprobante eliminado (SOPORTE)" });
+    }
+    const ahora = new Date().toISOString();
+    if (od.npId) {
+      // La orden pertenece a la NP: queda pendiente, sin despachos
+      escribir(
+        KEYS.DESPACHOS,
+        getDespachos().map((o) =>
+          o.id !== od.id
+            ? o
+            : {
+                ...o,
+                estado: "PENDIENTE" as const,
+                despachos: [],
+                items: o.items.map((l) => ({ ...l, despachado: 0 })),
+                comprobanteId: "",
+                comprobanteNumero: "",
+                actualizado: ahora,
+                historial: [...o.historial, nuevoEvento(rol, "Comprobante eliminado (SOPORTE)", `${c.numero}: stock devuelto, orden pendiente`)],
+              }
+        )
+      );
+    } else escribir(KEYS.DESPACHOS, getDespachos().filter((o) => o.id !== od.id));
+  }
+
+  // 3) asiento de la venta
+  if (esAsientoContable(c.asientoId)) revertirAsientoId(`NPAJ-${c.id}`, `${c.numero} eliminado (SOPORTE)`, String(rol));
+  else escribir(KEYS.ASIENTOS, [asientoVenta(c, true), ...getAsientos()]);
+
+  // 4) las NP vinculadas vuelven a APROBADA
+  for (const npId of npIdsDe(c))
+    if (getNotasPedido().find((n) => n.id === npId)?.comprobanteId === c.id)
+      actualizarNP(npId, (n) => ({ ...n, estado: "APROBADA", comprobanteId: undefined, historial: [...n.historial, nuevoEvento(rol, "Comprobante eliminado (SOPORTE)", c.numero)] }));
+
+  // 5) se quita el comprobante
+  escribir(KEYS.COMPROBANTES, getComprobantes().filter((x) => x.id !== c.id));
+}
+
 export function eliminarBorrador(id: string): void {
   const c = getComprobantes().find((x) => x.id === id);
   if (!c || c.estado !== "BORRADOR") throw new ErpError("Solo se eliminan borradores.");

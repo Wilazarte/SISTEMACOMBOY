@@ -4,7 +4,7 @@ import { ListaDocs, type FilaDoc } from "@/components/ui/ListaDocs";
 import { useEffect, useState } from "react";
 import { Ban, FilePlus2, Send, Trash2, Truck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Textarea, cn, ejecutar, ejecutarAsync, toast } from "@/components/ui";
-import { getSesion } from "@/lib/auth";
+import { esSoporte, getSesion } from "@/lib/auth";
 import { imprimirComprobanteVenta, pdfComprobanteVenta } from "@/lib/pdf";
 import { KEYS, enSucursal, fechaPE, hoy, previewNumero, puede, r2, soles, uid, useRol, useStore } from "@/lib/storage";
 import { guardarPrefillGuia, guiaDesdeComprobante } from "@/lib/guias";
@@ -14,6 +14,7 @@ import {
   getNotasPedido,
   despachoVacio,
   anularComprobante,
+  eliminarComprobanteSoporte,
   eliminarBorrador,
   emitirComprobante,
   formaDeCondicion,
@@ -62,6 +63,8 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
   const [borradorId, setBorradorId] = useState<string | undefined>();
   const [cobro, setCobro] = useState<{ medio: "CAJA" | "BANCO"; cuenta: string }>({ medio: medioCobro(CUENTAS_COBRO[0]), cuenta: CUENTAS_COBRO[0] });
   const [anular, setAnular] = useState<ComprobanteVenta | null>(null);
+  const [eliminar, setEliminar] = useState<ComprobanteVenta | null>(null);
+  const [pinEliminar, setPinEliminar] = useState("");
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const sunat = useSunat();
@@ -288,6 +291,11 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
                     </Button>
                   </>
                 )}
+                {esSoporte(getSesion()) && (
+                  <Button size="sm" variant="ghost" title="Eliminar (SOPORTE, con PIN): revierte stock, cobros y asientos" onClick={() => { setPinEliminar(""); setEliminar(c); }}>
+                    <Trash2 size={14} className="text-red-600" />
+                  </Button>
+                )}
                 <AccionesSunat c={c} f={sunat.filas[c.id]} rol={rol} habilitado={habilitado} onNota={setNota} onBaja={setBaja} recargar={sunat.recargar} />
                 {habilitado && c.estado === "EMITIDO" && !sunatValido(sunat.filas[c.id]?.estado ?? c.estadoSunat) && sunat.filas[c.id]?.estado !== "ENVIADO" && (
                   <Button size="sm" variant="ghost" title="Anular (solo comprobantes que SUNAT no aceptó)" onClick={() => { setMotivo(""); setAnular(c); }}>
@@ -474,6 +482,20 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
           </Button>
           <Button variant="danger" onClick={() => anular && ejecutar(() => anularComprobante(anular.id, motivo, rol), `${anular.numero} anulado`) && setAnular(null)}>
             Anular comprobante
+          </Button>
+        </div>
+      </Modal>
+      <Modal open={!!eliminar} onClose={() => setEliminar(null)} title={`Eliminar ${eliminar?.numero ?? ""}`}>
+        <p className="mb-3 text-sm text-plomo-600">Se elimina el comprobante y se revierte: cobros (con su asiento), stock de sus despachos (vuelve al almacén) y el asiento de venta. La NP vuelve a APROBADA. Solo SOPORTE, con la clave.</p>
+        <Field label="PIN de validación (SOPORTE) *">
+          <Input type="password" value={pinEliminar} onChange={(e) => setPinEliminar(e.target.value)} />
+        </Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setEliminar(null)}>
+            Cancelar
+          </Button>
+          <Button variant="danger" onClick={() => eliminar && ejecutar(() => eliminarComprobanteSoporte(eliminar.id, pinEliminar, rol), `${eliminar.numero} eliminado`) && (setEliminar(null), setPinEliminar(""))}>
+            Eliminar comprobante
           </Button>
         </div>
       </Modal>
