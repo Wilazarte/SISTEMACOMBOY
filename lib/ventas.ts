@@ -38,7 +38,7 @@ import { LARGO_DOCUMENTO, validarDocumentoPersona } from "./dni";
 import { esSoporte, getSesion } from "./auth";
 import { disponibleEquipo, equipoDeLinea, marcarEquiposVendidos, sedeEquipo } from "./equipos";
 import { getDerivaciones, getReqsSuc, getSucursal, marcarAceptadoVentas, type ProductoTraslado, type Traslado } from "./sucursal";
-import { asientoAjusteVenta, asientoDe, asientoNotaPedido, esAsientoContable, revertirAsiento, revertirAsientoId } from "./contable";
+import { asientoAjusteVenta, asientoDe, asientoNotaPedido, eliminarAsientosDiario, esAsientoContable, revertirAsiento, revertirAsientoId } from "./contable";
 import type {
   AsientoContable,
   ClasificacionCliente,
@@ -1390,12 +1390,9 @@ export function eliminarComprobanteSoporte(id: string, pin: string, rol: Rol): v
   if (c.estadoSunat === "ACEPTADO" || c.estadoSunat === "OBSERVADO")
     throw new ErpError(`${c.numero} fue aceptado por SUNAT: no se puede eliminar. Anúlelo con Baja o nota de crédito.`);
 
-  // 1) cobros del comprobante (no los de la NP): se quitan y se revierte su asiento
+  // 1) cobros del comprobante (no los de la NP): se quitan con sus asientos
   const cobros = getCobros().filter((x) => x.comprobanteId === c.id && !x.npId);
-  if (cobros.length) {
-    escribir(KEYS.COBROS, getCobros().filter((x) => !cobros.some((y) => y.id === x.id)));
-    escribir(KEYS.ASIENTOS, [...cobros.map((cb) => asientoCobroManual(cb, `Reversa cobro eliminado ${c.numero} · ${cb.cliente}`, -1)), ...getAsientos()]);
-  }
+  if (cobros.length) escribir(KEYS.COBROS, getCobros().filter((x) => !cobros.some((y) => y.id === x.id)));
 
   // 2) despachos de la orden: el stock vuelve al almacén
   const od = c.odId ? getDespachos().find((o) => o.id === c.odId) : undefined;
@@ -1430,9 +1427,9 @@ export function eliminarComprobanteSoporte(id: string, pin: string, rol: Rol): v
     } else escribir(KEYS.DESPACHOS, getDespachos().filter((o) => o.id !== od.id));
   }
 
-  // 3) asiento de la venta
-  if (esAsientoContable(c.asientoId)) revertirAsientoId(`NPAJ-${c.id}`, `${c.numero} eliminado (SOPORTE)`, String(rol));
-  else escribir(KEYS.ASIENTOS, [asientoVenta(c, true), ...getAsientos()]);
+  // 3) asientos: se quitan de los libros (venta y cobros del comprobante, y el ajuste de la NP si lo hubo)
+  escribir(KEYS.ASIENTOS, getAsientos().filter((a) => a.comprobanteId !== c.id));
+  eliminarAsientosDiario([`NPAJ-${c.id}`]);
 
   // 4) las NP vinculadas vuelven a APROBADA
   for (const npId of npIdsDe(c))
