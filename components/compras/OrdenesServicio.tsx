@@ -13,6 +13,7 @@ import {
   anularOrdenServicio,
   aprobarOrdenServicio,
   emitirOrdenServicio,
+  puedeEmitirCompras,
   fechaPE,
   hoy,
   puede,
@@ -67,7 +68,7 @@ export function FormOrdenServicio({
   pre?: PreOS;
   onClose: () => void;
 }) {
-  const habilitado = puede(rol, "oc.crear");
+  const habilitado = puedeEmitirCompras(rol);
   const [origen, setOrigen] = useState<DatosOrdenServicio["origen"]>(pre?.gastoId ? "GASTO" : pre?.reqId ? "REQUERIMIENTO" : "REQUERIMIENTO");
   const [reqId, setReqId] = useState(pre?.reqId ?? "");
   const [gastoId, setGastoId] = useState(pre?.gastoId ?? "");
@@ -184,7 +185,7 @@ export function FormOrdenServicio({
     <Card>
       <CardHeader
         title="Emitir orden de servicio"
-        subtitle={habilitado ? "Mismos datos que la OC. Se genera desde un REQUERIMIENTO tipo SERVICIO, un GASTO de Tesorería o a mano." : "Solo lectura: solo Tesorería y Creador pueden emitir órdenes de servicio."}
+        subtitle={habilitado ? "Mismos datos que la OC. Se genera desde un REQUERIMIENTO tipo SERVICIO, un GASTO de Tesorería o a mano." : "Solo lectura: Logística (con edición), Tesorería y Creador emiten órdenes de servicio."}
         action={
           <Button size="sm" variant="ghost" onClick={onClose} title="Cerrar formulario">
             <X size={15} /> Cancelar
@@ -390,7 +391,7 @@ function AccionesOS({ os, rol }: { os: OrdenServicio; rol: Rol }) {
   const [anular, setAnular] = useState(false);
   const [motivo, setMotivo] = useState("");
   const puedeAprobar = puede(rol, "dj.aprobar") && os.estado === "PENDIENTE";
-  const puedeAnular = os.estado !== "ANULADA" && (puede(rol, "dj.aprobar") || (puede(rol, "oc.crear") && os.estado === "PENDIENTE"));
+  const puedeAnular = os.estado !== "ANULADA" && (puede(rol, "dj.aprobar") || (puedeEmitirCompras(rol) && os.estado === "PENDIENTE"));
   return (
     <div className="flex gap-1">
       <Button size="sm" variant="ghost" onClick={() => setVer(true)} title="Ver detalle" aria-label="Ver">
