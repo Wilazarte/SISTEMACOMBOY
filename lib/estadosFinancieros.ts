@@ -354,6 +354,79 @@ const ORDEN_ACT: { id: Actividad; titulo: string; neto: string }[] = [
   { id: "FINANCIAMIENTO", titulo: "C. ACTIVIDADES DE FINANCIAMIENTO", neto: "Flujo neto de actividades de financiamiento" },
 ];
 
+// ------------------------------------------------------------------ Conciliación de cobros con Cuentas por cobrar
+// Williams 2026-12-10: el flujo suma los cobros registrados (ventas_cobros) y Cuentas por cobrar lee el "cobrado"
+// de cada NP. Esta conciliación NO cambia cifras ni borra nada: solo señala lo que hay que revisar.
+
+export interface ItemConciliacion {
+  id: string;
+  fecha: string;
+  documento: string;
+  cliente: string;
+  cuenta: string;
+  monto: number;
+  detalle: string;
+}
+
+export interface ConciliacionCobros {
+  /** Cobros cuyo documento (NP o comprobante) no está en Cuentas por cobrar de esta vista (otra sede o eliminado). Sí cuentan en el flujo. */
+  sinDocumento: ItemConciliacion[];
+  /** NP cuyo "cobrado" no coincide con la suma de sus cobros (monto = diferencia). */
+  descuadres: ItemConciliacion[];
+  /** Mismo documento, mismo monto y misma caja registrado más de una vez. */
+  posiblesDuplicados: ItemConciliacion[];
+  /** Cobros con fecha anterior a la emisión del documento. */
+  anteriores: ItemConciliacion[];
+  /** Cobros a clientes que son la sede Secocha (venta entre sedes). */
+  entreSedes: ItemConciliacion[];
+}
+
+export function conciliarCobros(f: FuentesEEFF): ConciliacionCobros {
+  const nps = new Map(f.notas.map((n) => [n.id, n]));
+  const comps = new Map(f.comprobantes.map((c) => [c.id, c]));
+  const out: ConciliacionCobros = { sinDocumento: [], descuadres: [], posiblesDuplicados: [], anteriores: [], entreSedes: [] };
+  const item = (c: CobroVenta, detalle: string): ItemConciliacion => ({
+    id: c.id,
+    fecha: dia(c.fecha),
+    documento: c.npNumero || c.comprobanteNumero || "-",
+    cliente: c.cliente,
+    cuenta: c.cuenta,
+    monto: r2(c.monto),
+    detalle,
+  });
+  const sumaPorNP = new Map<string, number>();
+  const grupos = new Map<string, CobroVenta[]>();
+
+  for (const c of f.cobros) {
+    if (!(c.monto > 0)) continue;
+    const np = c.npId ? nps.get(c.npId) : undefined;
+    const comp = !c.npId && c.comprobanteId ? comps.get(c.comprobanteId) : undefined;
+    if (c.npId) sumaPorNP.set(c.npId, r2((sumaPorNP.get(c.npId) ?? 0) + c.monto));
+    if ((c.npId && !np) || (!c.npId && c.comprobanteId && !comp))
+      out.sinDocumento.push(item(c, "El documento no aparece en Cuentas por cobrar de esta vista (otra sede o eliminado)."));
+    if (np && dia(c.fecha) < dia(np.fecha)) out.anteriores.push(item(c, `Cobro anterior a la emisión de la ${np.numero} (${dia(np.fecha)}).`));
+    if (comp && dia(c.fecha) < dia(comp.fecha)) out.anteriores.push(item(c, `Cobro anterior a la emisión del ${comp.numero} (${dia(comp.fecha)}).`));
+    if (norm(c.cliente).includes("SECOCHA")) out.entreSedes.push(item(c, "Cliente de la sede Secocha: venta entre sedes."));
+    const clave = `${c.npId || c.comprobanteId || c.id}|${r2(c.monto)}|${norm(c.cuenta)}`;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), c]);
+  }
+
+  for (const n of f.notas) {
+    const sumado = sumaPorNP.get(n.id) ?? 0;
+    const dif = r2((n.cobrado ?? 0) - sumado);
+    if (Math.abs(dif) > 0.01)
+      out.descuadres.push({ id: n.id, fecha: dia(n.fecha), documento: n.numero, cliente: n.cliente, cuenta: "", monto: dif, detalle: `Cuentas por cobrar registra S/ ${r2(n.cobrado ?? 0)} cobrado; sus cobros suman S/ ${sumado}.` });
+  }
+  for (const g of grupos.values()) {
+    if (g.length < 2) continue;
+    for (const c of g)
+      out.posiblesDuplicados.push(item(c, `${g.length} cobros de S/ ${r2(c.monto)} en ${c.cuenta} para el mismo documento (fechas: ${g.map((x) => dia(x.fecha)).join(", ")}). Revisar si alguno se registró dos veces.`));
+  }
+  const porFecha = (a: ItemConciliacion, b: ItemConciliacion) => a.fecha.localeCompare(b.fecha);
+  for (const k of ["sinDocumento", "descuadres", "posiblesDuplicados", "anteriores", "entreSedes"] as const) out[k].sort(porFecha);
+  return out;
+}
+
 /**
  * Flujo de caja (método directo) del año, mes a mes; con un mes elegido, solo ese mes.
  * Columnas = meses; la última columna (total) es el acumulado del rango.

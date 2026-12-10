@@ -16,8 +16,10 @@ import {
   MESES,
   TIPOS_AJUSTE,
   UIT_DEFECTO,
+  conciliarCobros,
   cortePeriodo,
   datosDelAnio,
+  type ItemConciliacion,
   estadoResultados,
   evolucionRatios,
   flujoDeCaja,
@@ -95,6 +97,63 @@ const datosPdf = (p: Periodo, extra: [string, string][] = []): [string, string][
   ["Emitido", fechaPE(hoy())],
 ];
 
+/** Williams 2026-12-10: cobros que el flujo cuenta pero que conviene revisar frente a Cuentas por cobrar. Solo lectura. */
+function ConciliacionCobrosCard({ conc }: { conc: ReturnType<typeof conciliarCobros> }) {
+  const grupos: { clave: string; titulo: string; ayuda: string; items: ItemConciliacion[] }[] = [
+    { clave: "descuadres", titulo: "NP con cobrado distinto a sus cobros", ayuda: "Cuentas por cobrar y el registro de cobros no suman lo mismo. Monto = diferencia.", items: conc.descuadres },
+    { clave: "posiblesDuplicados", titulo: "Posibles cobros duplicados", ayuda: "Mismo documento, mismo monto y misma caja registrados más de una vez.", items: conc.posiblesDuplicados },
+    { clave: "sinDocumento", titulo: "Cobros sin documento en esta vista", ayuda: "Sí suman al flujo; su NP o comprobante no aparece en Cuentas por cobrar (otra sede o eliminado).", items: conc.sinDocumento },
+    { clave: "anteriores", titulo: "Cobros anteriores a la emisión", ayuda: "La fecha del cobro es anterior a la del documento.", items: conc.anteriores },
+    { clave: "entreSedes", titulo: "Cobros a la sede Secocha", ayuda: "Venta entre sedes: revisar si debe tratarse como transferencia y no como ingreso.", items: conc.entreSedes },
+  ];
+  const conObs = grupos.filter((g) => g.items.length > 0);
+  return (
+    <Card>
+      <CardHeader title="Conciliación de cobros con Cuentas por cobrar" subtitle="Solo lectura: no cambia cifras ni borra cobros" />
+      {conObs.length === 0 ? (
+        <div className="px-4 py-4 text-[13px] text-plomo-500">Los cobros cuadran con Cuentas por cobrar.</div>
+      ) : (
+        <div className="space-y-4 p-4">
+          {conObs.map((g) => (
+            <div key={g.clave}>
+              <div className="text-[13px] font-semibold text-azul-900">
+                {g.titulo} ({g.items.length})
+              </div>
+              <p className="mb-2 text-[12px] text-plomo-500">{g.ayuda}</p>
+              <div className="overflow-x-auto">
+                <table className="tabla-fija w-full text-[12px]">
+                  <thead>
+                    <tr className="text-left text-[11px] uppercase tracking-wider text-plomo-500">
+                      <th className="px-3 py-1.5">Fecha</th>
+                      <th className="px-3 py-1.5">Documento</th>
+                      <th className="px-3 py-1.5">Cliente</th>
+                      <th className="px-3 py-1.5">Caja</th>
+                      <th className="px-3 py-1.5 text-right">Monto</th>
+                      <th className="px-3 py-1.5">Detalle</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.items.map((x, i) => (
+                      <tr key={`${x.id}-${i}`} className="border-t border-plomo-100">
+                        <td className="whitespace-nowrap px-3 py-1.5">{fechaPE(x.fecha)}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5">{x.documento}</td>
+                        <td className="px-3 py-1.5">{x.cliente}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5">{x.cuenta}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{soles(x.monto)}</td>
+                        <td className="px-3 py-1.5 text-plomo-600">{x.detalle}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function Stat({ label, valor, tono }: { label: string; valor: string; tono?: "pos" | "neg" }) {
   return (
     <div className="rounded-xl border border-plomo-200 bg-surface/80 p-4 shadow-card">
@@ -138,6 +197,7 @@ function BotonesExportar({ onPdf, onExcel, onDatos }: { onPdf: () => void; onExc
 export function FlujoCajaTab({ periodo }: { periodo: Periodo }) {
   const f = useFuentesEEFF();
   const fc = useMemo(() => flujoDeCaja(f, periodo), [f, periodo]);
+  const conc = useMemo(() => conciliarCobros(f), [f]);
   const [verMovs, setVerMovs] = useState(false);
   const [datosAbierto, setDatosAbierto] = useState(false);
   const ingresos = fc.movimientos.filter((m) => m.monto > 0 && m.actividad !== "APERTURA").reduce((a, m) => a + m.monto, 0);
@@ -240,6 +300,8 @@ export function FlujoCajaTab({ periodo }: { periodo: Periodo }) {
           </table>
         </div>
       </Card>
+
+      <ConciliacionCobrosCard conc={conc} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
