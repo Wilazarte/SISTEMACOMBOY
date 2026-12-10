@@ -1,6 +1,6 @@
 "use client";
 
-import { pdfBoletaPago } from "@/lib/pdf";
+import { pdfBoletaPago, type ConceptoBoleta } from "@/lib/pdf";
 import { ListaDocs, type FilaDoc } from "@/components/ui/ListaDocs";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -59,6 +59,9 @@ import { LiquidacionCelda } from "@/components/planilla/LiquidacionCelda";
 import { useHistorialPlanilla } from "@/components/planilla/useHistorialPlanilla";
 import { useAdelantosPendientes } from "@/components/planilla/useAdelantosPendientes";
 import { adelantosADescontar, pendientesDe, type Adelanto, type PendientesTrabajador } from "@/lib/adelantos";
+import { conceptosDe, etiquetaTipo, type Concepto } from "@/lib/conceptos";
+import { useConceptosPendientes } from "@/components/planilla/useConceptosPendientes";
+import { ConceptosTrabajador } from "@/components/planilla/ConceptosTrabajador";
 import { trabajadoresPagadosPeriodo, type FilaCierre } from "@/lib/historial";
 import type { AsistenciaPeriodo, DiaJustificado, LiquidacionPeriodo, ModoLiquidacion, TipoAfp, TipoSueldo, Trabajador } from "@/lib/types";
 
@@ -84,7 +87,10 @@ type TrabajadorCalc = Trabajador & {
   adelantosDescuento: number; // los que se descuentan en este pago (caben en el neto)
   adelantoIds: string[];
   adelantosDetalle: Adelanto[]; // los descontados, uno por fila en la boleta
-  totalPagar: number; // neto - adelantosDescuento
+  conceptosMonto: number; // bonos y viáticos PENDIENTES del periodo (se suman al neto)
+  conceptoIds: string[];
+  conceptosDetalle: Concepto[];
+  totalPagar: number; // neto + conceptos - adelantosDescuento
 };
 
 /** Excel importado en esta sesión: se muestra completo, sin filtrar por periodo ni por fechas. */
@@ -158,6 +164,8 @@ const filaCierre = (t: TrabajadorCalc): FilaCierre => ({
   adelantos: t.adelantosDescuento,
   total_pagar: t.totalPagar,
   adelanto_ids: t.adelantoIds,
+  conceptos: t.conceptosMonto,
+  concepto_ids: t.conceptoIds,
   origen: t.origen ?? null,
 });
 
@@ -236,6 +244,9 @@ function calcular(t: Trabajador, liq: LiquidacionPeriodo, asistenciaExterna?: As
     adelantosDescuento: 0,
     adelantoIds: [],
     adelantosDetalle: [],
+    conceptosMonto: 0,
+    conceptoIds: [],
+    conceptosDetalle: [],
     totalPagar: neto,
   };
 }
@@ -244,17 +255,23 @@ function calcular(t: Trabajador, liq: LiquidacionPeriodo, asistenciaExterna?: As
  * Sueldo - adelantos = total a pagar. Se descuentan los adelantos PENDIENTES del más antiguo al más reciente
  * mientras quepan en el neto; el que no alcanza queda pendiente para la siguiente planilla.
  */
-function conAdelantos(c: TrabajadorCalc, grupos: Map<string, PendientesTrabajador>): TrabajadorCalc {
+function conAdelantos(c: TrabajadorCalc, grupos: Map<string, PendientesTrabajador>, conceptosPeriodo: Concepto[]): TrabajadorCalc {
+  // Bonos y viáticos PENDIENTES del periodo: se suman al neto antes de descontar adelantos
+  const conceptos = conceptosPeriodo.filter((x) => x.trabajador_id === c.id && x.estado === "PENDIENTE").sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const conceptosMonto = r2(conceptos.reduce((s, x) => s + x.monto, 0));
+  const aPagar = r2(c.neto + conceptosMonto);
   const pendientes = pendientesDe(c, grupos);
-  if (!pendientes.length) return c;
-  const { descontar, total } = adelantosADescontar(pendientes, c.neto);
+  const { descontar, total } = pendientes.length ? adelantosADescontar(pendientes, aPagar) : { descontar: [] as Adelanto[], total: 0 };
   return {
     ...c,
+    conceptosMonto,
+    conceptoIds: conceptos.map((x) => x.id),
+    conceptosDetalle: conceptos,
     adelantosPendientes: r2(pendientes.reduce((s, a) => s + a.monto, 0)),
     adelantosDescuento: total,
     adelantoIds: descontar.map((a) => a.id),
     adelantosDetalle: descontar,
-    totalPagar: Math.max(0, r2(c.neto - total)), // nunca negativo
+    totalPagar: Math.max(0, r2(aPagar - total)), // nunca negativo
   };
 }
 
@@ -289,6 +306,7 @@ export default function PlanillaTab() {
 
   const historial = useHistorialPlanilla();
   const adelantos = useAdelantosPendientes();
+  const conceptos = useConceptosPendientes();
 
   // /dashboard/compras?tab=planilla&sub=historial (vuelta desde el detalle de un periodo cerrado)
   useEffect(() => {
@@ -315,6 +333,7 @@ export default function PlanillaTab() {
   const [filtro, setFiltro] = useState<FiltroSueldo>("DIARIO");
   const [rango, setRango] = useState(semanaActual);
   const [adelantoDe, setAdelantoDe] = useState<TrabajadorCalc | null>(null);
+  const [conceptoDe, setConceptoDe] = useState<TrabajadorCalc | null>(null);
   const [diasDe, setDiasDe] = useState<string | null>(null); // "Ver días" de la asistencia importada (N° trabajador)
   const [soloAsistencia, setSoloAsistencia] = useState(true);
   const [regimen, setRegimen] = useState<Regimen>("PLANILLA");
@@ -357,12 +376,14 @@ export default function PlanillaTab() {
     const m = mensualPeriodo ? rangoPeriodoMensual(periodo) : null;
     return m ? diasLaborables(m.desde, m.hasta) : 0;
   }, [mensualPeriodo, periodo]);
+  // Bonos y viáticos PENDIENTES de este periodo (todos los trabajadores; cada uno se cruza por N°)
+  const conceptosDelPeriodo = useMemo(() => conceptos.lista.filter((c) => c.periodo === normalizarPeriodo(periodo)), [conceptos.lista, periodo]);
   const calculados = useMemo(
     () =>
       trabajadores
         .filter((t) => t.activo && delTipoPeriodo(t) && regimenDe(t) === regimen)
-        .map((t) => conAdelantos(calcular(t, liq, excelPeriodo, delPeriodo.get(idAsistencia(periodo, t.id)), laborablesMes), adelantos.grupos)),
-    [trabajadores, liq, excelPeriodo, delPeriodo, periodo, mensualPeriodo, adelantos.grupos, regimen, laborablesMes]
+        .map((t) => conAdelantos(calcular(t, liq, excelPeriodo, delPeriodo.get(idAsistencia(periodo, t.id)), laborablesMes), adelantos.grupos, conceptosDelPeriodo)),
+    [trabajadores, liq, excelPeriodo, delPeriodo, periodo, mensualPeriodo, adelantos.grupos, regimen, laborablesMes, conceptosDelPeriodo]
   );
   // Trabajadores de la otra frecuencia (no entran a esta planilla): aviso con acceso a su periodo
   const otraFrecuencia = trabajadores.filter((t) => t.activo && !delTipoPeriodo(t));
@@ -420,6 +441,7 @@ export default function PlanillaTab() {
     extra: r2(aPagar.reduce((a, b) => a + b.liq.montoExtra, 0)),
     afp: r2(aPagar.reduce((a, b) => a + b.descuentoAfp, 0)),
     adelantos: r2(aPagar.reduce((a, b) => a + b.adelantosDescuento, 0)),
+    conceptos: r2(aPagar.reduce((a, b) => a + b.conceptosMonto, 0)),
     pagar: r2(aPagar.reduce((a, b) => a + b.totalPagar, 0)),
   };
 
@@ -583,6 +605,8 @@ export default function PlanillaTab() {
       descuentoAfp: t.descuentoAfp,
       adelantos: t.adelantosDescuento,
       adelantosDetalle: t.adelantosDetalle,
+        conceptos: t.conceptosMonto,
+        conceptosDetalle: t.conceptosDetalle.map((c): ConceptoBoleta => ({ tipo: etiquetaTipo(c.tipo), fecha: c.fecha, monto: c.monto, concepto: c.concepto })),
         totalPagar: t.totalPagar,
         asistenciaDesde: cierre?.asistencia_desde || rango.desde || excel?.desde || null,
         asistenciaHasta: cierre?.asistencia_hasta || rango.hasta || excel?.hasta || null,
@@ -873,7 +897,7 @@ export default function PlanillaTab() {
             <div className="rounded-xl border border-plomo-200 bg-surface p-3 text-sm shadow-sm">
               Básico {soles(totales.basico)} · Extra {soles(totales.extra)}
               <p className="text-xs text-red-600">
-                AFP − {soles(totales.afp)} · Adelantos − {soles(totales.adelantos)}
+                AFP − {soles(totales.afp)} · Adelantos − {soles(totales.adelantos)}{totales.conceptos ? ` · Bonos y viáticos + ${soles(totales.conceptos)}` : ""}
               </p>
             </div>
             <div className="rounded-xl bg-azul-900 p-3 text-sm text-white">
@@ -1126,7 +1150,7 @@ export default function PlanillaTab() {
                 />
               </div>
             ) : (
-              <Table compacto head={["", "Trabajador", "Reloj 🔒", "A liquidar (ajuste manual)", "Básico", "H. extra", "AFP / ONP", "Adelantos", "Total a pagar", "Acciones"]}>
+              <Table compacto head={["", "Trabajador", "Reloj 🔒", "A liquidar (ajuste manual)", "Básico", "H. extra", "AFP / ONP", "Bonos y viáticos", "Adelantos", "Total a pagar", "Acciones"]}>
                 {visibles.map((t) => (
                   <tr key={t.id} className={cn("align-top", !incluido(t) && "bg-plomo-50 opacity-50")}>
                     <Td className="w-8 px-2 text-center text-base">
@@ -1197,6 +1221,26 @@ export default function PlanillaTab() {
                     <Td className="text-right text-red-600">
                       - {soles(t.descuentoAfp)}
                       <p className="text-[10px] text-plomo-500" title="Sobre el sueldo pagado por los días laborados">{t.afpPorcentaje}% de {soles(t.bruto)}</p>
+                    </Td>
+                    <Td className="text-right">
+                      <button
+                        type="button"
+                        data-concepto={t.id}
+                        onClick={() => setConceptoDe(t)}
+                        title={t.conceptosMonto > 0 ? conceptosDe(t, normalizarPeriodo(periodo), conceptos.lista).map((c) => `${etiquetaTipo(c.tipo)} - ${c.concepto || "Sin concepto"}: ${soles(c.monto)}`).join("\n") : "Registrar bono o viático"}
+                        className="rounded-md px-1.5 py-0.5 text-right transition hover:bg-emerald-50 hover:ring-1 hover:ring-emerald-200"
+                      >
+                        {t.conceptosMonto > 0 ? (
+                          <>
+                            <span className="font-semibold text-emerald-700 underline decoration-dotted underline-offset-4">+ {soles(t.conceptosMonto)}</span>
+                            <p className="flex items-center justify-end gap-1 text-[10px] text-plomo-500">
+                              <Eye size={11} /> Ver {t.conceptosDetalle.length}
+                            </p>
+                          </>
+                        ) : (
+                          <span className="text-slate-400 underline decoration-dotted underline-offset-4">-</span>
+                        )}
+                      </button>
                     </Td>
                     <Td className="text-right">
                       <button
@@ -1286,6 +1330,18 @@ export default function PlanillaTab() {
           editable={puedeEditar && !pagado(adelantoDe)}
           onClose={() => setAdelantoDe(null)}
           onCambio={() => void adelantos.recargar()}
+        />
+      )}
+
+      {/* BONOS Y VIÁTICOS (columna BONOS Y VIÁTICOS): se suman al sueldo del periodo y salen en la boleta */}
+      {conceptoDe && (
+        <ConceptosTrabajador
+          trabajador={conceptoDe}
+          periodo={normalizarPeriodo(periodo)}
+          pendientes={conceptosDe(conceptoDe, normalizarPeriodo(periodo), conceptos.lista)}
+          editable={puedeEditar && !pagado(conceptoDe)}
+          onClose={() => setConceptoDe(null)}
+          onCambio={() => void conceptos.recargar()}
         />
       )}
 

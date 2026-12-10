@@ -5,6 +5,7 @@ import { ArrowLeft, FileDown, Lock } from "lucide-react";
 import { Button, Card, CardHeader, Empty, Table, Td } from "@/components/ui";
 import { toast } from "@/components/ui";
 import { adelantosDelTrabajador, adelantosDescontadosEn } from "@/lib/adelantos";
+import { conceptosPagadosEn, etiquetaTipo } from "@/lib/conceptos";
 import type { HistorialDetalle, HistorialPlanilla } from "@/lib/historial";
 import { pdfBoletaPago, pdfPlanillaHistorial } from "@/lib/pdf";
 import { codigoBoleta, fechaLocal, fechaPE, soles } from "@/lib/storage";
@@ -19,6 +20,9 @@ const horasTxt = (h: number) => h.toLocaleString("es-PE", { maximumFractionDigit
 async function boletaHistorial(h: HistorialPlanilla, d: HistorialDetalle): Promise<void> {
   try {
     const adelantos = d.adelantos ? adelantosDelTrabajador({ id: d.trabajador_id, nombre: d.nombre, dni: d.dni }, await adelantosDescontadosEn(h.id)) : [];
+    // Bonos y viáticos pagados en este cierre: el monto sale del total guardado (neto + bonos - adelantos)
+    const conceptosMonto = d.conceptos ?? Math.round((d.total_pagar - d.neto + d.adelantos) * 100) / 100;
+    const conceptosDetalle = conceptosMonto ? (await conceptosPagadosEn(h.id)).filter((c) => c.trabajador_id === d.trabajador_id) : [];
     const codigo = await codigoBoleta(h.periodo, d.trabajador_id, d.nombre, d.total_pagar);
     pdfBoletaPago(
       {
@@ -42,6 +46,8 @@ async function boletaHistorial(h: HistorialPlanilla, d: HistorialDetalle): Promi
         descuentoAfp: d.descuento_afp,
         adelantos: d.adelantos,
         adelantosDetalle: adelantos,
+        conceptos: conceptosMonto,
+        conceptosDetalle: conceptosDetalle.map((c) => ({ tipo: etiquetaTipo(c.tipo), fecha: c.fecha, monto: c.monto, concepto: c.concepto })),
         totalPagar: d.total_pagar,
         asistenciaDesde: h.asistencia_desde,
         asistenciaHasta: h.asistencia_hasta,

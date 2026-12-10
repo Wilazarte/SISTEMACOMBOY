@@ -6,6 +6,7 @@
 import { getSesion } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/client";
 import { ErpError, normalizarPeriodo, r2 } from "@/lib/storage";
+import { marcarConceptosPagados } from "@/lib/conceptos";
 
 export interface HistorialPlanilla {
   id: string;
@@ -45,13 +46,15 @@ export interface HistorialDetalle {
   descuento_afp: number;
   neto: number;
   adelantos: number; // adelantos descontados
-  total_pagar: number; // neto - adelantos
+  conceptos?: number; // bonos y viáticos pagados (supabase/migrations/20270204_planilla_conceptos.sql)
+  total_pagar: number; // neto + bonos y viáticos - adelantos
   origen: string | null;
 }
 
 /** Una fila de la planilla tal como se ve en pantalla al cerrar la semana. */
 export type FilaCierre = Omit<HistorialDetalle, "id" | "historial_id" | "orden"> & {
   adelanto_ids: string[]; // adelantos PENDIENTES que pasan a DESCONTADO con este pago
+  concepto_ids?: string[]; // bonos y viáticos PENDIENTES que pasan a PAGADO con este pago
 };
 
 const num = (v: unknown): number => {
@@ -150,6 +153,15 @@ export async function obtenerHistorial(id: string): Promise<{ cabecera: Historia
  * 2) Si la función no existe, inserta directo: cabecera y luego detalle (si el detalle falla, se quita la cabecera).
  */
 export async function cerrarPlanilla(periodo: string, filas: FilaCierre[], rango?: { desde: string; hasta: string }): Promise<string> {
+  const id = await guardarCierreSb(periodo, filas, rango);
+  // Bonos y viáticos pagados: PENDIENTE -> PAGADO con planilla_id (igual que los adelantos)
+  const idsConceptos = filas.flatMap((f) => f.concepto_ids ?? []);
+  const errConceptos = await marcarConceptosPagados(idsConceptos, id);
+  if (errConceptos) throw new ErpError(`Planilla guardada, pero no se pudieron marcar los bonos y viáticos como pagados: ${errConceptos}. Revíselos en Bonos y viáticos.`);
+  return id;
+}
+
+async function guardarCierreSb(periodo: string, filas: FilaCierre[], rango?: { desde: string; hasta: string }): Promise<string> {
   const sb = createClient();
   const { data, error } = await sb.rpc("cerrar_planilla", {
     p_periodo: periodo,
@@ -172,7 +184,7 @@ export async function guardarCajaPlanilla(id: string, caja: string): Promise<boo
   return !error;
 }
 
-const suma = (filas: FilaCierre[], k: "bruto" | "neto" | "descuento_afp" | "horas" | "adelantos" | "total_pagar") => r2(filas.reduce((a, f) => a + (Number(f[k]) || 0), 0));
+const suma = (filas: FilaCierre[], k: "bruto" | "neto" | "descuento_afp" | "horas" | "adelantos" | "conceptos" | "total_pagar") => r2(filas.reduce((a, f) => a + (Number(f[k]) || 0), 0));
 
 /** Inserta con todas las columnas; si la tabla solo tiene las básicas, reintenta con esas. */
 async function insertar<T>(tabla: string, completo: object | object[], basico: object | object[], select?: string): Promise<T> {
@@ -202,6 +214,7 @@ async function insertarDirecto(periodo: string, filas: FilaCierre[], rango?: { d
     total_descuento: suma(filas, "descuento_afp"),
     total_horas: suma(filas, "horas"),
     total_adelantos: suma(filas, "adelantos"),
+    total_conceptos: suma(filas, "conceptos"),
     total_pagar: suma(filas, "total_pagar"),
     asistencia_desde: rango?.desde || null,
     asistencia_hasta: rango?.hasta || null,
@@ -222,7 +235,7 @@ async function insertarDirecto(periodo: string, filas: FilaCierre[], rango?: { d
     neto: f.neto,
   }));
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const detCompleto = filas.map(({ adelanto_ids, ...f }, i) => ({ ...detBasico[i], ...f, orden: i + 1 }));
+  const detCompleto = filas.map(({ adelanto_ids, concepto_ids, ...f }, i) => ({ ...detBasico[i], ...f, orden: i + 1 }));
   try {
     await insertar("planilla_historial_detalle", detCompleto, detBasico);
   } catch (e) {
