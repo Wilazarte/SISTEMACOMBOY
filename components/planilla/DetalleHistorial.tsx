@@ -17,7 +17,7 @@ const horasTxt = (h: number) => h.toLocaleString("es-PE", { maximumFractionDigit
  * Boleta de un periodo cerrado: montos del historial (no se recalculan) y cada adelanto descontado en ese pago.
  * Usa el mismo código BOL-xxx-AAAA si la boleta ya se emitió.
  */
-async function boletaHistorial(h: HistorialPlanilla, d: HistorialDetalle): Promise<void> {
+export async function boletaHistorial(h: HistorialPlanilla, d: HistorialDetalle): Promise<void> {
   try {
     const adelantos = d.adelantos ? adelantosDelTrabajador({ id: d.trabajador_id, nombre: d.nombre, dni: d.dni }, await adelantosDescontadosEn(h.id)) : [];
     // Bonos y viáticos pagados en este cierre: el monto sale del total guardado (neto + bonos - adelantos)

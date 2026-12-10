@@ -42,6 +42,9 @@ export function PagarSemanaFiltrada({
   const bruto = r2(filas.reduce((a, f) => a + f.bruto, 0));
   const afp = r2(filas.reduce((a, f) => a + f.descuento_afp, 0));
   const adelantos = r2(filas.reduce((a, f) => a + f.adelantos, 0));
+  // Bonos y viáticos que suman al neto: el asiento debe cuadrar con el total pagado
+  const conceptos = r2(filas.reduce((a, f) => a + (f.conceptos ?? 0), 0));
+  const nConceptos = filas.reduce((a, f) => a + (f.concepto_ids?.length ?? 0), 0);
   const periodoPago = `${periodo} · ${grupo}`;
 
   if (yaPagado)
@@ -57,7 +60,7 @@ export function PagarSemanaFiltrada({
     try {
       id = await cerrarPlanilla(periodoPago, filas, rango);
       await guardarCajaPlanilla(id, caja);
-      asientoPlanilla({ id, periodo: periodoPago, bruto, descuento: afp, adelantos, pagado: total }, getSesion()?.usuario ?? "planilla");
+      asientoPlanilla({ id, periodo: periodoPago, bruto: r2(bruto + conceptos), descuento: afp, adelantos, pagado: total }, getSesion()?.usuario ?? "planilla");
     } catch (e) {
       toast(e instanceof Error ? e.message : "No se pudo pagar la semana.", "error");
       setGuardando(false);
@@ -108,6 +111,12 @@ export function PagarSemanaFiltrada({
             <b className="text-right">{soles(bruto)}</b>
             <span className="text-plomo-500">AFP / ONP</span>
             <b className="text-right text-red-600">- {soles(afp)}</b>
+            {conceptos !== 0 && (
+              <>
+                <span className="text-plomo-500">Bonos y viáticos ({nConceptos})</span>
+                <b className="text-right text-emerald-700">+ {soles(conceptos)}</b>
+              </>
+            )}
             <span className="text-plomo-500">Adelantos</span>
             <b className="text-right text-red-600">- {soles(adelantos)}</b>
             <span className="font-semibold text-fg">Total a pagar (egreso)</span>

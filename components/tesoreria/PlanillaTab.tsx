@@ -62,7 +62,8 @@ import { adelantosADescontar, pendientesDe, type Adelanto, type PendientesTrabaj
 import { conceptosDe, etiquetaTipo, type Concepto } from "@/lib/conceptos";
 import { useConceptosPendientes } from "@/components/planilla/useConceptosPendientes";
 import { ConceptosTrabajador } from "@/components/planilla/ConceptosTrabajador";
-import { trabajadoresPagadosPeriodo, type FilaCierre } from "@/lib/historial";
+import { detalleDeCierres, trabajadoresPagadosPeriodo, type FilaCierre, type HistorialDetalle, type HistorialPlanilla as CabeceraHistorial } from "@/lib/historial";
+import { boletaHistorial } from "@/components/planilla/DetalleHistorial";
 import type { AsistenciaPeriodo, DiaJustificado, LiquidacionPeriodo, ModoLiquidacion, TipoAfp, TipoSueldo, Trabajador } from "@/lib/types";
 
 type Tab = "trabajadores" | "personal" | "planilla" | "historial" | "contratistas";
@@ -275,6 +276,14 @@ function conAdelantos(c: TrabajadorCalc, grupos: Map<string, PendientesTrabajado
   };
 }
 
+/** Trabajador ya pagado en esta planilla: montos del cierre guardado (la pantalla ya no ve los bonos y adelantos pagados). */
+function conPagoGuardado(c: TrabajadorCalc, pago?: { fila: HistorialDetalle; historial: CabeceraHistorial }): TrabajadorCalc {
+  if (!pago) return c;
+  const f = pago.fila;
+  const conceptosMonto = f.conceptos ?? r2(f.total_pagar - f.neto + f.adelantos);
+  return { ...c, conceptosMonto, adelantosDescuento: f.adelantos, totalPagar: f.total_pagar };
+}
+
 /** Tooltip de la columna ADELANTOS: "10/09/2026 - Efectivo - Pasaje: S/ 500.00" por línea y el total. */
 function detalleAdelantosTxt(lista: Adelanto[]): string {
   const lineas = lista.map((a) => `${[fechaPE(a.fecha), a.medio_pago, a.motivo || "Sin motivo"].filter(Boolean).join(" - ")}: ${soles(a.monto)}`);
@@ -376,14 +385,35 @@ export default function PlanillaTab() {
     const m = mensualPeriodo ? rangoPeriodoMensual(periodo) : null;
     return m ? diasLaborables(m.desde, m.hasta) : 0;
   }, [mensualPeriodo, periodo]);
+  // Cierres guardados de este periodo y lo que se pagó a cada trabajador (para que la boleta y la lista muestren lo real)
+  const baseCierre = regimen === "RH" ? `${normalizarPeriodo(periodo)} · RH` : normalizarPeriodo(periodo);
+  const [pagosPeriodo, setPagosPeriodo] = useState<Map<string, { fila: HistorialDetalle; historial: CabeceraHistorial }>>(new Map());
+  useEffect(() => {
+    let vivo = true;
+    const cierres = historial.lista.filter((h) => h.periodo === baseCierre || h.periodo.startsWith(`${baseCierre} · `));
+    detalleDeCierres(cierres.map((h) => h.id))
+      .then((filas) => {
+        if (!vivo) return;
+        const m = new Map<string, { fila: HistorialDetalle; historial: CabeceraHistorial }>();
+        filas.forEach((fila) => {
+          const historial = cierres.find((h) => h.id === fila.historial_id);
+          if (historial && !m.has(fila.trabajador_id)) m.set(fila.trabajador_id, { fila, historial });
+        });
+        setPagosPeriodo(m);
+      })
+      .catch(() => vivo && setPagosPeriodo(new Map()));
+    return () => {
+      vivo = false;
+    };
+  }, [historial.lista, baseCierre]);
   // Bonos y viáticos PENDIENTES de este periodo (todos los trabajadores; cada uno se cruza por N°)
   const conceptosDelPeriodo = useMemo(() => conceptos.lista.filter((c) => c.periodo === normalizarPeriodo(periodo)), [conceptos.lista, periodo]);
   const calculados = useMemo(
     () =>
       trabajadores
         .filter((t) => t.activo && delTipoPeriodo(t) && regimenDe(t) === regimen)
-        .map((t) => conAdelantos(calcular(t, liq, excelPeriodo, delPeriodo.get(idAsistencia(periodo, t.id)), laborablesMes), adelantos.grupos, conceptosDelPeriodo)),
-    [trabajadores, liq, excelPeriodo, delPeriodo, periodo, mensualPeriodo, adelantos.grupos, regimen, laborablesMes, conceptosDelPeriodo]
+        .map((t) => conPagoGuardado(conAdelantos(calcular(t, liq, excelPeriodo, delPeriodo.get(idAsistencia(periodo, t.id)), laborablesMes), adelantos.grupos, conceptosDelPeriodo), pagosPeriodo.get(t.id))),
+    [trabajadores, liq, excelPeriodo, delPeriodo, periodo, mensualPeriodo, adelantos.grupos, regimen, laborablesMes, conceptosDelPeriodo, pagosPeriodo]
   );
   // Trabajadores de la otra frecuencia (no entran a esta planilla): aviso con acceso a su periodo
   const otraFrecuencia = trabajadores.filter((t) => t.activo && !delTipoPeriodo(t));
@@ -574,8 +604,11 @@ export default function PlanillaTab() {
     }
   };
 
-  const descargarPDF = (t: TrabajadorCalc) =>
-    ejecutarAsync(async () => {
+  const descargarPDF = (t: TrabajadorCalc) => {
+    // Ya pagado: la boleta sale del cierre guardado (bruto, AFP, adelantos, bonos y total reales)
+    const pago = pagosPeriodo.get(t.id);
+    if (pago) return boletaHistorial(pago.historial, pago.fila);
+    return ejecutarAsync(async () => {
       // Código global BOL-xxx-AAAA (uno por trabajador y periodo; al volver a descargar se reutiliza)
       const codigo = await codigoBoleta(normalizarPeriodo(periodo), t.id, t.nombre, t.totalPagar);
       // Ya pagado: fechas del cierre (asistencia y día del pago); sin pagar: las fechas del periodo y hoy
@@ -613,6 +646,7 @@ export default function PlanillaTab() {
         fechaPago: cierre?.fecha_cierre ? fechaLocal(cierre.fecha_cierre) : hoy(),
       }, codigo);
     }, "Boleta descargada");
+  };
 
   const importarBtn = !puedeEditar ? null : (
     <label
