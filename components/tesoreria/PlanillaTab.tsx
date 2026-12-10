@@ -38,6 +38,7 @@ import {
   useTrabajadores,
 } from "@/lib/storage";
 import { esSoporte, getSesion } from "@/lib/auth";
+import { puedeEditarModulo, rolesDe } from "@/lib/permisos";
 import { HORA_TARDANZA, aplicarAlias, horasReales, leerMarcaciones, resumirAsistencia, textoCsv, type AsistenciaMap } from "@/lib/asistencia";
 import { MODOS_LIQUIDACION, cambiarConfig, cambiarModo, liquidacionDe, liquidar, liquidarPorHora, type ResultadoLiquidacion } from "@/lib/liquidacion";
 import { CerrarSemana } from "@/components/planilla/CerrarSemana";
@@ -299,9 +300,9 @@ export default function PlanillaTab() {
   const nContratistas = maestro.length - trabajadores.length;
   const sesion = getSesion();
   const soloLectura = !!sesion?.soloLectura; // Gerencia: ver sin editar
-  const puedeEditar = !soloLectura && ["creador", "planilla", "tesoreria", "admin"].includes(sesion?.rol ?? "");
+  const puedeEditar = puedeEditarModulo(sesion, "finanzas");
   // Tabla de personal: solo Planilla y SOPORTE (RBAC)
-  const verPersonal = esSoporte(sesion) || sesion?.rol === "planilla";
+  const verPersonal = esSoporte(sesion) || rolesDe(sesion).includes("planilla");
   const [tab, setTab] = useState<Tab>("trabajadores");
 
   const historial = useHistorialPlanilla();

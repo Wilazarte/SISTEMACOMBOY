@@ -185,3 +185,26 @@ export const soloSecocha = (sesion: Sesion | null): boolean => {
   return (mods.length > 0 && mods.every((m) => m === RUTA_SUCURSAL)) || (sesion.rol === "sucursal" && !mods.includes("*"));
 };
 
+
+/** Roles que dan acceso a cada módulo (espejo de public.puede_editar_modulo en SQL, 20270132 y 20270206). */
+const ROLES_DE_MODULO: Record<string, string[]> = {
+  logistica: ["logistica", "almacen"],
+  almacen: ["almacen"],
+  finanzas: ["tesoreria", "planilla", "finanzas"],
+  produccion: ["produccion"],
+  ventas: ["ventas"],
+};
+
+/**
+ * ¿Puede EDITAR en este módulo? (Williams 2026-12-10: la única restricción es la que Soporte da en Usuarios y accesos).
+ * Edición explícita en un submódulo = sí. Solo lectura / Ninguno configurado y sin Edición = no. Sin configurar = el rol
+ * principal o adicional del módulo. Soporte (creador/admin) siempre. Sin el espejo SQL no hay regla única.
+ */
+export function puedeEditarModulo(sesion: Sesion | null, modulo: string): boolean {
+  if (!sesion || sesion.soloLectura) return false;
+  if (sesion.rol === "creador") return true;
+  const niveles = Object.values(sesion.permisosSubmodulos?.[modulo] ?? {});
+  if (niveles.includes("edicion")) return true;
+  if (niveles.some((n) => n === "lectura" || n === "ninguno")) return false;
+  return rolesDe(sesion).some((r) => (ROLES_DE_MODULO[modulo] ?? []).includes(r));
+}
