@@ -114,9 +114,18 @@ const aDetalle = (r: Record<string, unknown>): HistorialDetalle => ({
   descuento_afp: num(r.descuento_afp),
   neto: num(r.neto),
   adelantos: num(r.adelantos),
+  conceptos: r.conceptos == null ? undefined : num(r.conceptos),
   total_pagar: r.total_pagar == null ? num(r.neto) - num(r.adelantos) : num(r.total_pagar),
   origen: (r.origen as string | null) ?? null,
 });
+
+/** Detalle guardado de los cierres indicados (montos reales de la boleta ya pagada). */
+export async function detalleDeCierres(historialIds: string[]): Promise<HistorialDetalle[]> {
+  if (!historialIds.length) return [];
+  const { data, error } = await createClient().from("planilla_historial_detalle").select("*").in("historial_id", historialIds);
+  if (error) throw errorHistorial(error);
+  return (data ?? []).map(aDetalle);
+}
 
 /** Periodos cerrados, del más reciente al más antiguo. */
 export async function listarHistorial(): Promise<HistorialPlanilla[]> {
