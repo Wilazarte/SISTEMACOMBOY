@@ -38,6 +38,9 @@ export function CerrarSemana({
   const neto = r2(filas.reduce((a, f) => a + f.neto, 0));
   const horas = r2(filas.reduce((a, f) => a + f.horas, 0));
   const adelantos = r2(filas.reduce((a, f) => a + f.adelantos, 0));
+  // Bonos y viáticos que suman al neto (cada fila: total_pagar = neto + bonos - adelantos)
+  const conceptos = r2(filas.reduce((a, f) => a + (f.conceptos ?? 0), 0));
+  const nConceptos = filas.reduce((a, f) => a + (f.concepto_ids?.length ?? 0), 0);
   const nAdelantos = filas.reduce((a, f) => a + f.adelanto_ids.length, 0);
   const totalPagar = r2(filas.reduce((a, f) => a + f.total_pagar, 0));
   const sinAsistencia = filas.filter((f) => f.dias === 0).length;
@@ -56,8 +59,8 @@ export function CerrarSemana({
       id = await cerrarPlanilla(clave ?? periodo, filas, rango);
       await guardarCajaPlanilla(id, caja);
       // Contable: DEBE 62 Remuneraciones / HABER 10 Caja (+ AFP/ONP y adelantos descontados)
-      asientoPlanilla({ id, periodo: clave ?? periodo, bruto, descuento, adelantos, pagado: totalPagar }, getSesion()?.usuario ?? "planilla");
-    }, `Planilla ${periodo} pagada desde ${caja} y guardada en el historial${nAdelantos ? ` · ${nAdelantos} adelanto(s) descontado(s)` : ""}`);
+      asientoPlanilla({ id, periodo: clave ?? periodo, bruto: r2(bruto + conceptos), descuento, adelantos, pagado: totalPagar }, getSesion()?.usuario ?? "planilla");
+    }, `Planilla ${periodo} pagada desde ${caja} y guardada en el historial${nAdelantos ? ` · ${nAdelantos} adelanto(s) descontado(s)` : ""}${nConceptos ? ` · ${nConceptos} bono(s) o viático(s) pagado(s)` : ""}`);
     setGuardando(false);
     if (ok) {
       setAbierto(false);
@@ -88,6 +91,12 @@ export function CerrarSemana({
             <b className="text-right text-red-600">- {soles(descuento)}</b>
             <span className="text-plomo-500">Neto</span>
             <b className="text-right">{soles(neto)}</b>
+            {conceptos !== 0 && (
+              <>
+                <span className="text-plomo-500">Bonos y viáticos ({nConceptos})</span>
+                <b className="text-right text-emerald-700">+ {soles(conceptos)}</b>
+              </>
+            )}
             <span className="text-plomo-500">Adelantos descontados ({nAdelantos})</span>
             <b className="text-right text-red-600">- {soles(adelantos)}</b>
             <span className="font-semibold text-fg">Total a pagar</span>
@@ -102,6 +111,11 @@ export function CerrarSemana({
             )}
           </div>
           <SelectorCaja value={caja} onChange={setCaja} />
+          {nConceptos > 0 && (
+            <p className="text-xs text-plomo-600">
+              Los {nConceptos} bono(s) o viático(s) pendientes pasan a <b>PAGADO</b> y salen en la boleta.
+            </p>
+          )}
           {nAdelantos > 0 && (
             <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">
               Los {nAdelantos} adelanto(s) descontado(s) pasan a <b>DESCONTADO</b> y quedan vinculados a esta planilla.

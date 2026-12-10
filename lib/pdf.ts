@@ -507,6 +507,9 @@ export interface DatosBoleta {
   adelantos: number;
   /** Cada adelanto descontado en esta boleta (fecha, monto, motivo). Sin lista, la fila sale sin detalle. */
   adelantosDetalle?: AdelantoBoleta[];
+  /** Bonos y viáticos que suman al neto (0 o sin lista: no sale la fila). */
+  conceptos?: number;
+  conceptosDetalle?: ConceptoBoleta[];
   totalPagar: number;
   /** Días de asistencia que se pagan en esta boleta (YYYY-MM-DD). */
   asistenciaDesde?: string | null;
@@ -516,6 +519,18 @@ export interface DatosBoleta {
 }
 
 export type AdelantoBoleta = Pick<Adelanto, "fecha" | "monto" | "motivo" | "medio_pago">;
+
+/** Bono, viático u otro concepto que suma al sueldo del periodo (planilla_conceptos). */
+export type ConceptoBoleta = { tipo: string; fecha: string; monto: number; concepto: string | null };
+
+/** Una fila por bono o viático ("10/12/2026 - Bono - Productividad"). Sin detalle, una sola fila con el total. */
+function filasConceptos(d: DatosBoleta): string[][] {
+  if (!d.conceptos) return [];
+  const lista = d.conceptosDetalle ?? [];
+  if (!lista.length) return [["INGRESO", "Bonos y viáticos", "Detalle no disponible", soles(d.conceptos)]];
+  const filas = lista.map((c) => ["INGRESO", c.tipo, [fechaPE(c.fecha), c.concepto?.trim() || "Sin concepto"].join(" - "), soles(c.monto)]);
+  return lista.length > 1 ? [...filas, ["", "", "Total bonos y viáticos", soles(d.conceptos)]] : filas;
+}
 
 /** "Transferencia BCP" -> "Transf. BCP" (para que el detalle quepa en una línea). */
 const medioCorto = (m?: string | null) => (m ?? "").trim().replace(/^Transferencia\b/i, "Transf.");
@@ -571,12 +586,13 @@ export function pdfBoletaPago(d: DatosBoleta, codigo: string): void {
       ["INGRESO", "Remuneración básica", d.basicoDetalle, soles(d.basico)],
       ["INGRESO", "Horas extra", d.horasExtra, soles(d.montoExtra)],
       ["", "Remuneración bruta", "", soles(d.bruto)],
+      ...filasConceptos(d),
       ["DESCUENTO", `Aporte ${d.pension}`, `${d.afpPorcentaje}% de ${soles(d.bruto)} (sueldo pagado: ${d.basicoDetalle})`, `- ${soles(d.descuentoAfp)}`],
       ...filasAdelantos(d),
     ],
     alinearDerecha: [3],
     totales: [
-      ["Total ingresos", soles(d.bruto)],
+      ["Total ingresos", soles(d.bruto + (d.conceptos ?? 0))],
       ["Total descuentos", `- ${soles(d.descuentoAfp + d.adelantos)}`],
       ["NETO A PAGAR", soles(d.totalPagar)],
     ],
