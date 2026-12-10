@@ -377,14 +377,12 @@ export interface ConciliacionCobros {
   posiblesDuplicados: ItemConciliacion[];
   /** Cobros con fecha anterior a la emisión del documento. */
   anteriores: ItemConciliacion[];
-  /** Cobros a clientes que son la sede Secocha (venta entre sedes). */
-  entreSedes: ItemConciliacion[];
 }
 
 export function conciliarCobros(f: FuentesEEFF): ConciliacionCobros {
   const nps = new Map(f.notas.map((n) => [n.id, n]));
   const comps = new Map(f.comprobantes.map((c) => [c.id, c]));
-  const out: ConciliacionCobros = { sinDocumento: [], descuadres: [], posiblesDuplicados: [], anteriores: [], entreSedes: [] };
+  const out: ConciliacionCobros = { sinDocumento: [], descuadres: [], posiblesDuplicados: [], anteriores: [] };
   const item = (c: CobroVenta, detalle: string): ItemConciliacion => ({
     id: c.id,
     fecha: dia(c.fecha),
@@ -406,7 +404,6 @@ export function conciliarCobros(f: FuentesEEFF): ConciliacionCobros {
       out.sinDocumento.push(item(c, "El documento no aparece en Cuentas por cobrar de esta vista (otra sede o eliminado)."));
     if (np && dia(c.fecha) < dia(np.fecha)) out.anteriores.push(item(c, `Cobro anterior a la emisión de la ${np.numero} (${dia(np.fecha)}).`));
     if (comp && dia(c.fecha) < dia(comp.fecha)) out.anteriores.push(item(c, `Cobro anterior a la emisión del ${comp.numero} (${dia(comp.fecha)}).`));
-    if (norm(c.cliente).includes("SECOCHA")) out.entreSedes.push(item(c, "Cliente de la sede Secocha: venta entre sedes."));
     const clave = `${c.npId || c.comprobanteId || c.id}|${r2(c.monto)}|${norm(c.cuenta)}`;
     grupos.set(clave, [...(grupos.get(clave) ?? []), c]);
   }
@@ -423,7 +420,7 @@ export function conciliarCobros(f: FuentesEEFF): ConciliacionCobros {
       out.posiblesDuplicados.push(item(c, `${g.length} cobros de S/ ${r2(c.monto)} en ${c.cuenta} para el mismo documento (fechas: ${g.map((x) => dia(x.fecha)).join(", ")}). Revisar si alguno se registró dos veces.`));
   }
   const porFecha = (a: ItemConciliacion, b: ItemConciliacion) => a.fecha.localeCompare(b.fecha);
-  for (const k of ["sinDocumento", "descuadres", "posiblesDuplicados", "anteriores", "entreSedes"] as const) out[k].sort(porFecha);
+  for (const k of ["sinDocumento", "descuadres", "posiblesDuplicados", "anteriores"] as const) out[k].sort(porFecha);
   return out;
 }
 

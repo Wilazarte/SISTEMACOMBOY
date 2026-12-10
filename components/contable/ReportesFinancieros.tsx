@@ -104,7 +104,6 @@ function ConciliacionCobrosCard({ conc }: { conc: ReturnType<typeof conciliarCob
     { clave: "posiblesDuplicados", titulo: "Posibles cobros duplicados", ayuda: "Mismo documento, mismo monto y misma caja registrados más de una vez.", items: conc.posiblesDuplicados },
     { clave: "sinDocumento", titulo: "Cobros sin documento en esta vista", ayuda: "Sí suman al flujo; su NP o comprobante no aparece en Cuentas por cobrar (otra sede o eliminado).", items: conc.sinDocumento },
     { clave: "anteriores", titulo: "Cobros anteriores a la emisión", ayuda: "La fecha del cobro es anterior a la del documento.", items: conc.anteriores },
-    { clave: "entreSedes", titulo: "Cobros a la sede Secocha", ayuda: "Venta entre sedes: revisar si debe tratarse como transferencia y no como ingreso.", items: conc.entreSedes },
   ];
   const conObs = grupos.filter((g) => g.items.length > 0);
   return (
