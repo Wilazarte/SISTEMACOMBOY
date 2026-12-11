@@ -51,7 +51,7 @@ export async function fichaCostoPDF(hoja: HojaCosto, costos: CostosHoja, items: 
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
-  const logo = await imagen("/comboy-logo.png");
+  const logo = await imagen("/logo-documentos.png");
   const qr = await QRCode.toDataURL(`COMBOY VID|${hoja.codigo}|${hoja.orden_produccion_id}|v${d.version}|${d.hash}`, { margin: 0, width: 220, color: { dark: "#11212D", light: "#FFFFFF" } });
 
   const marcaAgua = () => {
@@ -70,8 +70,12 @@ export async function fichaCostoPDF(hoja: HojaCosto, costos: CostosHoja, items: 
     doc.setFillColor(...VINO);
     doc.rect(0, 26, W, 1.2, "F");
     if (logo) {
-      const h = 16;
-      doc.addImage(logo.data, "PNG", M, 5, (logo.w / logo.h) * h, h);
+      // Placa blanca: el logo oficial (sin fondo) tiene partes azul noche que no se verían sobre la franja oscura
+      const h = 15;
+      const w = (logo.w / logo.h) * h;
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(M - 2, 4, w + 4, h + 3, 1.5, 1.5, "F");
+      doc.addImage(logo.data, "PNG", M, 5.5, w, h);
     }
     doc.setTextColor(255, 255, 255);
     doc.setFont("times", "bold");
