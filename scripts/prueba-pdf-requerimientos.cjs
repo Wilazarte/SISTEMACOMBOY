@@ -26,11 +26,11 @@ const reqs = {
 };
 (async () => {
 // Logo real (en el navegador lo carga cargarLogo con fetch/FileReader/Image)
-const png = fs.readFileSync(root + "/public/comboy-logo.png");
+const png = fs.readFileSync(root + "/public/logo-documentos.png");
 globalThis.window = globalThis.window || {};
 globalThis.fetch = async () => ({ blob: async () => png });
 globalThis.FileReader = class { readAsDataURL(b) { this.result = "data:image/png;base64," + b.toString("base64"); this.onload(); } };
-globalThis.Image = class { set src(v) { this.naturalWidth = 800; this.naturalHeight = 341; this.onload(); } };
+globalThis.Image = class { set src(v) { this.naturalWidth = 958; this.naturalHeight = 375; this.onload(); } };
 await jiti(root + "/lib/pdf.ts").cargarLogo();
 for (const [n, r] of Object.entries(reqs)) {
   const doc = generarDocumento("REQ", sedeOrigenReq(r), r);
