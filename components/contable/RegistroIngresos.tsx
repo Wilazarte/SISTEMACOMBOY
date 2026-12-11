@@ -4,17 +4,19 @@ import { useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, HandCoins, X } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Select, Table, Td, cn } from "@/components/ui";
 import { KEYS, fechaPE, soles, useStore } from "@/lib/storage";
-import type { CobroVenta, ComprobanteVenta, MovimientoCajaManual, NotaPedido } from "@/lib/types";
-import { cobrosVigentes } from "@/lib/cobros";
+import type { Cliente, CobroVenta, ComprobanteVenta, MovimientoCajaManual, NotaPedido } from "@/lib/types";
+import { clientesInternos, cobrosVigentes, esCobroInterno } from "@/lib/cobros";
 import { guardarExcel } from "@/lib/guardarArchivo";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre"];
 
-type Origen = "COMPROBANTE" | "NP" | "MANUAL";
+type Origen = "COMPROBANTE" | "NP" | "MANUAL" | "TRASLADO";
 const ORIGEN: Record<Origen, { label: string; cls: string }> = {
   COMPROBANTE: { label: "Cobro comprobante", cls: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
   NP: { label: "Cobro nota de pedido", cls: "bg-sky-50 text-sky-800 ring-sky-200" },
   MANUAL: { label: "Ingreso a caja", cls: "bg-plomo-100 text-plomo-600 ring-plomo-200" },
+  // Cobros de NP a la propia tienda de Secocha: traslado entre sedes, no es ingreso (solo se ven si se filtran)
+  TRASLADO: { label: "Traslado interno (no es ingreso)", cls: "bg-amber-50 text-amber-800 ring-amber-200" },
 };
 
 /** Una fila del registro: un cobro de Ventas o un ingreso manual de caja (Estados de cuenta). */
@@ -32,10 +34,10 @@ interface FilaIngreso {
   usuario: string;
 }
 
-const deCobro = (c: CobroVenta): FilaIngreso => ({
+const deCobro = (c: CobroVenta, interno: boolean): FilaIngreso => ({
   id: `c-${c.id}`,
   fecha: c.fecha,
-  origen: c.npId ? "NP" : "COMPROBANTE",
+  origen: interno ? "TRASLADO" : c.npId ? "NP" : "COMPROBANTE",
   cliente: c.cliente || "",
   documento: c.npId ? c.npNumero || "" : c.comprobanteNumero || "",
   medio: c.medio,
@@ -72,6 +74,7 @@ export function RegistroIngresos({ anio, mes }: { anio: number; mes: number | nu
   const cobrosTodos = useStore<CobroVenta[]>(KEYS.COBROS, []);
   const comprobantes = useStore<ComprobanteVenta[]>(KEYS.COMPROBANTES, []);
   const notas = useStore<NotaPedido[]>(KEYS.NOTAS_PEDIDO, []);
+  const maestroClientes = useStore<Cliente[]>(KEYS.CLIENTES, []);
   // Sin los cobros de comprobantes o NP anulados (lib/cobros.ts)
   const cobros = useMemo(() => cobrosVigentes(cobrosTodos, comprobantes, notas), [cobrosTodos, comprobantes, notas]);
   const manuales = useStore<MovimientoCajaManual[]>(KEYS.MOV_CAJA, []);
@@ -94,12 +97,13 @@ export function RegistroIngresos({ anio, mes }: { anio: number; mes: number | nu
     setHasta(finPeriodo);
   }, [inicioPeriodo, finPeriodo]);
 
+  const internos = useMemo(() => clientesInternos(maestroClientes), [maestroClientes]);
   const todas = useMemo(
     () =>
-      [...cobros.map(deCobro), ...manuales.filter((m) => m.tipo === "INGRESO").map(deManual)].sort(
+      [...cobros.map((c) => deCobro(c, esCobroInterno(c, notas, comprobantes, internos))), ...manuales.filter((m) => m.tipo === "INGRESO").map(deManual)].sort(
         (a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id)
       ),
-    [cobros, manuales]
+    [cobros, manuales, notas, comprobantes, internos]
   );
   const clientes = useMemo(() => unicos(todas.map((f) => f.cliente)), [todas]);
   const cajas = useMemo(() => unicos(todas.map((f) => f.caja)), [todas]);
@@ -112,7 +116,8 @@ export function RegistroIngresos({ anio, mes }: { anio: number; mes: number | nu
       (!cliente || f.cliente === cliente) &&
       (!caja || f.caja === caja) &&
       (!medio || f.medio === medio) &&
-      (!origen || f.origen === origen) &&
+      // Sin filtro de origen no salen los traslados internos (no son ingresos)
+      (origen ? f.origen === origen : f.origen !== "TRASLADO") &&
       (!texto || `${f.cliente} ${f.documento} ${f.referencia} ${f.detalle} ${f.caja} ${f.usuario}`.toLowerCase().includes(texto))
   );
 
