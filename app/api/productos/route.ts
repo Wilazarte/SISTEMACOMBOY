@@ -48,8 +48,8 @@ export async function POST(req: Request) {
     const err = validarAltaSede({ ...alta, precioCompra: Number(alta.precioCompra), precioVenta: Number(alta.precioVenta) }, hoyPE);
     if (err) return NextResponse.json({ error: "DATOS_INVALIDOS", mensaje: err }, { status: 400 });
   }
-  const { data: perfil } = await sb.from("perfiles").select("rol, solo_lectura, permisos_submodulos").eq("id", user.id).maybeSingle();
-  if (!alta && !puedeCrearProductos({ rol: perfil?.rol, soloLectura: perfil?.solo_lectura, permisosSubmodulos: perfil?.permisos_submodulos }))
+  const { data: perfil } = await sb.from("perfiles").select("rol, solo_lectura, permisos_submodulos, roles_extra, modulo_asignado").eq("id", user.id).maybeSingle();
+  if (!alta && !puedeCrearProductos({ rol: perfil?.rol, soloLectura: perfil?.solo_lectura, permisosSubmodulos: perfil?.permisos_submodulos, rolesExtra: perfil?.roles_extra, moduloAsignado: perfil?.modulo_asignado }))
     return NextResponse.json({ error: "SOLO_ADMIN", mensaje: 'No tiene permiso para crear productos. Use "Solicitar nuevo producto maestro".' }, { status: 403 });
 
   // Mismo nombre normalizado o alias: no se crea, se sugiere el existente

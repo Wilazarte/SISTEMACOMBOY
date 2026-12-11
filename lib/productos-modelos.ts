@@ -83,11 +83,23 @@ export interface PerfilProductos {
   rol?: string | null;
   soloLectura?: boolean | null;
   permisosSubmodulos?: Record<string, Record<string, string>> | null;
+  /** perfiles.roles_extra (módulos adicionales). */
+  rolesExtra?: string[] | null;
+  /** perfiles.modulo_asignado (LOGISTICA, ALMACEN…). */
+  moduloAsignado?: string | null;
+}
+
+/** Usuario de Logística: rol principal, módulo asignado o módulo adicional (SQL 20270208). */
+export function esUsuarioLogistica(p: PerfilProductos | null | undefined): boolean {
+  if (!p) return false;
+  return p.rol === "logistica" || (p.moduloAsignado ?? "").toUpperCase() === "LOGISTICA" || (p.rolesExtra ?? []).includes("logistica");
 }
 
 export function puedeCrearProductos(p: PerfilProductos | null | undefined): boolean {
   if (!p || p.soloLectura) return false;
   if (p.rol === "creador" || p.rol === "admin") return true;
+  // Williams 2026-12-11: todo usuario de Logística crea productos al instante, sin solicitud.
+  if (esUsuarioLogistica(p)) return true;
   return Object.values(p.permisosSubmodulos ?? {}).some((modulo) => modulo?.[SLUG_CATALOGO_PRODUCTOS] === "edicion");
 }
 
