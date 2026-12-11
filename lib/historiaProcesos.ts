@@ -21,6 +21,7 @@
 import { fechaPE, getCompras, getCotizaciones, getFacturas, getGuias, getKardex, getOrdenes, getOrdenesServicio, getPendientes, getProcesados, soles } from "./storage";
 import { estadoOD, getCobros, getComprobantes, getCotizacionesSec, getDespachos, getNotasPedido } from "./ventas";
 import { getMantenimientos } from "./mantenimientos";
+import { cobrosVigentes } from "./cobros";
 import { equipoDeLinea, getEquipos, getMovimientos, type EquipoTerminado } from "./equipos";
 import { getOrdenesProduccion, type OrdenProduccion } from "./produccion";
 import { consumosDeChasis } from "./inventario";
@@ -868,7 +869,7 @@ function historiaNP(np: NotaPedido): HistoriaProceso {
       bitacora: [],
     });
   }
-  getCobros()
+  cobrosVigentes(getCobros(), getComprobantes(), getNotasPedido())
     .filter((c) => c.npId === np.id || comps.some((x) => x.id === c.comprobanteId))
     .forEach((c) =>
       docs.push({
