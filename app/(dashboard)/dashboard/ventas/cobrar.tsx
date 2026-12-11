@@ -30,6 +30,7 @@ import type { CobroVenta, ComprobanteExterno, ComprobanteVenta, NotaPedido, Tipo
 import { CUENTAS_COBRO, medioCobro } from "./comun";
 import { pdfConstanciaNoAdeudo, pdfNotaPedidoActualizada, pdfReporteDeuda } from "@/lib/pdf";
 import { guardarExcel } from "@/lib/guardarArchivo";
+import { cobrosVigentes } from "@/lib/cobros";
 
 const filtrosVacios = {
   buscar: "",
@@ -60,7 +61,8 @@ export function CuentasPorCobrar() {
     secocha ? (MEDIOS_COBRO_SECOCHA.find((c) => c.nombre === cuenta)?.tipo === "EFECTIVO" ? "CAJA" : "BANCO") : medioCobro(cuenta);
   const notas = useStore<NotaPedido[]>(KEYS.NOTAS_PEDIDO, []);
   const comprobantes = useStore<ComprobanteVenta[]>(KEYS.COMPROBANTES, []);
-  const cobros = useStore<CobroVenta[]>(KEYS.COBROS, []);
+  // Sin los cobros de boletas / facturas anuladas ni de NP anuladas (lib/cobros.ts)
+  const cobros = cobrosVigentes(useStore<CobroVenta[]>(KEYS.COBROS, []), comprobantes, notas);
   const [f, setF] = useState(filtrosVacios);
   const { showFiltros, setShowFiltros } = useTogglePanel();
   const [reporte, setReporte] = useState<AgruparDeuda | null>(null);
@@ -462,7 +464,7 @@ export function CuentasPorCobrar() {
                   // Un comprobante al contado ya cancelado sale de la lista de Cuentas por cobrar: se arma su fila igual
                   const c = getComprobantes().map((x) => (x.id === sel.id && x.formaPago === "CONTADO" ? { ...x, formaPago: "CREDITO" as ComprobanteVenta["formaPago"] } : x));
                   const fila = filasCxC(n, c).find((x) => x.origen === sel.origen && x.id === sel.id);
-                  if (fila && fila.saldo <= 0.001) verConstancia(fila, n, c, getCobros());
+                  if (fila && fila.saldo <= 0.001) verConstancia(fila, n, c, cobrosVigentes(getCobros(), c, n));
                 }
               }
             }}

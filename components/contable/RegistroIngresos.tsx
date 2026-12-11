@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, HandCoins, X } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Select, Table, Td, cn } from "@/components/ui";
 import { KEYS, fechaPE, soles, useStore } from "@/lib/storage";
-import type { CobroVenta, MovimientoCajaManual } from "@/lib/types";
+import type { CobroVenta, ComprobanteVenta, MovimientoCajaManual, NotaPedido } from "@/lib/types";
+import { cobrosVigentes } from "@/lib/cobros";
 import { guardarExcel } from "@/lib/guardarArchivo";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -68,7 +69,11 @@ const ultimoDia = (anio: number, mes: number) => new Date(anio, mes, 0).getDate(
  * Solo lectura: los cobros se registran en Cuentas por cobrar y los ingresos de caja en Estados de cuenta.
  */
 export function RegistroIngresos({ anio, mes }: { anio: number; mes: number | null }) {
-  const cobros = useStore<CobroVenta[]>(KEYS.COBROS, []);
+  const cobrosTodos = useStore<CobroVenta[]>(KEYS.COBROS, []);
+  const comprobantes = useStore<ComprobanteVenta[]>(KEYS.COMPROBANTES, []);
+  const notas = useStore<NotaPedido[]>(KEYS.NOTAS_PEDIDO, []);
+  // Sin los cobros de comprobantes o NP anulados (lib/cobros.ts)
+  const cobros = useMemo(() => cobrosVigentes(cobrosTodos, comprobantes, notas), [cobrosTodos, comprobantes, notas]);
   const manuales = useStore<MovimientoCajaManual[]>(KEYS.MOV_CAJA, []);
 
   const inicioPeriodo = mes ? `${anio}-${String(mes).padStart(2, "0")}-01` : `${anio}-01-01`;

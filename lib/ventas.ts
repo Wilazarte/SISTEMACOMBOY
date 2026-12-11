@@ -880,6 +880,8 @@ export function anularNP(id: string, motivo: string, rol: Rol): void {
       { tipo: "INGRESO", documento: `ANULACION ${previa.numero}`, motivo: motivo.trim() }
     );
   revertirAsiento("NP", id, motivo.trim(), String(rol));
+  // Cobros de la NP anulada: dejan de contar en los reportes (lib/cobros.ts) y se revierte su asiento
+  if (previa) revertirAsientosCobros(getCobros().filter((x) => x.npId === id), `${previa.numero} anulada`);
 }
 
 export async function clonarNP(id: string, vendedor: string, rol: Rol): Promise<NotaPedido> {
@@ -1373,6 +1375,17 @@ export function anularComprobante(id: string, motivo: string, rol: Rol, opciones
   for (const npId of npIdsDe(c))
     if (getNotasPedido().find((n) => n.id === npId)?.comprobanteId === c.id)
       actualizarNP(npId, (n) => ({ ...n, estado: "APROBADA", comprobanteId: undefined, historial: [...n.historial, nuevoEvento(rol, "Comprobante anulado", c.numero)] }));
+  // Cobros propios del comprobante (no los de la NP): dejan de contar en los reportes (lib/cobros.ts) y se revierte su asiento
+  revertirAsientosCobros(getCobros().filter((x) => x.comprobanteId === c.id && !x.npId), `${c.numero} anulado`);
+}
+
+/** Reversa contable de los cobros de un documento anulado (los cobros se conservan como registro; ver lib/cobros.ts). */
+function revertirAsientosCobros(cobros: CobroVenta[], motivo: string): void {
+  if (!cobros.length) return;
+  escribir(KEYS.ASIENTOS, [
+    ...cobros.map((x) => asientoCobroManual(x, `Reversa cobro ${x.npNumero || x.comprobanteNumero} (${motivo}) · ${x.cliente} · ${x.cuenta}`, -1)),
+    ...getAsientos(),
+  ]);
 }
 
 /** Devuelve al almacén lo que salió con los despachos de una orden (AJUSTE en kardex). */

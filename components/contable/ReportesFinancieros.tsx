@@ -44,6 +44,7 @@ import { EMPRESA } from "@/lib/empresa";
 import { guardarExcel } from "@/lib/guardarArchivo";
 import { pdfReporteFinanciero, type FilaReporteFin } from "@/lib/pdf";
 import { KEYS, fechaPE, hoy, soles, useStore } from "@/lib/storage";
+import { cobrosVigentes } from "@/lib/cobros";
 import type { CobroVenta, Compra, ComprobanteVenta, Factura, MovimientoCajaManual, MovimientoKardex, NotaPedido, StockItem } from "@/lib/types";
 
 // ------------------------------------------------------------------ Datos
@@ -71,7 +72,8 @@ export function useFuentesEEFF(): FuentesEEFF {
       .catch(() => setPlanilla(null)); // sin permiso a la planilla: se usan los pagos de planilla
   }, []);
   return useMemo(
-    () => ({ facturas, compras, adelantos, manuales, cobros, notas, comprobantes, stock, kardex, activos: activosRaw.map(normalizarActivo), planilla, datos }),
+    // Cobros vigentes: sin los de comprobantes o NP anulados (lib/cobros.ts)
+    () => ({ facturas, compras, adelantos, manuales, cobros: cobrosVigentes(cobros, comprobantes, notas), notas, comprobantes, stock, kardex, activos: activosRaw.map(normalizarActivo), planilla, datos }),
     [facturas, compras, adelantos, manuales, cobros, notas, comprobantes, stock, kardex, activosRaw, planilla, datos]
   );
 }
