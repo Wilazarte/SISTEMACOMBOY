@@ -136,6 +136,7 @@ export function UnidadProducto({
   opciones = UNIDADES,
   modulo,
   className,
+  conSolicitud = true,
 }: {
   nombre: string;
   value: string;
@@ -143,6 +144,8 @@ export function UnidadProducto({
   opciones?: readonly string[];
   modulo?: string;
   className?: string;
+  /** false: sin el enlace "¿Otra unidad?" (gastos de Tesorería, que no piden registrar producto nuevo). */
+  conSolicitud?: boolean;
 }) {
   useCatalogo(); // vuelve a dibujar cuando carga o cambia el catálogo
   const p = nombre?.trim() ? buscarProducto(nombre) : undefined;
@@ -172,9 +175,11 @@ export function UnidadProducto({
         title={`Unidad del catálogo maestro (${p.sku}). Para otra unidad, solicite un producto nuevo.`}
         aria-label="Unidad (del catálogo)"
       />
-      <button type="button" onClick={() => setSolicitar(true)} className="mt-0.5 block whitespace-nowrap text-[11px] text-amber-600 hover:underline">
-        ¿Otra unidad?
-      </button>
+      {conSolicitud && (
+        <button type="button" onClick={() => setSolicitar(true)} className="mt-0.5 block whitespace-nowrap text-[11px] text-amber-600 hover:underline">
+          ¿Otra unidad?
+        </button>
+      )}
       {solicitar && (
         <SolicitarProducto
           nombre={`${p.nombre_normalizado} `}

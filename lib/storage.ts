@@ -57,7 +57,7 @@ import type {
 } from "./types";
 import { generarCodigo } from "./utils/codigos";
 import { clavesDeModulos } from "./storage.por-modulo";
-import { buscarProducto, canonizarItems, catalogoDisponible } from "./productos";
+import { buscarProducto, canonizarItems, canonizarItemsLibre, catalogoDisponible } from "./productos";
 import { normalizarNombre } from "./productos-modelos";
 import { sedeNormalizada } from "./constantes";
 import { exigirRucSunat } from "./ruc";
@@ -3564,7 +3564,8 @@ export async function registrarGastoCompleto(
     const filas = opc.items.filter((i) => i.nombre.trim());
     if (!filas.length) throw new ErpError("Agregue al menos un producto a la orden de compra.");
     if (filas.some((i) => !(i.cantidad > 0) || !(i.precioUnit > 0))) throw new ErpError("Cada producto de la OC necesita cantidad y precio mayores a 0.");
-    const items: ItemPrecio[] = canonizarItems(filas).map((i) => ({
+    // Gasto sin stock: no exige el catálogo maestro (el producto nuevo se registra recién al ingresar a almacén)
+    const items: ItemPrecio[] = canonizarItemsLibre(filas).map((i) => ({
       itemReqId: uid(),
       nombre: i.nombre,
       ...(i.productoId ? { productoId: i.productoId, sku: i.sku } : {}),

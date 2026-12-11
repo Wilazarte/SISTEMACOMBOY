@@ -282,7 +282,22 @@ export function canonizarItems<T extends { nombre: string }>(items: T[]): (T & {
   });
 }
 
-export const esAdminProductos = (rol?: string): boolean => rol === "creador" || rol === "admin";
+/**
+ * Como canonizarItems, pero sin exigir el catálogo: el producto que está en el catálogo toma su nombre oficial, SKU
+ * y unidad; el que no está se guarda con el nombre escrito (normalizado). Para gastos de Tesorería, que no ingresan
+ * a stock: el producto nuevo se registra recién cuando va al almacén (ingresarStock / ingreso de OC sí lo exigen).
+ */
+export function canonizarItemsLibre<T extends { nombre: string }>(items: T[]): (T & { productoId?: string; sku?: string })[] {
+  return items.map((i) => {
+    const norm = normalizarNombre(i.nombre);
+    const p = estado.disponible ? porNombre.get(norm) : undefined;
+    if (!p) return { ...i, nombre: norm };
+    const unidad = "unidad" in i && p.unidad ? { unidad: p.unidad.trim().toUpperCase() } : {};
+    return { ...i, nombre: p.nombre_normalizado, productoId: p.id, sku: p.sku, ...unidad };
+  });
+}
+
+export const esAdminProductos =(rol?: string): boolean => rol === "creador" || rol === "admin";
 
 // ---------------------------------------------------------------------
 // Escritura
