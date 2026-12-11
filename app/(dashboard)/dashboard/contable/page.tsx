@@ -3,8 +3,9 @@
 import { Fragment, useMemo, useState } from "react";
 import { EstadosCuenta } from "@/components/contable/EstadosCuenta";
 import { ActivosEmpresa } from "@/components/contable/ActivosEmpresa";
+import { RegistroIngresos } from "@/components/contable/RegistroIngresos";
 import { EstadosFinancierosTab, FlujoCajaTab, RatiosTab } from "@/components/contable/ReportesFinancieros";
-import { BookOpen, Gauge, HandCoins, Laptop, FilePlus2, History, Search, ChevronDown, ChevronRight, FileBarChart2, Landmark, Lock, LockOpen, Scale, Sparkles, Wallet } from "lucide-react";
+import { BookOpen, Coins, Gauge, HandCoins, Laptop, FilePlus2, History, Search, ChevronDown, ChevronRight, FileBarChart2, Landmark, Lock, LockOpen, Scale, Sparkles, Wallet } from "lucide-react";
 import { Button, Card, CardHeader, Empty, Field, Select, Table, Tabs, Td, cn, ejecutar, ejecutarAsync, toast } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
 import {
@@ -26,7 +27,7 @@ import { generarAsientosAutomaticos } from "@/lib/contable-auto";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
 import { KEYS, fechaPE, soles, tablaDisponible, useRol, useStore } from "@/lib/storage";
 
-type Tab = "diario" | "mayor" | "balance" | "flujo" | "eeff" | "ratios" | "estados" | "activos";
+type Tab = "diario" | "mayor" | "balance" | "flujo" | "eeff" | "ratios" | "estados" | "ingresos" | "activos";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre"];
 
@@ -87,7 +88,9 @@ export default function ContablePage() {
           {/* El nombre del módulo ya está en la barra superior (Williams 2026-11-16): solo para lectores de pantalla */}
           <h1 className="sr-only">Contable</h1>
           <p className="mt-1 text-[13px] text-plomo-600">
-            {tab === "activos"
+            {tab === "ingresos"
+              ? "Registro de ingresos y cobros: cobros de Ventas e ingresos a caja, con filtros por periodo, cliente, fechas y caja de destino"
+              : tab === "activos"
               ? "Registro de activos de la empresa: responsable, ficha de entrega, mantenimiento, depreciación y baja"
               : tab === "flujo" || tab === "eeff" || tab === "ratios"
                 ? "Flujo de caja, Estados financieros y Ratios · calculados con los cobros, pagos, ventas, compras, stock, activos y planilla del ERP"
@@ -126,7 +129,7 @@ export default function ContablePage() {
         )}
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <Stat label="Periodo" valor={nombrePeriodo} />
-          {!["flujo", "eeff", "ratios"].includes(tab) && (
+          {!["flujo", "eeff", "ratios", "ingresos"].includes(tab) && (
             <>
               <Stat label="Asientos del periodo" valor={String(delPeriodo.length)} />
               <Stat label="Debe" valor={soles(delPeriodo.reduce((a, x) => a + x.lineas.reduce((b, l) => b + l.debe, 0), 0))} />
@@ -157,11 +160,13 @@ export default function ContablePage() {
           { id: "eeff", label: "Estados financieros", icon: <FileBarChart2 size={16} /> },
           { id: "ratios", label: "Ratios", icon: <Gauge size={16} /> },
           { id: "estados", label: "Estados de cuenta", icon: <Wallet size={16} /> },
+          { id: "ingresos", label: "Ingresos y cobros", icon: <Coins size={16} /> },
           { id: "activos", label: "Activos", icon: <Laptop size={16} /> },
         ]}
       />
 
       {tab === "activos" && <ActivosEmpresa />}
+      {tab === "ingresos" && <RegistroIngresos anio={filtro.anio} mes={filtro.mes} />}
       {tab === "estados" && <EstadosCuenta anio={filtro.anio} mes={filtro.mes} onVerDiario={() => setTab("diario")} />}
       {tab === "diario" && <LibroDiario asientos={delPeriodo} titulo={nombrePeriodo} />}
       {tab === "mayor" && <Mayor asientos={delPeriodo} titulo={nombrePeriodo} />}

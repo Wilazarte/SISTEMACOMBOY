@@ -134,6 +134,7 @@ const ICONO_ACCION: Record<string, LucideIcon> = {
   eeff: BarChart3,
   ratios: Gauge,
   "estados-cuenta": Banknote,
+  "ingresos-cobros": Coins,
   activos: Laptop,
   "facturas-emitidas": Receipt,
   "cuentas-por-cobrar": CircleDollarSign,
