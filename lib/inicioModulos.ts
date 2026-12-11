@@ -172,6 +172,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "eeff", label: "Estados Financieros (Situación y Resultados)", grupo: "Contabilidad", destino: `${K}?tab=eeff`, requiere: "canViewFacturas" },
     { slug: "ratios", label: "Ratios financieros", grupo: "Contabilidad", destino: `${K}?tab=ratios`, requiere: "canViewFacturas" },
     { slug: "estados-cuenta", label: "Estados de cuenta", grupo: "Contabilidad", destino: `${K}?tab=estados`, requiere: "canViewFacturas" },
+    { slug: "ingresos-cobros", label: "Registro de ingresos y cobros", grupo: "Contabilidad", destino: `${K}?tab=ingresos`, requiere: "canViewFacturas" },
     { slug: "activos", label: "Activos de la empresa (entrega, mantenimiento, depreciación)", grupo: "Contabilidad", destino: `${K}?tab=activos` },
     { slug: "validar-costos-produccion", label: "Validar costos de producción", grupo: "Contabilidad", destino: "/finanzas/costos-produccion" },
 
