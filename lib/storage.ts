@@ -958,7 +958,10 @@ export function escribir<T>(key: StoreKey, value: T): void {
           ? "Su usuario no tiene permiso para guardar este cambio."
           : err.code === "23505" && /almacen_stock_producto_sede/.test(err.message ?? "")
             ? "No se guardó el stock: ese producto ya tiene una fila en ese almacén (otro usuario lo registró al mismo tiempo). La pantalla se actualizó; avise a Soporte antes de repetir el registro."
-            : `No se guardó en el servidor: ${err.message ?? e}`
+            : err.code === "23505" && /_numero_unico/.test(err.message ?? "")
+              ? // Williams 2026-12-11: NP / OD / OC no pueden repetir número en la misma sede (SQL 20270209_numeracion_unica)
+                "No se guardó: ese número de documento ya existe. La numeración se desfasó; avise a Soporte antes de volver a intentarlo."
+              : `No se guardó en el servidor: ${err.message ?? e}`
       );
       sucias.add(key); // se vuelve a lo que realmente hay en el servidor
     } finally {
