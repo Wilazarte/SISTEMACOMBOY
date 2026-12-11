@@ -1719,6 +1719,18 @@ export function datosConstancia(fila: FilaCxC, notas: NotaPedido[], comprobantes
 }
 
 /** Cobro a cuenta de una NP aprobada: DEBE Caja/Banco / HABER 1212 (la venta ya se registró al aprobar). */
+/**
+ * Williams 2026-12-11: el cobro de NP-0032 (S/ 6,400, op. 04356208) se guardó dos veces y el flujo de caja lo sumó doble.
+ * Un mismo documento no puede tener dos cobros con el mismo N° de operación, monto y caja / banco.
+ */
+function exigirCobroNoDuplicado(delDocumento: CobroVenta[], monto: number, cuenta: string, referencia: string, documento: string): void {
+  const op = referencia.trim().toUpperCase();
+  if (!op) return;
+  const previo = delDocumento.find((x) => x.referencia.trim().toUpperCase() === op && Math.abs(x.monto - monto) < 0.005 && x.cuenta.trim() === cuenta);
+  if (previo)
+    throw new ErpError(`Este cobro ya está registrado: ${documento} · S/ ${monto.toFixed(2)} · ${cuenta} · op. ${referencia.trim()} (${previo.fecha}, ${previo.usuario}).`);
+}
+
 export function registrarCobroNP(
   npId: string,
   datos: { monto: number; medio: CobroVenta["medio"]; cuenta: string; referencia: string; fecha: string; observacion?: string },
@@ -1735,6 +1747,7 @@ export function registrarCobroNP(
   if (monto > saldo + 0.001) throw new ErpError(`El monto supera el saldo (S/ ${saldo.toFixed(2)}).`);
   if (!datos.cuenta.trim()) throw new ErpError("Indique la caja o banco.");
   const cuenta = datos.cuenta.trim();
+  exigirCobroNoDuplicado(getCobros().filter((x) => x.npId === np.id), monto, cuenta, datos.referencia, np.numero);
   const ref = np.comprobanteExterno ? `${np.numero} (${np.comprobanteExterno.numero})` : np.numero;
   const cobro: CobroVenta = {
     id: uid(),
@@ -1856,6 +1869,7 @@ export function registrarCobro(
   if (!(monto > 0)) throw new ErpError("El monto debe ser mayor a 0.");
   if (monto > c.saldo + 0.001) throw new ErpError(`El monto supera el saldo (S/ ${c.saldo.toFixed(2)}).`);
   if (!datos.cuenta.trim()) throw new ErpError("Indique la caja o banco.");
+  exigirCobroNoDuplicado(getCobros().filter((x) => x.comprobanteId === c.id && !x.npId), monto, datos.cuenta.trim(), datos.referencia, c.numero);
   const nuevo: ComprobanteVenta = { ...c, saldo: r2(c.saldo - monto) };
   nuevo.historial = [...c.historial, nuevoEvento(rol, nuevo.saldo <= 0 ? "Cobrado (total)" : "Cobro parcial", `S/ ${monto.toFixed(2)} · ${datos.cuenta}`)];
   // Secocha: al completar el pago se emite la constancia de no adeudo (Williams 2026-12-08)
