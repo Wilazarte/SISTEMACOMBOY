@@ -508,7 +508,7 @@ export function FormGasto({
             ) : (
             <div className="mt-3 space-y-3">
               <p className="text-xs text-plomo-500">
-                La OC se emite a nombre del proveedor de abajo. Busque los productos en el almacén o escríbalos; precios {d.comprobante === "FACTURA" ? "CON IGV incluido" : "finales"}.
+                La OC se emite a nombre del proveedor de abajo. Busque los productos en el catálogo o escríbalos libremente (el gasto no ingresa a stock, no se pide registrar producto nuevo); precios {d.comprobante === "FACTURA" ? "CON IGV incluido" : "finales"}.
               </p>
               <datalist id="productos-oc-gasto">
                 {productos.map((p) => (
@@ -533,13 +533,13 @@ export function FormGasto({
                     {filas.map((f) => (
                       <tr key={f.id}>
                         <td className="px-2 py-1.5">
-                          <ProductoInput value={f.nombre} modulo="Tesorería · Gasto con OC" onChange={(nombre) => elegirProducto(f.id, nombre)} />
+                          <ProductoInput value={f.nombre} modulo="Tesorería · Gasto con OC" libre={() => true} placeholder="Producto (catálogo o texto libre)" onChange={(nombre) => elegirProducto(f.id, nombre)} />
                         </td>
                         <td className="px-2 py-1.5">
                           <Input type="number" min={0} step="any" value={f.cantidad || ""} onChange={(e) => setFila(f.id, { cantidad: parseFloat(e.target.value) || 0 })} />
                         </td>
                         <td className="px-2 py-1.5">
-                          <UnidadProducto nombre={f.nombre} value={f.unidad} onChange={(unidad) => setFila(f.id, { unidad })} modulo="Tesorería · Gasto con OC" />
+                          <UnidadProducto nombre={f.nombre} value={f.unidad} onChange={(unidad) => setFila(f.id, { unidad })} modulo="Tesorería · Gasto con OC" conSolicitud={false} />
                         </td>
                         <td className="px-2 py-1.5">
                           <Input type="number" min={0} step="0.01" value={f.precioUnit || ""} onChange={(e) => setFila(f.id, { precioUnit: parseFloat(e.target.value) || 0 })} />
