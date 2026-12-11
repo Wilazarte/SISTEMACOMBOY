@@ -44,8 +44,8 @@ import { EMPRESA } from "@/lib/empresa";
 import { guardarExcel } from "@/lib/guardarArchivo";
 import { pdfReporteFinanciero, type FilaReporteFin } from "@/lib/pdf";
 import { KEYS, fechaPE, hoy, soles, useStore } from "@/lib/storage";
-import { clientesInternos, cobrosVigentes, esCobroInterno, esVentaInterna } from "@/lib/cobros";
-import type { Cliente, CobroVenta, Compra, ComprobanteVenta, Factura, MovimientoCajaManual, MovimientoKardex, NotaPedido, StockItem } from "@/lib/types";
+import { cobrosVigentes } from "@/lib/cobros";
+import type { CobroVenta, Compra, ComprobanteVenta, Factura, MovimientoCajaManual, MovimientoKardex, NotaPedido, StockItem } from "@/lib/types";
 
 // ------------------------------------------------------------------ Datos
 
@@ -57,7 +57,6 @@ export function useFuentesEEFF(): FuentesEEFF {
   const cobros = useStore<CobroVenta[]>(KEYS.COBROS, []);
   const notas = useStore<NotaPedido[]>(KEYS.NOTAS_PEDIDO, []);
   const comprobantes = useStore<ComprobanteVenta[]>(KEYS.COMPROBANTES, []);
-  const clientes = useStore<Cliente[]>(KEYS.CLIENTES, []);
   const stock = useStore<StockItem[]>(KEYS.STOCK, []);
   const kardex = useStore<MovimientoKardex[]>(KEYS.KARDEX, []);
   const activosRaw = useStore<Activo[]>(KEYS.ACTIVOS, []);
@@ -74,26 +73,23 @@ export function useFuentesEEFF(): FuentesEEFF {
   }, []);
   return useMemo(
     // Cobros vigentes: sin los de comprobantes o NP anulados (lib/cobros.ts)
-    // Williams 2026-12-11 (lib/cobros.ts): sin documentos anulados ni sus cobros, y sin traslados internos a la propia
-    // tienda de Secocha (no son ventas ni ingresos de caja)
-    () => {
-      const internos = clientesInternos(clientes);
-      return {
-        facturas,
-        compras,
-        adelantos,
-        manuales,
-        cobros: cobrosVigentes(cobros, comprobantes, notas).filter((c) => !esCobroInterno(c, notas, comprobantes, internos)),
-        notas: notas.filter((n) => n.estado !== "ANULADA" && !esVentaInterna(n, internos)),
-        comprobantes: comprobantes.filter((c) => c.estado !== "ANULADO" && !esVentaInterna(c, internos)),
-        stock,
-        kardex,
-        activos: activosRaw.map(normalizarActivo),
-        planilla,
-        datos,
-      };
-    },
-    [facturas, compras, adelantos, manuales, cobros, notas, comprobantes, clientes, stock, kardex, activosRaw, planilla, datos]
+    // Williams 2026-12-11 (lib/cobros.ts): sin documentos anulados ni sus cobros. Las ventas a la tienda de Secocha
+    // (sucursal a sucursal) SÍ cuentan: su cobro es ingreso a la caja de Arequipa como cualquier venta.
+    () => ({
+      facturas,
+      compras,
+      adelantos,
+      manuales,
+      cobros: cobrosVigentes(cobros, comprobantes, notas),
+      notas: notas.filter((n) => n.estado !== "ANULADA"),
+      comprobantes: comprobantes.filter((c) => c.estado !== "ANULADO"),
+      stock,
+      kardex,
+      activos: activosRaw.map(normalizarActivo),
+      planilla,
+      datos,
+    }),
+    [facturas, compras, adelantos, manuales, cobros, notas, comprobantes, stock, kardex, activosRaw, planilla, datos]
   );
 }
 
