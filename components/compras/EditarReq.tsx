@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { Button, Field, Input, Modal, Select, Textarea, ejecutar } from "@/components/ui";
 import type { Sesion } from "@/lib/auth";
-import { PERMISO_EDITAR_REQ_ALMACEN, tienePermiso } from "@/lib/permisos";
+import { puedeEditarModulo } from "@/lib/permisos";
 import { getSesion } from "@/lib/auth";
 import { SEDES_REQ, UNIDADES } from "@/lib/empresa";
 import { editarRequerimiento, reenviarRequerimiento, uid } from "@/lib/storage";
@@ -17,15 +17,16 @@ export const itemVacio = (): ItemReq => ({ id: uid(), nombre: "", cantidad: 1, u
  * Quién puede editar un REQ: solo PENDIENTE (antes de la revisión) u OBSERVADO (corregir y reenviar),
  * y solo quien lo emitió o el creador. Gerencia es de solo lectura (y RLS no le deja escribir en compras).
  * Los REQ antiguos no guardan quién los emitió: los edita el rol Almacén, que es quien los emite.
- * Excepción individual (Williams 2026-11-17): quien tenga el permiso "req.editar_almacen" en su perfil
- * (Lizbeth, Tesorería) edita los REQ de Almacén PENDIENTES desde NUEVOS REQ. Queda registrado quién editó.
- * Los OBSERVADOS los sigue corrigiendo Almacén (al reenviar vuelven a Tesorería).
+ * Tesorería y Logística (Williams 2026-12-12): cualquiera con acceso al módulo de Tesorería/Finanzas o de Logística
+ * edita los REQ de Almacén PENDIENTES. La única restricción es la de Soporte (Usuarios y accesos): si lo pone en
+ * Solo lectura / Ninguno en ese módulo, no edita (puedeEditarModulo, espejo de public.puede_editar_modulo).
+ * Queda registrado quién editó. Los OBSERVADOS los sigue corrigiendo Almacén (al reenviar vuelven a Tesorería).
  */
 export function permisoEditarReq(req: Requerimiento, sesion: Sesion | null): { ok: boolean; motivo: string } {
   if (req.estado !== "PENDIENTE" && req.estado !== "OBSERVADO") return { ok: false, motivo: "Documento ya procesado" };
   if (!sesion || sesion.soloLectura) return { ok: false, motivo: "Su usuario es de solo lectura" };
   if (sesion.rol === "creador") return { ok: true, motivo: "" };
-  if (req.estado === "PENDIENTE" && req.origen !== "SUCURSAL" && tienePermiso(sesion, PERMISO_EDITAR_REQ_ALMACEN)) return { ok: true, motivo: "" };
+  if (req.estado === "PENDIENTE" && req.origen !== "SUCURSAL" && (puedeEditarModulo(sesion, "finanzas") || puedeEditarModulo(sesion, "logistica"))) return { ok: true, motivo: "" };
   const esAutor = req.creadoPor ? req.creadoPor === sesion.usuario : sesion.rol === "almacen";
   return esAutor ? { ok: true, motivo: "" } : { ok: false, motivo: "Solo quien lo emitió puede editarlo" };
 }
