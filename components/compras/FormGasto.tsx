@@ -513,7 +513,19 @@ export function FormGasto({
                 onChange={(fs) => {
                   setLineasAuto(false);
                   setServicios(fs);
-                }} descripcionGasto={d.descripcion} importe={d.importe} conIgv={d.comprobante === "FACTURA"} />
+                }}
+                descripcionGasto={d.descripcion}
+                importe={d.importe}
+                conIgv={d.comprobante === "FACTURA"}
+                onImporte={
+                  enUsd
+                    ? undefined
+                    : (v) => {
+                        set("importe", v);
+                        revisado("importe");
+                      }
+                }
+              />
             ) : (
             <div className="mt-3 space-y-3">
               <p className="text-xs text-plomo-500">

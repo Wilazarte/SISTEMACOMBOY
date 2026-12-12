@@ -29,12 +29,18 @@ export function ServiciosOS({
   descripcionGasto,
   importe,
   conIgv,
+  onImporte,
 }: {
   filas: FilaServicio[];
   onChange: (f: FilaServicio[]) => void;
   descripcionGasto: string;
   importe: number;
   conIgv: boolean;
+  /**
+   * Costo del servicio (Williams 2026-12-12): con una sola línea, escribir el P. unit. fija el importe del gasto
+   * (cantidad × precio), así Tesorería pone el costo desde la OS y el total siempre cuadra. Sin él, el precio sale del importe.
+   */
+  onImporte?: (importe: number) => void;
 }) {
   const lineas = lineasServicio(filas, descripcionGasto, importe, conIgv);
   const una = filas.length === 1;
@@ -83,9 +89,13 @@ export function ServiciosOS({
                     min={0}
                     step="0.01"
                     value={f.precioUnit || ""}
-                    disabled={una}
-                    title={una ? "Sale del importe del gasto" : undefined}
-                    onChange={(e) => set(f.id, { precioUnit: parseFloat(e.target.value) || 0 })}
+                    disabled={una && !onImporte}
+                    title={una ? (onImporte ? "Costo del servicio: fija el importe del gasto" : "Sale del importe del gasto") : undefined}
+                    onChange={(e) => {
+                      const precio = parseFloat(e.target.value) || 0;
+                      if (una && onImporte) onImporte(r2((f.cantidad || 1) * precio));
+                      else set(f.id, { precioUnit: precio });
+                    }}
                   />
                 </td>
                 <td className="px-2 py-1.5 text-right font-semibold">{soles(r2((f.cantidad || 0) * (f.precioUnit || 0)))}</td>
