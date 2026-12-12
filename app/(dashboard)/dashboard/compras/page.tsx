@@ -691,6 +691,10 @@ function RegistrarCompra({
   const [preciosConIgv, setPreciosConIgv] = useState(true);
   const habilitado = puedeEn("compra.crear");
   const sesion = getSesion();
+  // Gasto / servicio sin stock (Williams 2026-12-12): todo usuario de Tesorería / Finanzas (rol principal o adicional)
+  // lo registra, con el costo del servicio, sin depender de los niveles por submódulo. La compra con stock sigue igual.
+  const soloGasto = !habilitado && !!sesion && !sesion.soloLectura && rolesDe(sesion).some((r) => r === "tesoreria" || r === "finanzas");
+  const puedeRegistrar = habilitado || soloGasto;
   // Edición: el mismo formulario de "Registrar compra" con los datos de la compra
   const [editando, setEditando] = useState<Compra | null>(null);
   const [borrar, setBorrar] = useState<Compra | null>(null);
@@ -786,11 +790,11 @@ function RegistrarCompra({
 
   // Formulario oculto por defecto: se abre con "Nuevo registro" (o al editar una compra de la lista)
   const { showForm, setShowForm } = useTogglePanel();
-  const verForm = habilitado && (showForm || !!editando);
+  const verForm = puedeRegistrar && (showForm || !!editando);
 
   return (
     <div className="space-y-6">
-      {habilitado && (
+      {puedeRegistrar && (
         <div className="mb-3 flex gap-2">
           <BotonNuevo
             abierto={verForm}
@@ -806,7 +810,7 @@ function RegistrarCompra({
         <Card>
           <div className="flex flex-wrap items-end gap-4 p-5">
             <Field label="Tipo de registro" className="min-w-[320px]">
-              <Select value={modo} onChange={(e) => setModo(e.target.value as ModoRegistro)} options={MODOS_REGISTRO} className="text-base font-semibold" />
+              <Select value={modo} onChange={(e) => setModo(e.target.value as ModoRegistro)} options={soloGasto ? MODOS_REGISTRO.filter((m) => m.value === "GASTO") : MODOS_REGISTRO} className="text-base font-semibold" />
             </Field>
             <p className="pb-2 text-sm text-plomo-500">
               {modo === "GASTO"
@@ -817,9 +821,9 @@ function RegistrarCompra({
         </Card>
       )}
 
-      {verForm && modo === "GASTO" && <FormGasto rol={rol} proveedores={proveedores} stock={stock} />}
+      {verForm && (modo === "GASTO" || soloGasto) && <FormGasto rol={rol} proveedores={proveedores} stock={stock} />}
 
-      {verForm && modo === "COMPRA" && (
+      {verForm && modo === "COMPRA" && !soloGasto && (
         <Card>
           <CardHeader
             title={editando ? `Editar compra ${editando.numero}` : "Registrar compra"}
