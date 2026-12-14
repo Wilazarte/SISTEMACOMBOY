@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Check, Combine, Eye, EyeOff, Inbox, Package, PackagePlus, Pencil, Search, Tags, X } from "lucide-react";
+import { AlertTriangle, Check, Combine, Eye, EyeOff, FileSpreadsheet, Inbox, Package, PackagePlus, Pencil, Search, Tags, X } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Tabs, Td, Textarea, cn, ejecutarAsync, toast } from "@/components/ui";
 import { precioCompraDe, ultimosPreciosCompra } from "@/lib/catalogoPrecios";
 import { esAdminSede, isAdmin, perfilPlanta } from "@/lib/permisosPlanta";
 import { BotonFiltros, BotonNuevo } from "@/components/ui/BotonFiltros";
 import { SolicitarProducto } from "@/components/productos/ProductoInput";
 import { CamposAltaSede, ListaAltasSede, altaConFicha, sedeDeFicha, useAltaSede } from "@/components/productos/AltaSede";
+import { ImportarCatalogo } from "@/components/productos/ImportarCatalogo";
 import { puedeCrearProductos } from "@/lib/productos-modelos";
 import { FiltroCategoria, GestionCategorias, SelectCategoria, contarCategorias, pasaCategoria } from "@/components/productos/Categorias";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
@@ -120,6 +121,9 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
   const [cat, setCat] = useState("");
   const [editar, setEditar] = useState<ProductoMaestro | null>(null);
   const [solicitar, setSolicitar] = useState(false);
+  // Importar Excel al almacén de Secocha (Williams 2026-12-14): crea los productos con su ficha e ingresa el stock
+  const importa = altaConFicha();
+  const [importar, setImportar] = useState(false);
   const stock = useStore<StockItem[]>(KEYS.STOCK, []);
   const stockSuc = useStore<StockLocal[]>(KEYS.SUC_STOCK, []);
   const porProducto = useMemo(() => {
@@ -164,6 +168,11 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
               {!crea && (
                 <Button size="sm" variant="secondary" onClick={() => setSolicitar(true)}>
                   <PackagePlus size={14} /> Solicitar nuevo producto
+                </Button>
+              )}
+              {importa && (
+                <Button size="sm" variant="secondary" onClick={() => setImportar(true)} title="Crear productos e ingresarlos al almacén de Secocha desde un Excel (incluye plantilla de ejemplo)">
+                  <FileSpreadsheet size={14} /> Importar Excel
                 </Button>
               )}
               {crea && <BotonNuevo abierto={showForm} onClick={() => setShowForm(!showForm)} label="Nuevo producto" />}
@@ -228,6 +237,7 @@ function Catalogo({ productos, admin }: { productos: ProductoMaestro[]; admin: b
         {lista.length > visibles.length && <p className="px-4 py-3 text-xs text-plomo-500">Mostrando 200 de {lista.length}: use Buscar para encontrar el resto.</p>}
       </Card>
       {editar && <ModalEditar producto={editar} onClose={() => setEditar(null)} />}
+      {importar && <ImportarCatalogo onClose={() => setImportar(false)} />}
       {solicitar && <SolicitarProducto nombre="" modulo="Catálogo" onClose={() => setSolicitar(false)} />}
     </div>
   );

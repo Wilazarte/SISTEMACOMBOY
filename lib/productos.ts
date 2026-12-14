@@ -320,15 +320,22 @@ export type RespuestaCrear =
  * Alta de producto. `opc.alta` = ficha de Secocha (fecha, precios, motivo, factura): crea el producto sin pedir
  * permiso de catálogo y guarda la ficha con la sede (SQL 20270127, crear_producto_sede).
  */
-export async function crearProducto(d: DatosProducto, opc: { forzar?: boolean; solicitudId?: string; alta?: AltaSede; sedeId?: string } = {}): Promise<RespuestaCrear> {
+export async function crearProducto(
+  d: DatosProducto,
+  { recargar = true, ...opc }: { forzar?: boolean; solicitudId?: string; alta?: AltaSede; sedeId?: string; recargar?: boolean } = {},
+): Promise<RespuestaCrear> {
   const r = await fetch("/api/productos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...d, ...opc }) });
   const j = await r.json().catch(() => ({}));
   if (r.ok && j.producto) {
-    await leerCatalogo();
+    // recargar: false = alta en lote (importación de Excel): se relee el catálogo una sola vez al final
+    if (recargar) await leerCatalogo();
     return { ok: true, producto: j.producto };
   }
   return { ok: false, error: j.error ?? "ERROR", mensaje: j.mensaje ?? `No se pudo crear (${r.status}).`, sugerencia: j.sugerencia };
 }
+
+/** Relee el catálogo maestro (tras un alta en lote con recargar: false). */
+export const recargarCatalogo = (): Promise<void> => leerCatalogo();
 
 export async function solicitarProducto(d: DatosProducto & { motivo?: string; modulo?: string; usuario?: string }): Promise<void> {
   const norm = normalizarNombre(d.nombre);
