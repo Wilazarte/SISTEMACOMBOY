@@ -2914,6 +2914,24 @@ export function importarSaldosStock(productos: { nombre: string; unidad: string;
   return { nuevos, actualizados };
 }
 
+/**
+ * Catálogo › Importar Excel (Secocha, Williams 2026-12-14): los productos del Excel (ya creados en el catálogo) entran
+ * al almacén con su cantidad. Costo = precio de compra de la factura sin IGV. Kardex: INGRESO con el nombre del archivo.
+ * El mismo archivo no se ingresa dos veces (duplicaría las cantidades).
+ */
+export function ingresarCatalogoImportado(sede: string, items: { nombre: string; unidad: string; cantidad: number; precioCompraConIgv: number }[], documento: string): number {
+  const filas = items.filter((i) => i.nombre.trim() && i.cantidad > 0);
+  if (!filas.length) return 0;
+  if (getKardex().some((k) => k.tipo_movimiento === "INGRESO" && k.documento === documento))
+    throw new ErpError(`El archivo "${documento.replace(/^CATALOGO /, "")}" ya ingresó al almacén: volver a importarlo duplicaría las cantidades.`);
+  ingresarStock(
+    sede,
+    filas.map((i) => ({ nombre: i.nombre, unidad: i.unidad, cantidad: r2(i.cantidad), precioUnit: costoAlmacen(i.precioCompraConIgv, true) })),
+    { tipo: "INGRESO", documento, motivo: `Importación de catálogo desde Excel por ${usuarioActual()}` },
+  );
+  return filas.length;
+}
+
 /** Qué haría "Reemplazar todo el stock" con un Excel (vista previa, no escribe nada). */
 export interface PlanReemplazo {
   /** Productos del Excel que quedan con su cantidad (existentes o nuevos). */
