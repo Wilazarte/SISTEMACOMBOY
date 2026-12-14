@@ -74,6 +74,7 @@ export const BUCKET_CHAT = "chat-adjuntos";
 export const MAX_ADJUNTO = 50 * 1024 * 1024; // igual que file_size_limit del bucket
 const ULTIMOS = 150;
 const CLAVE_LEIDO_LOCAL = "erp-chat-global-leido";
+const CLAVE_VISTAS_LOCAL = "erp-chat-solicitudes-vistas";
 /** Columnas que solo existen con SQL 20270127 / 20270130: si faltan, el mensaje se guarda sin ellas (solo GENERAL). */
 const COLUMNAS_NUEVAS = ["canal", "sede_id", "destinatario_id", "destino_modulo"];
 
@@ -141,6 +142,8 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
   const [miId, setMiId] = useState<string | null>(null);
   const [miModulo, setMiModulo] = useState<string | null>(null);
   const [contactos, setContactos] = useState<Contacto[]>([]);
+  // Solicitudes ya abiertas por esta persona (se guardan en el navegador)
+  const [vistas, setVistas] = useState<Set<string>>(new Set());
   const pedidas = useRef(new Set<string>());
   const uid = useRef<string | null>(null);
   // Sin SQL 20270127 / 20270130 la columna nueva no existe: se guarda sin ella (ver enviar)
@@ -157,6 +160,12 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
     void sb.rpc("puente_mi_modulo").then(({ data }) => {
       if (vivo) setMiModulo(typeof data === "string" ? data : null);
     });
+    try {
+      const guardadas = JSON.parse(window.localStorage.getItem(CLAVE_VISTAS_LOCAL) ?? "[]");
+      if (Array.isArray(guardadas)) setVistas(new Set(guardadas.map(String)));
+    } catch {
+      /* sin datos guardados */
+    }
     void sb.rpc("chat_contactos").then(({ data, error }) => {
       if (vivo && !error) setContactos((data ?? []) as Contacto[]);
     });
@@ -333,8 +342,30 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
     ? mensajes.filter((m) => m.canal === "PRIVADO" && ((m.user_id === miId && m.destinatario_id === privadoCon) || (m.user_id === privadoCon && m.destinatario_id === miId)))
     : mensajes.filter((m) => (m.canal ?? "GENERAL") === canal && enCanal(m, canal));
 
+  // Todo lo que esta persona puede ver (grupo de su sede, privados y solicitudes): base del "sin leer"
+  const todosVisibles = mensajes.filter((m) => enCanal(m, (m.canal ?? "GENERAL") as CanalChat));
+  const ultimoVisible = todosVisibles[todosVisibles.length - 1];
+
   const solicitudes = mensajes.filter((m) => m.canal === "SOLICITUD");
-  const pendientesMios = solicitudes.filter((m) => !m.atendida && !!miModulo && m.destino_modulo === miModulo);
+  // Solicitud pendiente de mi módulo: suena hasta que se atiende o hasta que se abre (Williams 2026-12-14)
+  const pendientesMios = solicitudes.filter((m) => !m.atendida && !!miModulo && m.destino_modulo === miModulo && !vistas.has(m.id));
+
+  /** Marca las solicitudes pendientes como vistas: dejan de sonar y de parpadear (quedan en la lista hasta atenderlas). */
+  const marcarSolicitudesVistas = useCallback(() => {
+    const ids = solicitudes.filter((m) => !m.atendida && !!miModulo && m.destino_modulo === miModulo).map((m) => m.id);
+    if (!ids.length) return;
+    setVistas((v) => {
+      if (ids.every((id) => v.has(id))) return v; // nada nuevo: no re-renderiza
+      const nuevo = new Set(v);
+      ids.forEach((id) => nuevo.add(id));
+      try {
+        window.localStorage.setItem(CLAVE_VISTAS_LOCAL, JSON.stringify([...nuevo].slice(-500)));
+      } catch {
+        /* almacenamiento bloqueado */
+      }
+      return nuevo;
+    });
+  }, [solicitudes, miModulo]);
 
   return {
     mensajes: delVista,
@@ -347,6 +378,8 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
     contactos,
     solicitudes,
     pendientesMios,
+    ultimoVisible,
+    marcarSolicitudesVistas,
     miId,
     miModulo,
     enviar,

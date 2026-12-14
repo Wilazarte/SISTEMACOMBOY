@@ -57,6 +57,8 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
     contactos,
     solicitudes,
     pendientesMios,
+    ultimoVisible,
+    marcarSolicitudesVistas,
     miModulo,
     enviar,
     llamar,
@@ -125,10 +127,16 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ultimo?.id, abierto]);
 
-  // Leído: chat abierto, pestaña visible y lista abajo
+  // Leído: chat abierto en la pestaña Chat, pestaña visible y lista abajo. Se marca TODO lo visible
+  // (grupo, privados y solicitudes), así la alerta se apaga al abrir el chat y no solo en la conversación actual.
   useEffect(() => {
-    if (abierto && visible && abajo && ultimo && sinLeer > 0) void marcarLeido(ultimo.creado);
-  }, [abierto, visible, abajo, ultimo, sinLeer, marcarLeido]);
+    if (abierto && visible && abajo && vista === "chat" && ultimoVisible && sinLeer > 0) void marcarLeido(ultimoVisible.creado);
+  }, [abierto, visible, abajo, vista, ultimoVisible, sinLeer, marcarLeido]);
+
+  // Solicitud abierta: deja de sonar y de parpadear hasta que se atienda
+  useEffect(() => {
+    if (abierto && visible && vista === "solicitudes") marcarSolicitudesVistas();
+  }, [abierto, visible, vista, marcarSolicitudesVistas]);
 
   // Título de la pestaña del navegador parpadea con los no leídos (como WhatsApp Web)
   const total = sinLeer + pendientesMios.length + avisosSinLeer;
