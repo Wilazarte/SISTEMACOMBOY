@@ -10,6 +10,9 @@ export default function PantallaCargaNavidad({ texto = "Cargando datos…" }: { 
       <p className="flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-sm font-semibold shadow">
         <Loader2 size={15} className="animate-spin" /> {texto}
       </p>
+      <p className="max-w-xl rounded-xl bg-white/80 px-5 py-3 text-center text-base italic shadow">
+        Gracias por su esfuerzo este año. Juntos construimos el 2027: más compromiso, más innovación y más minería.
+      </p>
     </div>
   );
 }
