@@ -459,7 +459,7 @@ export const getVistaSede = (): VistaSede | null => vistaSede;
 /** Las pantallas trabajan para una sucursal (Secocha): numeración y series propias. */
 export const enSucursal = (): boolean => vistaSede?.modo === "sucursal";
 
-/** Serie de comprobante de la sede: Secocha (local SUNAT 0006) emite F006 / B006 (y FC06, BC06, FD06, BD06, T006). */
+/** Serie de comprobante de la sede: Secocha (local SUNAT 0006) emite F006 / B006 (y FC06, BC06, FD06, BD06, T006); Arequipa usa 005. */
 export function serieSede<S extends string>(serie: S): S {
   if (!enSucursal()) return serie;
   const m = serie.match(/^([A-Z]{1,2})(\d)(\d)(\d)$|^([A-Z]{2})(\d{2})$/);

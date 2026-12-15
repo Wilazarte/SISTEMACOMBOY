@@ -2,8 +2,8 @@
 -- SECOCHA: series 006 (local SUNAT 0006, asignado en Nubefact)
 --
 -- Secocha emite F006, B006, FC06, BC06, FD06, BD06 y guía T006 (antes F002/B002/FC02…).
--- Decisión de Williams 2026-12-15: Secocha usa 006 y Arequipa también queda en 006.
--- Aviso: F006/B006/... comparten contador con Arequipa (siguiente_numero es global por serie).
+-- Decisión de Williams 2026-12-15: Secocha 006, Arequipa 005.
+-- Arequipa usa 005 (F005, B005, FC05, BC05, FD05, BD05, T005): sin contador compartido.
 --
 -- Correr después de 20270126 y 20261223_series_006. Se puede correr más de una vez.
 -- Solo cambia la regla de notas de Secocha: acepta 06 (y 02 para lo ya emitido).
