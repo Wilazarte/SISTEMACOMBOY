@@ -347,6 +347,9 @@ export function nivelDeRuta(sesion: Sesion | null, ruta: string, search = ""): s
         else coincide = false;
       });
       if (!coincide) continue;
+      // Empate entre módulos (p. ej. "Pagar OC" existe en Logística y en Finanzas con la misma pestaña de Compras):
+      // gana el módulo que abrió la pantalla (?pestana=finanzas), si no, el primero de la lista leía el nivel de Logística.
+      if (actual.get("pestana") === modulo) puntos += 1;
       if (!mejor || puntos > mejor.puntos) mejor = { puntos, nivel: nivelDeAccion(sesion, modulo, a.slug) };
     }
   }
