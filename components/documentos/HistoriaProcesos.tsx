@@ -19,6 +19,7 @@ import {
   buscarProceso,
   duracionDias,
   fechaHistoria,
+  fechaHoraDoc,
   listarProcesos,
   referenciaDeProceso,
   type DocHistoria,
@@ -423,7 +424,7 @@ function Nodo({ d }: { d: DocHistoria }) {
             <b>{d.tipoDoc}</b>
             {d.codigo && <> · {d.codigo}</>}
           </p>
-          <span className="shrink-0 text-[11px] text-tema-texto/60">{d.hecho ? fechaHistoria(d.fecha) : "Pendiente"}</span>
+          <span className="shrink-0 text-[11px] text-tema-texto/60">{d.hecho ? fechaHoraDoc(d) : "Pendiente"}</span>
         </div>
         <p className={cx("mt-0.5 break-words text-[12px]", d.hecho ? "text-tema-texto/80" : "text-tema-texto/50")}>{d.detalle}</p>
         {(d.estado || d.responsable || d.monto) && d.hecho && (
@@ -493,7 +494,7 @@ function Nodo({ d }: { d: DocHistoria }) {
 // ------------------------------------------------------------------ PDF de la historia (con huella)
 async function imprimirHistoria(p: HistoriaProceso, docsGD: DocumentoGD[], usuario: string) {
   const filas = p.docs.map((d) => [
-    d.hecho ? fechaHistoria(d.fecha) : "Pendiente",
+    d.hecho ? fechaHoraDoc(d) : "Pendiente",
     d.etapa,
     `${d.tipoDoc}${d.codigo ? `\n${d.codigo}` : ""}`,
     (d.estado ?? "").replace(/_/g, " "),

@@ -1205,6 +1205,25 @@ export const duracionDias = (p: HistoriaProceso): number => {
   return Number.isFinite(a) && Number.isFinite(b) ? Math.max(0, Math.round((b - a) / 86_400_000)) : 0;
 };
 
+const horaLima = (iso: string) => new Date(iso).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
+const diaLima = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+const esInstante = (f?: string) => !!f && f.length > 10 && !Number.isNaN(new Date(f).getTime());
+
+/**
+ * Fecha y hora en que se hizo el documento. Si el documento guarda solo el día, la hora sale del
+ * primer evento de su bitácora ese mismo día (Lima). Sin evento con hora, se muestra "hora no registrada".
+ */
+export const fechaHoraDoc = (d: Pick<DocHistoria, "fecha" | "bitacora">): string => {
+  if (!d.fecha) return "—";
+  if (esInstante(d.fecha)) return fechaHistoria(d.fecha);
+  const dia = d.fecha.slice(0, 10);
+  const primero = d.bitacora
+    .map((e) => e.fecha)
+    .filter((f) => esInstante(f) && diaLima(f) === dia)
+    .sort()[0];
+  return primero ? `${fechaPE(dia)} ${horaLima(primero)}` : `${fechaPE(dia)} · hora no registrada`;
+};
+
 export const fechaHistoria = (f?: string): string => {
   if (!f) return "—";
   if (f.length <= 10) return fechaPE(f);
