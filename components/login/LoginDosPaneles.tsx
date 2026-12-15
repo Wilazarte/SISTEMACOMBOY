@@ -132,11 +132,10 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
   };
 
   return (
-    <div className="relative isolate min-h-screen overflow-x-hidden bg-[#0a0b0e]">
+    <div className="relative isolate min-h-screen overflow-x-hidden bg-[#EEF0F4]">
       {/* Fondo: imagen del login + malla GLASS */}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-[-1]">
-        <Image src="/login-bg.jpg" alt="" fill priority quality={85} sizes="100vw" className="object-cover object-center opacity-50" />
-        <div className="fondo-malla absolute inset-0 opacity-80" />
+        <Image src="/assets/fondo-navidad-logo.png" alt="" fill priority quality={90} sizes="100vw" className="object-cover object-center" />
       </div>
 
       <main className="flex min-h-screen items-center justify-center px-4 py-4 md:py-6">
