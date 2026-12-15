@@ -30,6 +30,9 @@ import type { CobroVenta, ComprobanteExterno, ComprobanteVenta, NotaPedido, Tipo
 import { CUENTAS_COBRO, medioCobro } from "./comun";
 import { pdfConstanciaNoAdeudo, pdfNotaPedidoActualizada, pdfReporteDeuda } from "@/lib/pdf";
 import { guardarExcel } from "@/lib/guardarArchivo";
+import { CampoAdjuntoOperacion } from "@/components/operacion/CampoAdjuntoOperacion";
+import { esCuentaDolares, requiereOperacion } from "@/lib/operacion";
+import type { AdjuntoOperacion } from "@/lib/types";
 import { cobrosVigentes } from "@/lib/cobros";
 
 const filtrosVacios = {
@@ -72,6 +75,8 @@ export function CuentasPorCobrar() {
   const soporte = esSoporte(getSesion());
   const [externo, setExterno] = useState<FilaCxC | null>(null);
   const [datos, setDatos] = useState({ monto: 0, cuenta: (enSucursal() ? MEDIOS_COBRO_SECOCHA[0].nombre : CUENTAS_COBRO[0]) as string, referencia: "", fecha: hoy(), observacion: "" });
+  // Voucher de la operación bancaria: obligatorio desde S/ 2,000 o US$ 500 (lib/operacion.ts)
+  const [adjunto, setAdjunto] = useState<AdjuntoOperacion | undefined>();
   const habilitado = puede(rol, "venta.cobrar");
   const puedeReferir = habilitado || puede(rol, "venta.gestionar");
 
@@ -445,12 +450,12 @@ export function CuentasPorCobrar() {
         </Table>
       </Card>
 
-      <Modal open={!!sel} onClose={() => setSel(null)} title={`Registrar cobro · ${sel?.documento ?? ""}`}>
+      <Modal open={!!sel} onClose={() => { setSel(null); setAdjunto(undefined); }} title={`Registrar cobro · ${sel?.documento ?? ""}`}>
         {sel && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const d = { ...datos, medio: medioDe(datos.cuenta) };
+              const d = { ...datos, medio: medioDe(datos.cuenta), adjunto };
               const usuario = getSesion()?.usuario ?? "";
               const ok = ejecutar(
                 () => (sel.origen === "NP" ? registrarCobroNP(sel.id, d, usuario, rol) : registrarCobro(sel.id, d, usuario, rol)),
@@ -458,6 +463,7 @@ export function CuentasPorCobrar() {
               );
               if (ok) {
                 setSel(null);
+                setAdjunto(undefined);
                 // Secocha: si con este cobro se canceló todo, sale la constancia de no adeudo
                 if (secocha) {
                   const n = getNotasPedido();
@@ -484,9 +490,10 @@ export function CuentasPorCobrar() {
               <Field label="Caja / Banco">
                 <Select value={datos.cuenta} onChange={(e) => setDatos({ ...datos, cuenta: e.target.value })} options={cuentasCobro.map((c) => ({ value: c, label: c }))} />
               </Field>
-              <Field label="N° operación / referencia">
+              <Field label={requiereOperacion(datos.monto, esCuentaDolares(datos.cuenta)) ? "N° operación / referencia *" : "N° operación / referencia"}>
                 <Input value={datos.referencia} onChange={(e) => setDatos({ ...datos, referencia: e.target.value })} />
               </Field>
+              <CampoAdjuntoOperacion value={adjunto} onChange={setAdjunto} obligatorio={requiereOperacion(datos.monto, esCuentaDolares(datos.cuenta))} className="sm:col-span-2" />
               <Field label="Observación (opcional)" className="sm:col-span-2">
                 <Textarea
                   rows={2}

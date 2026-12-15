@@ -40,6 +40,7 @@ import { EscanearGasto, type ResultadoEscaneo } from "@/components/compras/Escan
 import { rucSunat } from "@/lib/ruc";
 import { numeroCotizacion, parecidoNombre } from "@/lib/parseFactura";
 import { FormBancarizacion, bancarizacionVacia } from "@/components/compras/FormBancarizacion";
+import { requiereOperacion } from "@/lib/operacion";
 import { OPCIONES_COMPROBANTE, PROVEEDOR_VARIOS_ID, numeroAutomatico, placeholderComprobante, proveedorVarios } from "@/lib/comprobantes";
 import { SelectorOrden } from "@/components/compras/SelectorOrden";
 import { useDJsAutomaticas } from "@/components/compras/useDJsAutomaticas";
@@ -98,6 +99,7 @@ import {
   useRol,
   useStore,
   sumarDias,
+  montoDocumento,
 } from "@/lib/storage";
 import { ALMACENES, ALMACEN_DEFECTO, SEDES, UNIDADES } from "@/lib/empresa";
 import { pdfCotizacion, pdfFactura, pdfOrdenCompra, pdfRequerimiento } from "@/lib/pdf";
@@ -1988,7 +1990,7 @@ function Ordenes({
             <p className="text-plomo-600">
               {bancarizar.proveedor} · <b className="text-fg">{soles(bancarizar.total)}</b>. Después de bancarizar se registra la factura y termina el proceso.
             </p>
-            <FormBancarizacion value={banc} onChange={setBanc} />
+            <FormBancarizacion value={banc} onChange={setBanc} obligatoria={requiereOperacion(bancarizar.total, false)} />
             <div className="flex justify-end gap-2 border-t border-plomo-100 pt-4">
               <Button variant="secondary" onClick={() => setBancarizar(null)}>
                 Cancelar
@@ -2464,7 +2466,7 @@ function Facturas({
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">
                   <b>Bancarización obligatoria:</b> el pago supera S/ {TOPE_BANCARIZACION.toLocaleString("es-PE")} o el proveedor tiene RUC.
                 </p>
-                <FormBancarizacion value={bancFac} onChange={setBancFac} />
+                <FormBancarizacion value={bancFac} onChange={setBancFac} obligatoria={requiereOperacion(montoDocumento(pagarFac.netoPagar ?? pagarFac.total, pagarFac.moneda, pagarFac.tipoCambio, pagarFac.totalUsd).monto, pagarFac.moneda === "USD")} />
               </>
             ) : (
               <SelectorCaja value={cajaFac} onChange={setCajaFac} />

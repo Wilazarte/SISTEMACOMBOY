@@ -145,9 +145,18 @@ export type EstadoOC = "EMITIDA" | "BANCARIZADA" | "FACTURADA" | "EN_GUIA" | "FI
 export type TipoBancarizacion = "EFECTIVO" | "DEPÓSITO A CUENTA" | "TRANSFERENCIA" | "DETRACCIÓN" | "TRANSFERENCIA BCP" | "YAPE" | "BBVA" | "INTERBANK";
 
 /** Pago de la OC o del gasto por el sistema financiero (bancarización). */
+/** Voucher / constancia bancaria adjunta (bucket tesoreria). */
+export interface AdjuntoOperacion {
+  ruta: string;
+  nombre: string;
+  tipo: string;
+}
+
 export interface Bancarizacion {
   tipo: TipoBancarizacion;
   nroOperacion?: string;
+  /** Voucher o constancia del banco: obligatorio desde S/ 2,000 o US$ 500 (lib/operacion.ts). */
+  adjunto?: AdjuntoOperacion;
   fecha: string; // YYYY-MM-DD
   caja: string; // CAJA GENERAL, CAJA CHICA…
 }
@@ -1122,6 +1131,8 @@ export interface CobroVenta {
   medio: "CAJA" | "BANCO";
   cuenta: string; // Caja General · Interbank Soles / Caja Chica (efectivo) / Fondo de Reserva (efectivo); antiguos: Caja principal, BCP…
   referencia: string; // N° operación
+  /** Voucher / constancia bancaria (obligatorio desde S/ 2,000 o US$ 500). */
+  adjunto?: AdjuntoOperacion;
   /** Observación libre del cobro (opcional). */
   observacion?: string;
   /** Última corrección hecha por SOPORTE (editar cobro con PIN). */

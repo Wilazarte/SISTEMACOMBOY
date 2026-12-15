@@ -1,6 +1,7 @@
 "use client";
 
 import { PIN_ERP } from "./pin";
+import { TOPE_OPERACION_SOLES, errorOperacionObligatoria, normalizarOperacion, requiereOperacion } from "./operacion";
 
 // =====================================================================
 // Capa de datos (Supabase + Realtime). Toda la lógica de negocio pasa por
@@ -25,7 +26,9 @@ import type {
   EstadoCivil,
   FrecuenciaPago,
   CuentaOrigenPago,
+  AdjuntoOperacion,
   Bancarizacion,
+  CobroVenta,
   ItemPrecio,
   TipoBancarizacion,
   Compra,
@@ -1917,13 +1920,68 @@ export const TOPE_BANCARIZACION = 2000;
 /** Obligatoria si el total pasa S/ 2,000 o el proveedor tiene RUC. */
 export const requiereBancarizacion = (total: number, ruc: string) => total > TOPE_BANCARIZACION || /^\d{11}$/.test((ruc ?? "").trim());
 
-function validarBancarizacion(b: Bancarizacion): Bancarizacion {
+/**
+ * Registros (pagos y cobros) que ya usan un N° de operación: nro normalizado -> dónde está.
+ * `excluirIds`: el propio documento al editarlo (no cuenta como repetido).
+ */
+export function operacionesRegistradas(excluirIds: string[] = []): Map<string, string> {
+  const mapa = new Map<string, string>();
+  const agregar = (id: string, nro: string | undefined, donde: string) => {
+    const n = normalizarOperacion(nro);
+    if (n && !excluirIds.includes(id) && !mapa.has(n)) mapa.set(n, donde);
+  };
+  for (const o of getOrdenes()) agregar(o.compraId ?? o.id, o.bancarizacion?.nroOperacion, o.numero);
+  for (const f of getFacturas()) agregar(f.id, f.bancarizacion?.nroOperacion, f.numero);
+  for (const c of getCompras()) agregar(c.id, c.pago?.bancarizacion?.nroOperacion, c.numero);
+  for (const k of leer<CobroVenta[]>(KEYS.COBROS, [])) agregar(k.id, k.referencia, k.npNumero ?? k.comprobanteNumero);
+  return mapa;
+}
+
+/** Un N° de operación no puede repetirse en ningún pago ni cobro del sistema. */
+export function exigirOperacionUnica(nroOperacion: string | undefined, excluirIds: string[] = []): void {
+  const n = normalizarOperacion(nroOperacion);
+  if (!n) return;
+  const donde = operacionesRegistradas(excluirIds).get(n);
+  if (donde) throw new ErpError(`El N° de operación ${n} ya está registrado en ${donde}. Cada operación bancaria se registra una sola vez.`);
+}
+
+/**
+ * Valida una bancarización. `monto` y `enDolares` son del documento (pago) o de la cuenta (cobro):
+ * si supera S/ 2,000 o US$ 500, exige N° de operación y adjunto. Sin `monto`, solo valida el resto.
+ */
+function validarBancarizacion(b: Bancarizacion, monto?: number, enDolares = false, excluirIds: string[] = []): Bancarizacion {
   if (!TIPOS_BANCARIZACION.includes(b.tipo)) throw new ErpError("Seleccione el tipo de bancarización.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.fecha)) throw new ErpError("Indique la fecha de pago.");
   if (b.fecha > hoy()) throw new ErpError("La fecha de pago no puede ser futura.");
   const errCaja = errorCaja(b.caja);
   if (errCaja) throw new ErpError(errCaja);
-  return { tipo: b.tipo, fecha: b.fecha, caja: b.caja.trim(), ...(b.nroOperacion?.trim() ? { nroOperacion: b.nroOperacion.trim().toUpperCase() } : {}) };
+  const nro = normalizarOperacion(b.nroOperacion);
+  if (monto !== undefined) {
+    const obligatoria = requiereOperacion(monto, enDolares);
+    if (obligatoria && b.tipo === "EFECTIVO") throw new ErpError(`Desde ${enDolares ? "US$ 500" : `S/ ${TOPE_OPERACION_SOLES.toLocaleString("es-PE")}`} el pago debe hacerse por el sistema financiero (Ley 28194).`);
+    const errOp = errorOperacionObligatoria(monto, enDolares, { nroOperacion: nro, adjunto: b.adjunto });
+    if (errOp) throw new ErpError(errOp);
+  }
+  exigirOperacionUnica(nro, excluirIds);
+  return {
+    tipo: b.tipo,
+    fecha: b.fecha,
+    caja: b.caja.trim(),
+    ...(nro ? { nroOperacion: nro } : {}),
+    ...(b.adjunto ? { adjunto: b.adjunto } : {}),
+  };
+}
+
+/** Sube el voucher o constancia de una bancarización (mismo bucket que los bauchers de OC). */
+export async function subirAdjuntoOperacion(file: File): Promise<AdjuntoOperacion> {
+  const ruta = await subirVoucher(file);
+  return { ruta, nombre: file.name, tipo: file.type };
+}
+
+/** Moneda y monto de un documento para la regla de bancarización (la misma que muestra el sistema). */
+export function montoDocumento(total: number, moneda?: "PEN" | "USD", tipoCambio?: number, totalUsd?: number): { monto: number; enDolares: boolean } {
+  if (moneda === "USD") return { monto: totalUsd ?? (tipoCambio ? r2(total / tipoCambio) : total), enDolares: true };
+  return { monto: total, enDolares: false };
 }
 
 const textoBancarizacion = (b: Bancarizacion) => `${b.tipo}${b.nroOperacion ? ` N° ${b.nroOperacion}` : ""} · ${fechaPE(b.fecha)} · ${b.caja}`;
@@ -1933,7 +1991,7 @@ export function bancarizarOC(ocId: string, b: Bancarizacion, rol: Rol): OrdenCom
   const oc = getOrdenes().find((o) => o.id === ocId);
   if (!oc) throw new ErpError("OC no encontrada.");
   if (oc.estado !== "EMITIDA") throw new ErpError(`La ${oc.numero} ya está ${oc.estado === "BANCARIZADA" ? "bancarizada" : "facturada"}.`);
-  const limpio = validarBancarizacion(b);
+  const limpio = validarBancarizacion(b, oc.total, false, [oc.id, oc.compraId ?? oc.id]);
   actualizarOC(ocId, (o) => ({
     ...o,
     estado: "BANCARIZADA",
@@ -2179,7 +2237,8 @@ export function marcarPago(id: string, pagada: boolean, rol: Rol, caja?: string,
   const errCaja = pagada ? errorCaja(caja) : null;
   if (errCaja) throw new ErpError(errCaja);
   const fac = getFacturas().find((f) => f.id === id);
-  const b = pagada && bancarizacion ? validarBancarizacion({ ...bancarizacion, caja: caja ?? "" }) : undefined;
+  const doc = fac ? montoDocumento(fac.netoPagar ?? fac.total, fac.moneda, fac.tipoCambio, fac.totalUsd) : undefined;
+  const b = pagada && bancarizacion ? validarBancarizacion({ ...bancarizacion, caja: caja ?? "" }, doc?.monto, doc?.enDolares ?? false, [id]) : undefined;
   if (pagada && fac && !b && requiereBancarizacion(fac.netoPagar ?? fac.total, fac.ruc))
     throw new ErpError(`Registre la bancarización: el pago supera S/ ${TOPE_BANCARIZACION} o el proveedor tiene RUC.`);
   escribir(
@@ -3576,7 +3635,8 @@ export async function registrarGastoCompleto(
   // Declaración jurada: el N° lo pone el servidor (DJ-0001, DJ-0002…) al final, cuando todo lo demás ya validó
   const esDJ = d.comprobante === "DJ";
   const f = prepararGasto(esDJ ? { ...d, numero: DJ_AUTO } : d.comprobante === "SIN_COMPROBANTE" ? { ...d, numero: numeroSinComprobante() } : d, rol);
-  const b = opc.bancarizacion ? validarBancarizacion(opc.bancarizacion) : undefined;
+  const docGasto = montoDocumento(f.total, f.moneda, f.tipoCambio, f.totalUsd);
+  const b = opc.bancarizacion ? validarBancarizacion(opc.bancarizacion, docGasto.monto, docGasto.enDolares, [f.id]) : undefined;
   let oc: OrdenCompra | undefined;
   let os: OrdenServicio | undefined;
   if (opc.items && opc.servicios) throw new ErpError("Elija una sola orden: OC u OS.");
@@ -4265,7 +4325,6 @@ function prepararCompra(data: DatosCompra, excluirId?: string): Omit<Compra, "id
   if (data.fecha > hoy()) throw new ErpError("La fecha de compra no puede ser futura.");
   if (!data.sede.trim()) throw new ErpError("Seleccione la sede / almacén de ingreso.");
   if (!data.caja?.trim()) throw new ErpError("Seleccione de qué cuenta se realiza el pago.");
-  const pago = data.pago ? validarPagoCompra(data.pago, data.fecha, data.caja.trim()) : undefined;
   if (!(data.tipoComprobante in COMPROBANTES)) throw new ErpError("Seleccione el tipo de comprobante.");
   // DJ / sin comprobante: el N° lo pone el sistema al guardar (numeroCompraAuto)
   const auto = numeroAutomatico(data.tipoComprobante);
@@ -4289,6 +4348,9 @@ function prepararCompra(data: DatosCompra, excluirId?: string): Omit<Compra, "id
   // Precios con IGV incluido (por defecto); false solo al editar una compra con factura anterior (precios sin IGV)
   const preciosConIgv = data.preciosConIgv !== false;
   const { subtotal, igv, total } = totalesCompra(data.tipoComprobante, items, preciosConIgv);
+  const enDolares = data.moneda === "USD" && !!data.tipoCambio;
+  // El pago se valida con el total ya calculado (regla de N° de operación y adjunto desde S/ 2,000 o US$ 500)
+  const pago = data.pago ? validarPagoCompra(data.pago, data.fecha, data.caja.trim(), montoDocumento(total, enDolares ? "USD" : "PEN", data.tipoCambio), excluirId) : undefined;
   return {
     fecha: data.fecha,
     preciosConIgv,
@@ -4310,14 +4372,14 @@ function prepararCompra(data: DatosCompra, excluirId?: string): Omit<Compra, "id
 }
 
 /** Comprobante de pago y origen de la compra: la cuenta es la de la compra; la bancarización solo si está PAGADO. */
-function validarPagoCompra(p: PagoCompra, fechaCompra: string, caja: string): PagoCompra {
+function validarPagoCompra(p: PagoCompra, fechaCompra: string, caja: string, doc: { monto: number; enDolares: boolean }, excluirId?: string): PagoCompra {
   if (p.formaPago !== "CONTADO" && p.formaPago !== "CREDITO") throw new ErpError("Seleccione la forma de pago.");
   if (p.estado !== "PAGADO" && p.estado !== "PENDIENTE") throw new ErpError("Seleccione el estado de pago.");
   const venc = p.fechaVencimiento || fechaCompra;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(venc)) throw new ErpError("Fecha de vencimiento inválida.");
   if (venc < fechaCompra) throw new ErpError("La fecha de vencimiento no puede ser anterior a la fecha de compra.");
   const obs = p.observaciones?.trim();
-  const pagoValidado = p.estado === "PAGADO" ? validarBancarizacion({ ...(p.bancarizacion ?? { tipo: TIPOS_BANCARIZACION[0], fecha: hoy() }), caja }) : undefined;
+  const pagoValidado = p.estado === "PAGADO" ? validarBancarizacion({ ...(p.bancarizacion ?? { tipo: TIPOS_BANCARIZACION[0], fecha: hoy() }), caja }, doc.monto, doc.enDolares, excluirId ? [excluirId] : []) : undefined;
   return {
     formaPago: p.formaPago,
     estado: p.estado,

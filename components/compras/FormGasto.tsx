@@ -6,6 +6,7 @@ import { nombreDesdeDni } from "@/lib/dni";
 import { rucSunat } from "@/lib/ruc";
 import { FileUp, Paperclip, Plus, Receipt, Trash2, X } from "lucide-react";
 import { FormBancarizacion, bancarizacionVacia } from "@/components/compras/FormBancarizacion";
+import { requiereOperacion } from "@/lib/operacion";
 import { UNIDADES } from "@/lib/empresa";
 import { pdfDeclaracionJurada } from "@/lib/pdf";
 import { Button, Card, CardHeader, Field, Input, Select, Textarea, cn, ejecutarAsync, toast } from "@/components/ui";
@@ -807,7 +808,7 @@ export function FormGasto({
           </p>
           {pagar && (
             <div className="mt-3">
-              <FormBancarizacion value={banc} onChange={setBanc} />
+              <FormBancarizacion value={banc} onChange={setBanc} obligatoria={requiereOperacion(enUsd ? d.importeUsd || 0 : d.importe || 0, enUsd)} />
             </div>
           )}
         </div>

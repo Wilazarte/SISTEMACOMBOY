@@ -3,6 +3,9 @@
 import { FiltrosPlegables } from "@/components/ui/BotonFiltros";
 import { ListaDocs, type FilaDoc } from "@/components/ui/ListaDocs";
 import { useState } from "react";
+import { CampoAdjuntoOperacion } from "@/components/operacion/CampoAdjuntoOperacion";
+import { esCuentaDolares, requiereOperacion } from "@/lib/operacion";
+import type { AdjuntoOperacion } from "@/lib/types";
 import { Ban, Banknote, Calculator, CalendarClock, Check, Copy, FileCheck2, FileText, Pencil, Plus, Receipt, Trash2, Truck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Textarea, ejecutar, ejecutarAsync } from "@/components/ui";
 import { esSoporte, getSesion } from "@/lib/auth";
@@ -550,12 +553,14 @@ function FormPagoNP({ np, onClose }: { np: NotaPedido; onClose: () => void }) {
   const [rol] = useRol();
   const saldo = saldoNP(np);
   const [datos, setDatos] = useState({ monto: saldo, fecha: hoy(), cuenta: CUENTAS_COBRO[0], referencia: "", observacion: "" });
+  // Voucher de la operación bancaria: obligatorio desde S/ 2,000 o US$ 500 (lib/operacion.ts)
+  const [adjunto, setAdjunto] = useState<AdjuntoOperacion | undefined>();
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         const ok = ejecutar(
-          () => registrarCobroNP(np.id, { ...datos, medio: medioCobro(datos.cuenta) }, getSesion()?.usuario ?? "", rol),
+          () => registrarCobroNP(np.id, { ...datos, medio: medioCobro(datos.cuenta), adjunto }, getSesion()?.usuario ?? "", rol),
           "Pago registrado"
         );
         if (ok) onClose();
@@ -575,9 +580,10 @@ function FormPagoNP({ np, onClose }: { np: NotaPedido; onClose: () => void }) {
         <Field label="¿A qué caja ingresa el dinero? *" className="sm:col-span-2">
           <Select value={datos.cuenta} onChange={(e) => setDatos({ ...datos, cuenta: e.target.value })} options={CUENTAS_COBRO.map((c) => ({ value: c, label: c }))} />
         </Field>
-        <Field label="N° operación / referencia">
+        <Field label={requiereOperacion(datos.monto, esCuentaDolares(datos.cuenta)) ? "N° operación / referencia *" : "N° operación / referencia"}>
           <Input value={datos.referencia} onChange={(e) => setDatos({ ...datos, referencia: e.target.value })} />
         </Field>
+        <CampoAdjuntoOperacion value={adjunto} onChange={setAdjunto} obligatorio={requiereOperacion(datos.monto, esCuentaDolares(datos.cuenta))} className="sm:col-span-2" />
         <Field label="Observación (opcional)" className="sm:col-span-2">
           <Textarea rows={2} value={datos.observacion} onChange={(e) => setDatos({ ...datos, observacion: e.target.value })} />
         </Field>
