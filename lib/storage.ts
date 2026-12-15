@@ -459,16 +459,16 @@ export const getVistaSede = (): VistaSede | null => vistaSede;
 /** Las pantallas trabajan para una sucursal (Secocha): numeración y series propias. */
 export const enSucursal = (): boolean => vistaSede?.modo === "sucursal";
 
-/** Serie de comprobante de la sede: Secocha (local SUNAT 0006) emite F006 / B006 (y FC06, BC06, FD06, BD06, T006); Arequipa usa 005. */
+/** Serie de comprobante de la sede: Secocha (local SUNAT 0006) emite F005 / B005 (y FC05, BC05, FD05, BD05, T005). Arequipa usa 006. */
 export function serieSede<S extends string>(serie: S): S {
   if (!enSucursal()) return serie;
   const m = serie.match(/^([A-Z]{1,2})(\d)(\d)(\d)$|^([A-Z]{2})(\d{2})$/);
   if (!m) return serie;
-  if (m[1]) return `${m[1]}${m[2]}${m[3]}6` as S; // F001 -> F006, B001 -> B006, T001 -> T006
-  return `${m[5]}06` as S; // FC01 -> FC06, BD01 -> BD06
+  if (m[1]) return `${m[1]}${m[2]}${m[3]}5` as S; // F006 -> F005, B006 -> B005, T006 -> T005
+  return `${m[5]}05` as S; // FC06 -> FC05, BD06 -> BD05
 }
 
-/** Número formateado de la sucursal: NP-0001 -> NP-SEC-0001, F001-0001 -> F006-0001, REQ-ALM-001 -> REQ-SEC-001. */
+/** Número formateado de la sucursal: NP-0001 -> NP-SEC-0001, F006-0001 -> F005-0001, REQ-ALM-001 -> REQ-SEC-001. */
 function marcarSede(texto: string): string {
   if (!enSucursal()) return texto;
   const f = texto.match(/^([A-Z]{1,2}\d{3}|[A-Z]{2}\d{2})-(.*)$/);
