@@ -1714,6 +1714,20 @@ function Ordenes({
   const puedeEn = usePuedeEn(rol);
   const [bancarizar, setBancarizar] = useState<OrdenCompra | null>(null);
   const [editar, setEditar] = useState<OrdenCompra | null>(null);
+  // Enlace desde Solicitudes de pago / avisos (?oc=ID): abre directo el registro de pago de esa OC (Williams 2026-12-15)
+  const ocAbierta = useRef(false);
+  useEffect(() => {
+    if (ocAbierta.current || ordenes.length === 0) return;
+    const id = new URLSearchParams(window.location.search).get("oc");
+    if (!id) return;
+    ocAbierta.current = true;
+    const o = ordenes.find((x) => x.id === id);
+    if (o && o.estado === "EMITIDA" && puedeEn("fac.pagar") && perfilPlanta(getSesion()) !== "logistica") {
+      setBanc({ ...bancarizacionVacia(), caja: o.caja || CAJA_POR_DEFECTO });
+      setBancarizar(o);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordenes]);
   // Filtro por categoría de los productos de la OC (las OS son servicios: salen solo sin filtro)
   const [catOC, setCatOC] = useState("");
   useCatalogo();

@@ -40,7 +40,7 @@ export function SolicitudesPago({ modo }: { modo: "finanzas" | "logistica" }) {
   const lista = vista === "pendientes" ? pendientes : pagadas;
 
   // Pagar = la bancarización de la OC en Tesorería (misma pantalla y reglas de siempre)
-  const pagar = () => irA("/dashboard/compras?tab=ordenes&pestana=finanzas&accion=ordenes-oc-os");
+  const pagar = (id: string) => irA(`/dashboard/compras?tab=ordenes&pestana=finanzas&oc=${encodeURIComponent(id)}`);
 
   return (
     <div className="w-full space-y-4 text-white">
@@ -95,7 +95,7 @@ export function SolicitudesPago({ modo }: { modo: "finanzas" | "logistica" }) {
               <ErpTd>{TEXTO_RECEPCION[estadoRecepcionOC(o)]}</ErpTd>
               {modo === "finanzas" && vista === "pendientes" && (
                 <ErpTd>
-                  <button type="button" onClick={pagar} className="inline-flex items-center gap-1.5 rounded-lg grad-azul px-3 py-1 text-[12px] font-bold text-white">
+                  <button type="button" onClick={() => pagar(o.id)} className="inline-flex items-center gap-1.5 rounded-lg grad-azul px-3 py-1 text-[12px] font-bold text-white">
                     <Wallet size={14} /> Pagar
                   </button>
                 </ErpTd>
