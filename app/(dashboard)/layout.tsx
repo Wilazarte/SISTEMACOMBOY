@@ -8,6 +8,7 @@ import { EV_PESTANA, Kbd, Toaster, toast, type PestanaActiva } from "@/component
 import { VisorPDF } from "@/components/VisorPDF";
 import { DocViewerHost, abrirDoc, type DocRef } from "@/components/doc-viewer";
 import { ObservacionesGerencia } from "@/components/ObservacionesGerencia";
+import PantallaCargaNavidad from "@/components/PantallaCargaNavidad";
 import { CommandPalette, IconoDoc, type Comando } from "@/components/shell/CommandPalette";
 import { useIr } from "@/components/shell/ir";
 import { accionesDe, hrefSub, moduloDe, navDe } from "@/components/shell/nav";
@@ -242,14 +243,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   // Se espera la sede: un usuario de Secocha no debe numerar ni grabar antes de quedar en modo Secocha
   if (!listo || !sesion || (!datos.listo && !datos.error) || (usaErp && !sedes.listo))
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas text-plomo-500">
-        <span className="flex h-11 w-11 animate-pulse items-center justify-center rounded-xl bg-corp text-sm font-bold text-white shadow-rojo">CV</span>
-        <p className="flex items-center gap-2 text-sm">
-          <Loader2 size={15} className="animate-spin" /> {sesion ? "Cargando datos…" : "Verificando sesión…"}
-        </p>
-      </div>
-    );
+    return <PantallaCargaNavidad texto={sesion ? "Cargando datos…" : "Verificando sesión…"} />;
 
   if (datos.error)
     return (
