@@ -82,9 +82,9 @@ export default function PantallaCargaNavidad({ texto = "Cargando datos…" }: { 
       <div className="relative flex flex-col items-center">
         <PapanoelSvg className="h-40 w-auto drop-shadow-lg" style={{ animation: "cv-balanceo 3s ease-in-out infinite" }} />
         <img
-          src="/assets/comboy-vid-logo-oficial.png"
+          src="/assets/comboy-vid-logo-navidad.png"
           alt="COMBOY VID"
-          className="mt-2 h-16 w-auto"
+          className="mt-3 h-40 w-auto rounded-2xl shadow-2xl"
           style={{ animation: "cv-brillo 2.6s ease-in-out infinite" }}
         />
       </div>
