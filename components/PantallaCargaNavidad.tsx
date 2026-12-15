@@ -11,7 +11,7 @@ export default function PantallaCargaNavidad({ texto = "Cargando datos…" }: { 
         <Loader2 size={15} className="animate-spin" /> {texto}
       </p>
       <p className="max-w-2xl text-center text-lg font-semibold italic text-[#0F1B33] drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]">
-        Gracias, usuarios y trabajadores, por su esfuerzo y compromiso este año. Juntos construimos el 2027: nuevos proyectos, más motivación y más minería.
+        Que la luz de la Navidad ilumine tu hogar y tu trabajo.
       </p>
     </div>
   );
