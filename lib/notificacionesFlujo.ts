@@ -66,7 +66,13 @@ async function recargar(): Promise<void> {
     ({ data, error } = await consulta(columnas()));
   }
   // REQ de Almacén: abren Tesorería > NUEVOS REQ (el SQL 20261117 guarda solo /dashboard/compras)
-  const items = ((data ?? []) as unknown as NotifFlujo[]).map((n) => (n.tipo === "REQ_ALMACEN" ? { ...n, href: "/dashboard/compras?tab=nuevos" } : n));
+  const items = ((data ?? []) as unknown as NotifFlujo[]).map((n) => {
+    if (n.tipo === "REQ_ALMACEN") return { ...n, href: "/dashboard/compras?tab=nuevos" };
+    // OC por pagar: abre la OC directo en Compras › Órdenes, con el registro de bancarización (Williams 2026-12-15)
+    const ocId = (n.datos as { oc_id?: string } | null)?.oc_id;
+    if (n.tipo === "OC_POR_PAGAR" && ocId) return { ...n, href: `/dashboard/compras?tab=ordenes&pestana=finanzas&oc=${encodeURIComponent(ocId)}` };
+    return n;
+  });
   estado = error ? { items: [], disponible: false } : { items, disponible: true };
   avisar();
 }
