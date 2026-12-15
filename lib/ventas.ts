@@ -1,6 +1,7 @@
 "use client";
 
 import { PIN_ERP } from "./pin";
+import { errorOperacionObligatoria, esCuentaDolares, normalizarOperacion } from "./operacion";
 
 // =====================================================================
 // VENTAS — flujo COMBOY VID:
@@ -10,6 +11,7 @@ import { PIN_ERP } from "./pin";
 
 import {
   ErpError,
+  exigirOperacionUnica,
   IGV,
   desglosarIgv,
   KEYS,
@@ -40,6 +42,7 @@ import { disponibleEquipo, equipoDeLinea, liberarEquiposVendidos, marcarEquiposV
 import { getDerivaciones, getReqsSuc, getSucursal, marcarAceptadoVentas, type ProductoTraslado, type Traslado } from "./sucursal";
 import { asientoAjusteVenta, asientoDe, asientoNotaPedido, eliminarAsientosDiario, esAsientoContable, revertirAsiento, revertirAsientoId } from "./contable";
 import type {
+  AdjuntoOperacion,
   AsientoContable,
   ClasificacionCliente,
   Cliente,
@@ -1731,9 +1734,16 @@ function exigirCobroNoDuplicado(delDocumento: CobroVenta[], monto: number, cuent
     throw new ErpError(`Este cobro ya está registrado: ${documento} · S/ ${monto.toFixed(2)} · ${cuenta} · op. ${referencia.trim()} (${previo.fecha}, ${previo.usuario}).`);
 }
 
+/** Regla de N° de operación y adjunto para todo cobro (Williams 2026-12-15). `cuenta` define la moneda del cobro. */
+function exigirOperacionCobro(monto: number, cuenta: string, referencia: string, adjunto: AdjuntoOperacion | undefined, excluirId?: string): void {
+  const errOp = errorOperacionObligatoria(monto, esCuentaDolares(cuenta), { nroOperacion: referencia, adjunto });
+  if (errOp) throw new ErpError(errOp);
+  exigirOperacionUnica(normalizarOperacion(referencia), excluirId ? [excluirId] : []);
+}
+
 export function registrarCobroNP(
   npId: string,
-  datos: { monto: number; medio: CobroVenta["medio"]; cuenta: string; referencia: string; fecha: string; observacion?: string },
+  datos: { monto: number; medio: CobroVenta["medio"]; cuenta: string; referencia: string; fecha: string; observacion?: string; adjunto?: AdjuntoOperacion },
   usuario: string,
   rol: Rol
 ): void {
@@ -1748,6 +1758,7 @@ export function registrarCobroNP(
   if (!datos.cuenta.trim()) throw new ErpError("Indique la caja o banco.");
   const cuenta = datos.cuenta.trim();
   exigirCobroNoDuplicado(getCobros().filter((x) => x.npId === np.id), monto, cuenta, datos.referencia, np.numero);
+  exigirOperacionCobro(monto, cuenta, datos.referencia, datos.adjunto);
   const ref = np.comprobanteExterno ? `${np.numero} (${np.comprobanteExterno.numero})` : np.numero;
   const cobro: CobroVenta = {
     id: uid(),
@@ -1760,7 +1771,8 @@ export function registrarCobroNP(
     monto,
     medio: datos.medio,
     cuenta,
-    referencia: datos.referencia.trim(),
+    referencia: normalizarOperacion(datos.referencia),
+    ...(datos.adjunto ? { adjunto: datos.adjunto } : {}),
     ...(datos.observacion?.trim() ? { observacion: datos.observacion.trim() } : {}),
     usuario,
     created_at: new Date().toISOString(),
@@ -1858,7 +1870,7 @@ export function registrarComprobanteExterno(
 
 export function registrarCobro(
   comprobanteId: string,
-  datos: { monto: number; medio: CobroVenta["medio"]; cuenta: string; referencia: string; fecha: string; observacion?: string },
+  datos: { monto: number; medio: CobroVenta["medio"]; cuenta: string; referencia: string; fecha: string; observacion?: string; adjunto?: AdjuntoOperacion },
   usuario: string,
   rol: Rol
 ): void {
@@ -1870,6 +1882,7 @@ export function registrarCobro(
   if (monto > c.saldo + 0.001) throw new ErpError(`El monto supera el saldo (S/ ${c.saldo.toFixed(2)}).`);
   if (!datos.cuenta.trim()) throw new ErpError("Indique la caja o banco.");
   exigirCobroNoDuplicado(getCobros().filter((x) => x.comprobanteId === c.id && !x.npId), monto, datos.cuenta.trim(), datos.referencia, c.numero);
+  exigirOperacionCobro(monto, datos.cuenta.trim(), datos.referencia, datos.adjunto);
   const nuevo: ComprobanteVenta = { ...c, saldo: r2(c.saldo - monto) };
   nuevo.historial = [...c.historial, nuevoEvento(rol, nuevo.saldo <= 0 ? "Cobrado (total)" : "Cobro parcial", `S/ ${monto.toFixed(2)} · ${datos.cuenta}`)];
   // Secocha: al completar el pago se emite la constancia de no adeudo (Williams 2026-12-08)
@@ -1886,7 +1899,8 @@ export function registrarCobro(
     monto,
     medio: datos.medio,
     cuenta: datos.cuenta.trim(),
-    referencia: datos.referencia.trim(),
+    referencia: normalizarOperacion(datos.referencia),
+    ...(datos.adjunto ? { adjunto: datos.adjunto } : {}),
     ...(datos.observacion?.trim() ? { observacion: datos.observacion.trim() } : {}),
     usuario,
     created_at: new Date().toISOString(),
@@ -1969,6 +1983,8 @@ export function editarCobro(cobroId: string, datos: DatosCobroEditado, pin: stri
   if (!(monto > 0)) throw new ErpError("El monto debe ser mayor a 0. Para quitarlo use Eliminar.");
   if (!datos.cuenta.trim()) throw new ErpError("Indique la caja o banco.");
   if (!datos.fecha) throw new ErpError("Indique la fecha.");
+  // Un N° de operación nuevo no puede estar en otro pago o cobro (los cobros antiguos se corrigen sin cambiar el N°)
+  if (normalizarOperacion(datos.referencia) !== normalizarOperacion(viejo.referencia)) exigirOperacionUnica(datos.referencia, [cobroId]);
   const nuevo: CobroVenta = {
     ...viejo,
     monto,
