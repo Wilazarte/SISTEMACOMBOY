@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Package, Tags, Users, KanbanSquare, FileText, Swords, MessageCircle, Send, Megaphone,
-  FileStack, Bot, BookOpen, LogOut,
+  FileStack, Bot, BookOpen, LogOut, IdCard,
 } from "lucide-react";
 import { cn } from "@/lib/erp-comercial/utils";
 import { logout } from "@/lib/auth";
@@ -35,6 +35,7 @@ const grupos = [
     items: [
       { href: "/erp/clientes", label: "Clientes", icon: Users },
       { href: "/erp/crm", label: "Pipeline Kanban", icon: KanbanSquare },
+      { href: "/erp/tramites", label: "Trámites TIVe y placas", icon: IdCard },
     ],
   },
   {

@@ -12,6 +12,9 @@ import { ClienteForm } from "@/components/erp-comercial/clientes/cliente-form";
 import { EtapaSelect, NuevaNota, ProximoContacto } from "@/components/erp-comercial/clientes/cliente-acciones";
 import { COLOR_ESTADO_MSG } from "@/lib/erp-comercial/constants";
 import { cn, fecha, soles } from "@/lib/erp-comercial/utils";
+import { NuevoTramite } from "@/components/erp-comercial/tramites/tramite-acciones";
+import { EstadoTramite } from "@/components/erp-comercial/tramites/estado";
+import { tituloTipo, vehiculoTexto } from "@/lib/erp-comercial/tramites";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,7 @@ export default async function ClienteDetalle({ params }: { params: { id: string 
       ventas: { include: { items: { include: { equipo: true } } }, orderBy: { fecha: "desc" } },
       mantenimientos: { include: { equipo: true }, orderBy: { fechaProgramada: "asc" }, where: { estado: { not: "COMPLETADO" } } },
       mensajes: { orderBy: { createdAt: "desc" }, take: 6 },
+      tramites: { orderBy: { updatedAt: "desc" } },
     },
   });
   if (!c) notFound();
@@ -146,6 +150,36 @@ export default async function ClienteDetalle({ params }: { params: { id: string 
           </CardContent>
         </Card>
       </div>
+
+      {/* Trámites vehiculares (TIVe y placas) que el cliente sigue en comboyvid.com/clientes */}
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle>Trámites TIVe y placas</CardTitle>
+          {c.tipoDocumento === "DNI" ? (
+            <NuevoTramite cliente={{ id: c.id, nombre: c.razonSocial, documento: c.documento }} trigger={<Button size="sm" variant="secondary">Nuevo trámite</Button>} />
+          ) : (
+            <span className="text-xs text-muted-foreground">El portal de trámites es solo para clientes con DNI</span>
+          )}
+        </CardHeader>
+        <CardContent>
+          {c.tramites.length === 0 ? <Empty>Sin trámites</Empty> : (
+            <Table>
+              <THead><TR><TH>Código</TH><TH>Seguimiento</TH><TH>Vehículo</TH><TH>Estado</TH><TH>Actualizado</TH></TR></THead>
+              <TBody>
+                {c.tramites.map((t) => (
+                  <TR key={t.id} className={t.archivado ? "opacity-60" : ""}>
+                    <TD><Link className="font-semibold text-primary hover:underline" href={`/erp/tramites/${t.id}`}>{t.codigo}</Link></TD>
+                    <TD className="text-xs">{tituloTipo(t.tipo)}</TD>
+                    <TD>{vehiculoTexto(t)}{t.placa ? ` · ${t.placa}` : ""}</TD>
+                    <TD><EstadoTramite tipo={t.tipo} estado={t.estado} /></TD>
+                    <TD className="text-xs">{fecha(t.updatedAt, true)}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">

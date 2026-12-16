@@ -39,13 +39,13 @@ model Equipo {
   createdAt                   DateTime @default(now())
   updatedAt                   DateTime @updatedAt
 
-  reglasPrecio        ReglaPrecio[]
-  cotizacionItems     CotizacionItem[]
-  ventaItems          VentaItem[]
+  reglasPrecio         ReglaPrecio[]
+  cotizacionItems      CotizacionItem[]
+  ventaItems           VentaItem[]
   productosCompetencia ProductoCompetencia[]
-  mantenimientos      Mantenimiento[]
-  campanas            Campana[]
-  costoProduccion     CostoProduccion?
+  mantenimientos       Mantenimiento[]
+  campanas             Campana[]
+  costoProduccion      CostoProduccion?
 }
 
 // Discriminacion de precios de 2do grado.
@@ -57,8 +57,8 @@ model ReglaPrecio {
   tipo        String
   equipoId    String?
   equipo      Equipo?  @relation(fields: [equipoId], references: [id], onDelete: Cascade)
-  tipoCliente String?  // DISTRIBUIDOR | MAYORISTA | RETAIL | VIP
-  region      String?  // LIMA | AREQUIPA | NORTE | SUR | SELVA
+  tipoCliente String? // DISTRIBUIDOR | MAYORISTA | RETAIL | VIP
+  region      String? // LIMA | AREQUIPA | NORTE | SUR | SELVA
   minCantidad Int?
   maxCantidad Int?
   porcentaje  Float
@@ -72,11 +72,11 @@ model Cliente {
   documento       String    @unique
   razonSocial     String
   contacto        String
-  telefono        String    // formato internacional sin +, ej 51987654321
+  telefono        String // formato internacional sin +, ej 51987654321
   email           String?
   direccion       String?
-  region          String    // LIMA | AREQUIPA | NORTE | SUR | SELVA
-  tipoCliente     String    // DISTRIBUIDOR | MAYORISTA | RETAIL | VIP
+  region          String // LIMA | AREQUIPA | NORTE | SUR | SELVA
+  tipoCliente     String // DISTRIBUIDOR | MAYORISTA | RETAIL | VIP
   vendedorId      String?
   vendedor        Vendedor? @relation(fields: [vendedorId], references: [id], onDelete: SetNull)
   limiteCredito   Float     @default(0)
@@ -98,6 +98,7 @@ model Cliente {
   mantenimientos Mantenimiento[]
   tareas         Tarea[]
   envios         CampanaEnvio[]
+  tramites       Tramite[]
 }
 
 model Nota {
@@ -177,37 +178,37 @@ model Mantenimiento {
 }
 
 model Tarea {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   clienteId   String?
-  cliente     Cliente?  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
-  tipo        String    // MANTENIMIENTO | SEGUIMIENTO | POSTVENTA | GENERAL
+  cliente     Cliente? @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  tipo        String // MANTENIMIENTO | SEGUIMIENTO | POSTVENTA | GENERAL
   titulo      String
   descripcion String?
   fechaVence  DateTime
-  completada  Boolean   @default(false)
-  refId       String?   // id de mantenimiento u otra entidad (evita duplicados)
-  createdAt   DateTime  @default(now())
+  completada  Boolean  @default(false)
+  refId       String? // id de mantenimiento u otra entidad (evita duplicados)
+  createdAt   DateTime @default(now())
 }
 
 model Competidor {
-  id          String                @id @default(cuid())
-  nombre      String
-  web         String?
-  pais        String?
-  fortalezas  String                @default("")
-  debilidades String                @default("")
-  notas       String?
-  estrategia  String                @default("")
-  condicionesComerciales String     @default("")
-  productos   ProductoCompetencia[]
-  createdAt   DateTime              @default(now())
+  id                     String                @id @default(cuid())
+  nombre                 String
+  web                    String?
+  pais                   String?
+  fortalezas             String                @default("")
+  debilidades            String                @default("")
+  notas                  String?
+  estrategia             String                @default("")
+  condicionesComerciales String                @default("")
+  productos              ProductoCompetencia[]
+  createdAt              DateTime              @default(now())
 }
 
 model ProductoCompetencia {
   id           String     @id @default(cuid())
   competidorId String
   competidor   Competidor @relation(fields: [competidorId], references: [id], onDelete: Cascade)
-  equipoId     String     // nuestro equipo equivalente
+  equipoId     String // nuestro equipo equivalente
   equipo       Equipo     @relation(fields: [equipoId], references: [id], onDelete: Cascade)
   nombre       String
   marca        String
@@ -224,9 +225,9 @@ model ProductoCompetencia {
 model Plantilla {
   id               String    @id @default(cuid())
   nombre           String    @unique
-  categoria        String    // BIENVENIDA | COTIZACION | OFERTA | POSTVENTA | MANTENIMIENTO | SEGUIMIENTO
-  contenido        String    // variables: {nombre} {empresa} {equipo} {precio} {vendedor} {fecha}
-  metaTemplateName String?   // nombre de plantilla aprobada en Meta (para mensajes fuera de la ventana de 24h)
+  categoria        String // BIENVENIDA | COTIZACION | OFERTA | POSTVENTA | MANTENIMIENTO | SEGUIMIENTO
+  contenido        String // variables: {nombre} {empresa} {equipo} {precio} {vendedor} {fecha}
+  metaTemplateName String? // nombre de plantilla aprobada en Meta (para mensajes fuera de la ventana de 24h)
   idioma           String    @default("es")
   campanas         Campana[]
   createdAt        DateTime  @default(now())
@@ -237,7 +238,7 @@ model Mensaje {
   id          String        @id @default(cuid())
   clienteId   String
   cliente     Cliente       @relation(fields: [clienteId], references: [id], onDelete: Cascade)
-  direccion   String        // IN | OUT
+  direccion   String // IN | OUT
   tipo        String        @default("text") // text | image | video | document | template
   contenido   String        @default("")
   mediaUrl    String?
@@ -262,8 +263,8 @@ model Campana {
   adjuntarFoto      Boolean        @default(false)
   adjuntarPdf       Boolean        @default(false)
   adjuntarVideo     Boolean        @default(false)
-  filtroRegion      String?        // CSV de regiones
-  filtroTipoCliente String?        // CSV de tipos
+  filtroRegion      String? // CSV de regiones
+  filtroTipoCliente String? // CSV de tipos
   filtroEtapa       String?
   estado            String         @default("BORRADOR") // BORRADOR | ENVIANDO | COMPLETADA
   envios            CampanaEnvio[]
@@ -271,16 +272,16 @@ model Campana {
 }
 
 model CampanaEnvio {
-  id         String    @id @default(cuid())
-  campanaId  String
-  campana    Campana   @relation(fields: [campanaId], references: [id], onDelete: Cascade)
-  clienteId  String
-  cliente    Cliente   @relation(fields: [clienteId], references: [id], onDelete: Cascade)
-  mensajeId  String?   @unique
-  mensaje    Mensaje?  @relation(fields: [mensajeId], references: [id], onDelete: SetNull)
-  estado     String    @default("PENDIENTE") // PENDIENTE | ENVIADO | ENTREGADO | LEIDO | FALLIDO | SIMULADO
-  error      String?
-  enviadoAt  DateTime?
+  id        String    @id @default(cuid())
+  campanaId String
+  campana   Campana   @relation(fields: [campanaId], references: [id], onDelete: Cascade)
+  clienteId String
+  cliente   Cliente   @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  mensajeId String?   @unique
+  mensaje   Mensaje?  @relation(fields: [mensajeId], references: [id], onDelete: SetNull)
+  estado    String    @default("PENDIENTE") // PENDIENTE | ENVIADO | ENTREGADO | LEIDO | FALLIDO | SIMULADO
+  error     String?
+  enviadoAt DateTime?
 
   @@unique([campanaId, clienteId])
 }
@@ -292,7 +293,7 @@ model Configuracion {
 
 model AutomatizacionLog {
   id        String   @id @default(cuid())
-  tipo      String   // MANTENIMIENTO | SEGUIMIENTO | POSTVENTA
+  tipo      String // MANTENIMIENTO | SEGUIMIENTO | POSTVENTA
   detalle   String
   createdAt DateTime @default(now())
 }
@@ -346,4 +347,115 @@ model Servicio {
   prorrateo         Float // costoMensual / 30 * diasFabricacion (calculado al guardar)
 
   @@index([costoProduccionId])
+}
+
+// =====================================================================
+// TRÁMITES VEHICULARES + PORTAL DE CLIENTES (Williams 2026-12-16)
+// Tarjeta de propiedad (TIVe) y placas de motos lineales, cuatrimotos y cargueras de
+// cualquier concesionario. El equipo los gestiona en /erp/tramites; el cliente los ve en
+// comboyvid.com/clientes (entra con DNI + código SMS que valida este ERP, /erp/api/portal).
+// Nada se borra: documentos y trámites solo se archivan (Restrict en las relaciones).
+// =====================================================================
+
+model Tramite {
+  id            String   @id @default(cuid())
+  codigo        String   @unique // TIVE-2026-00001 | PLACA-2026-00002
+  clienteId     String
+  cliente       Cliente  @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  tipo          String // TIVE | PLACA
+  estado        String
+  categoria     String   @default("") // LINEAL | CUATRIMOTO | CARGUERA | OTRO
+  concesionario String   @default("") // RONCO, ASYA, KATERS...
+  vehiculo      String   @default("") // modelo, cilindrada, color
+  serie         String   @default("") // N.° de serie / VIN
+  motor         String   @default("")
+  placa         String   @default("")
+  nota          String   @default("") // nota fija que ve el cliente
+  archivado     Boolean  @default(false)
+  creadoPor     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  historial  TramiteHistorial[]
+  documentos TramiteDocumento[]
+
+  @@index([clienteId])
+}
+
+model TramiteHistorial {
+  id        String   @id @default(cuid())
+  tramiteId String
+  tramite   Tramite  @relation(fields: [tramiteId], references: [id], onDelete: Restrict)
+  estado    String
+  nota      String   @default("")
+  usuario   String?
+  fecha     DateTime @default(now())
+
+  @@index([tramiteId])
+}
+
+model TramiteDocumento {
+  id        String   @id @default(cuid())
+  tramiteId String
+  tramite   Tramite  @relation(fields: [tramiteId], references: [id], onDelete: Restrict)
+  tipo      String // TIVE | CONSTANCIA | PLACA | OTRO
+  nombre    String
+  contenido Bytes // PDF (máx. 4 MB). Se guarda en la base: sin URL pública posible
+  sha256    String
+  bytes     Int
+  version   Int      @default(1)
+  vigente   Boolean  @default(true)
+  subidoPor String?
+  createdAt DateTime @default(now())
+
+  @@index([tramiteId])
+}
+
+/// Código SMS de un solo uso (solo se guarda su hash).
+model PortalCodigo {
+  id        String   @id @default(cuid())
+  clienteId String
+  hash      String
+  expira    DateTime
+  intentos  Int      @default(0)
+  usado     Boolean  @default(false)
+  ip        String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([clienteId])
+}
+
+/// Sesión del cliente en el portal (solo se guarda el hash del token).
+model PortalSesion {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  clienteId String
+  expira    DateTime
+  ultimoUso DateTime @default(now())
+  fallos    Int      @default(0)
+  ip        String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([clienteId])
+}
+
+model PortalLimite {
+  id        String   @id @default(cuid())
+  clave     String
+  createdAt DateTime @default(now())
+
+  @@index([clave, createdAt])
+}
+
+/// Registro de auditoría del portal y de los trámites (no se edita ni se borra: trigger en la migración).
+model PortalAuditoria {
+  id      String   @id @default(cuid())
+  fecha   DateTime @default(now())
+  actor   String // cliente:<id> | equipo:<usuario> | anonimo | sistema
+  accion  String
+  detalle String   @default("")
+  ip      String   @default("")
+
+  @@index([fecha])
+  @@index([actor])
 }
