@@ -116,6 +116,8 @@ export const KEYS = {
   NOTAS_PEDIDO: "ventas_notas_pedido",
   COTIZACIONES_SEC: "ventas_cotizaciones_sec",
   MANTENIMIENTOS_SEC: "ventas_mantenimientos_sec",
+  /** Servicio técnico de Comercial Arequipa (beta, Williams 2026-12-16): mantenimiento, garantía y post venta. */
+  SERVICIOS_TEC: "ventas_servicios_tecnicos",
   COMPROBANTES: "ventas_comprobantes",
   GUIAS_REMISION: "ventas_guias_remision",
   COBROS: "ventas_cobros",
@@ -326,6 +328,7 @@ const DESTINOS: Record<StoreKey, Destino> = {
   [KEYS.NOTAS_PEDIDO]: { tabla: "ventas", tipo: "nota_pedido", forma: "lista" },
   [KEYS.COTIZACIONES_SEC]: { tabla: "ventas", tipo: "cotizacion_sec", forma: "lista" },
   [KEYS.MANTENIMIENTOS_SEC]: { tabla: "ventas", tipo: "mantenimiento_sec", forma: "lista" },
+  [KEYS.SERVICIOS_TEC]: { tabla: "ventas", tipo: "servicio_tecnico", forma: "lista" },
   [KEYS.COMPROBANTES]: { tabla: "ventas", tipo: "comprobante", forma: "lista" },
   [KEYS.GUIAS_REMISION]: { tabla: "ventas", tipo: "guia_remision", forma: "lista" },
   [KEYS.COBROS]: { tabla: "ventas", tipo: "cobro", forma: "lista" },

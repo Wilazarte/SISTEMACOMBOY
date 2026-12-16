@@ -219,6 +219,9 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     // Solo en Secocha (Williams 2026-12-08): mantenimiento, reparación o garantía de fábrica, en taller o labor minera
     { slug: "mantenimientos", label: "Órdenes de mantenimiento, reparación y garantía", grupo: "Mantenimientos", destino: `${V}?tab=mantenimientos` },
 
+    // Solo Arequipa (Williams 2026-12-16, beta): mantenimiento en taller o labor minera, garantía del servicio y post venta
+    { slug: "servicio-tecnico", label: "Servicio técnico (beta): mantenimiento, garantía y post venta", grupo: "Servicio técnico", destino: "/ventas/servicio-tecnico" },
+
     { slug: "comprobantes", label: "Emitir Factura / Boleta (Comprobantes)", grupo: "Facturación y cobranza", destino: `${V}?tab=comprobantes`, requiere: "canEmitFactura" },
     { slug: "guias-remision", label: "Guías de Remisión", grupo: "Facturación y cobranza", destino: `${V}?tab=guias`, requiere: "canEmitFactura" },
     { slug: "cuentas-por-cobrar", label: "Cuentas por cobrar", grupo: "Facturación y cobranza", destino: `${V}?tab=cobrar` },
