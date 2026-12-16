@@ -23,6 +23,7 @@ import { COMPROBANTES } from "./comprobantes";
 import { imprimirPDF, mostrarPDF, registrarZonaFirma } from "./visorPdf";
 import { textoEquipo } from "./equipoDoc";
 import { montoEnLetras } from "./letras";
+import { DIAS_GARANTIA_SERVICIO, nombreEstadoServicio, nombreLugarServicio, nombreTipoServicio, totalesServicio } from "./servicioTecnico";
 import { cuadroDepreciacion, depreciacion, nombreCategoria, nombreModuloActivo, type Activo, type Depreciacion, type EntregaActivo } from "./activos";
 
 type RGB = [number, number, number];
@@ -2403,4 +2404,60 @@ export function pdfSolicitudCotizacion(s: {
     firmas: ["Tesorería / Compras"],
   });
   mostrarPDF(doc, numero, { numero: s.celular, texto: s.mensaje || `Solicitud de cotización ${s.req.numero} - ${EMPRESA.razonSocial}` });
+}
+
+/** Servicio técnico (Comercial Arequipa, beta, 2026-12-16): acta de entrega del equipo con cláusulas de garantía del servicio. */
+export function pdfActaServicioTecnico(s: import("./servicioTecnico").ServicioTecnico): void {
+  const t = totalesServicio(s);
+  const repuestos = s.repuestos.map((r, i) => [i + 1, `${r.descripcion}${r.esCambio ? " (cambio de pieza)" : ""}`, r.cantidad, soles(r.cantidad * r.precioUnitario)] as (string | number)[]);
+  guardar(
+    construir({
+      titulo: "ACTA DE ENTREGA · SERVICIO TÉCNICO",
+      numero: s.numero,
+      estado: s.estado === "ENTREGADO" ? `ENTREGADO ${fechaPE(s.fechaEntrega)}` : nombreEstadoServicio(s.estado),
+      datos: [
+        ["Cliente", s.cliente || "-"],
+        ["RUC / DNI", s.clienteRuc || "-"],
+        ["Contacto", [s.contactoNombre, s.contactoTelefono].filter(Boolean).join(" · ") || "-"],
+        ["Tipo de servicio", nombreTipoServicio(s.tipo)],
+        ["Lugar", `${nombreLugarServicio(s.lugar)}${s.ubicacion ? ` · ${s.ubicacion}` : ""}`],
+        ["Fecha de ingreso", fechaPE(s.fechaIngreso)],
+        ["Equipo", `${s.tipoEquipo}${s.modelo ? ` ${s.modelo}` : ""}`],
+        ["Código de motor", s.codigoMotor],
+        ["Marca de motor · Chasis", `${s.marcaMotor || "-"} · ${s.serieChasis || "-"}`],
+        ["Horómetro", s.horometro || "-"],
+        ["Fallas reportadas", s.fallas || "-"],
+        ["Estado al ingresar", s.estadoIngreso || "-"],
+        ["Diagnóstico", s.diagnostico || "-"],
+        ["Garantía del servicio", s.garantiaHasta ? `Hasta el ${fechaPE(s.garantiaHasta)} (${DIAS_GARANTIA_SERVICIO} días)` : `${DIAS_GARANTIA_SERVICIO} días desde la entrega`],
+      ],
+      head: ["#", "Repuesto usado", "Cant.", "Importe"],
+      body: repuestos.length ? repuestos : [["-", "Sin repuestos", "-", "-"]],
+      alinearDerecha: [3],
+      totales: [
+        ["Repuestos", soles(t.repuestos)],
+        ["Mano de obra", s.tipo === "GARANTIA" ? "Cubierta por garantía" : soles(t.manoObra)],
+        ["Total a pagar", soles(t.total)],
+      ],
+      notas: [
+        ...(s.observaciones ? [`Observaciones: ${s.observaciones}`] : []),
+        "CLÁUSULAS DE SERVICIO Y GARANTÍA",
+        `1. Garantía del servicio: ${DIAS_GARANTIA_SERVICIO} días calendario desde la entrega. Cubre únicamente la mano de obra del trabajo realizado en este documento.`,
+        "2. Exclusiones: la garantía NO cubre repuestos ni piezas, que tienen la garantía que indique su fabricante, ni fallas distintas de las reportadas en este acta.",
+        "3. Cambio de piezas: ninguna pieza se cambia sin validación previa del cliente. Cada cambio queda registrado con la aprobación del cliente.",
+        "4. Diagnóstico: si el cliente no aprueba la reparación, se cobra el diagnóstico realizado y el equipo se devuelve en el estado en que ingresó.",
+        "5. Estado de ingreso: el equipo ingresó con las fallas y el estado descritos y fotografiados. Fallas no reportadas al ingreso no son atribuibles al servicio.",
+        "6. Uso indebido: la garantía se pierde si el equipo fue manipulado, reparado por terceros, operado fuera de sus especificaciones o sin el mantenimiento indicado.",
+        "7. Retiro: el cliente retira el equipo dentro de los 15 días calendario de avisado que está listo. Vencido ese plazo, se aplican gastos de almacenaje.",
+        "8. Repuestos retirados: se devuelven al cliente si lo solicita al momento de la entrega.",
+        "9. Datos: el horómetro y los datos del equipo son declarados por el cliente. Las fotos del ingreso sirven como respaldo del estado del equipo.",
+        "10. Conformidad: con la firma, el cliente declara recibir el equipo conforme a esta acta y acepta sus cláusulas.",
+      ],
+      qr: `${EMPRESA.ruc}|SERVICIO|${s.numero}|${s.codigoMotor}|${s.clienteRuc}`,
+      qrTexto: [`Servicio ${s.numero}`, `Motor ${s.codigoMotor}`, s.fechaEntrega ? `Entrega ${fechaPE(s.fechaEntrega)}` : "Sin entregar"],
+      firmas: ["Entregado por (Comercial Arequipa)", `Recibí conforme: ${s.entregaRecibidoPor || "Cliente"}${s.entregaDni ? ` · DNI ${s.entregaDni}` : ""}`],
+      huellaEn: 1,
+    }),
+    s.numero
+  );
 }
