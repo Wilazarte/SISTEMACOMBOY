@@ -52,8 +52,10 @@ export const nombreLugarServicio = (l: string) => LUGARES_SERVICIO.find((x) => x
 
 export interface RepuestoServicio {
   id: string;
-  /** Producto de Almacén (StockItem.id): el repuesto siempre sale del stock. */
+  /** Producto de Almacén (StockItem.id). Vacío cuando es pieza nueva (libre). */
   stockId: string;
+  /** Pieza nueva, fabricada solo para este servicio: no sale del stock ni va al catálogo. */
+  libre: boolean;
   unidad: string;
   descripcion: string;
   cantidad: number;
@@ -239,7 +241,7 @@ export const stockRepuestos = (sede: string = ALMACEN_DEFECTO) => getStock().fil
 /** Repuestos cuyo pedido supera lo disponible (sumando repuestos iguales). */
 export function repuestosSinStock(repuestos: RepuestoServicio[], sede: string = ALMACEN_DEFECTO): string[] {
   const pedido = new Map<string, { nombre: string; cant: number; disp: number }>();
-  for (const r of repuestos) {
+  for (const r of repuestos.filter((x) => !x.libre)) {
     const item = getStock().find((x) => x.id === r.stockId && x.sede === sede);
     const prev = pedido.get(r.stockId) ?? { nombre: item ? `${item.nombre} (${item.unidad})` : r.descripcion, cant: 0, disp: item?.cantidad ?? 0 };
     prev.cant += Number(r.cantidad) || 0;
@@ -256,7 +258,8 @@ export function faltasServicio(d: DatosServicio, clientes: Cliente[] = getClient
   if (!d.fallas.trim()) f.push("Describa las fallas que reporta el cliente.");
   if (!d.estadoIngreso.trim()) f.push("Describa el estado en que ingresa el equipo.");
   if (d.repuestos.some((r) => r.esCambio && !r.aprobadoPorCliente)) f.push("El cambio de piezas requiere validación previa del cliente: marque la aprobación en cada cambio.");
-  if (d.repuestos.some((r) => !r.stockId)) f.push("Cada repuesto debe elegirse del stock de Almacén.");
+  if (d.repuestos.some((r) => !r.libre && !r.stockId)) f.push("Cada repuesto debe elegirse del stock de Almacén o marcarse como pieza nueva.");
+  if (d.repuestos.some((r) => r.libre && !r.descripcion.trim())) f.push("Escriba la descripción de cada pieza nueva.");
   if (d.repuestos.some((r) => !(Number(r.cantidad) > 0))) f.push("Cada repuesto necesita una cantidad mayor a cero.");
   const sinStock = repuestosSinStock(d.repuestos, d.sedeStock);
   if (sinStock.length) f.push(`Stock insuficiente en Almacén: ${sinStock.join(", ")}.`);
@@ -334,7 +337,7 @@ export function entregarServicio(id: string, d: DatosEntrega, persona: string): 
     const garantiaHasta = sumarDias(d.fecha, DIAS_GARANTIA_SERVICIO);
     // Los repuestos salen del stock al entregar. Si falta stock, descontarStock lanza error y no se entrega.
     if (!s.stockDescontado) {
-      const items = s.repuestos.filter((r) => Number(r.cantidad) > 0).map((r) => {
+      const items = s.repuestos.filter((r) => !r.libre && Number(r.cantidad) > 0).map((r) => {
         const item = getStock().find((x) => x.id === r.stockId && x.sede === s.sedeStock);
         if (!item) throw new ErpError(`El repuesto ${r.descripcion || r.stockId} ya no está en el Almacén.`);
         return { nombre: item.nombre, unidad: item.unidad, cantidad: Number(r.cantidad) };

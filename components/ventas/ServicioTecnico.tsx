@@ -50,7 +50,7 @@ function accion(fn: () => void, ok: string): boolean {
 }
 
 const persona = () => personaActual().persona || "Sin nombre";
-const nuevoRepuesto = (): RepuestoServicio => ({ id: Math.random().toString(36).slice(2), stockId: "", unidad: "", descripcion: "", cantidad: 1, precioUnitario: 0, esCambio: false, aprobadoPorCliente: false });
+const nuevoRepuesto = (): RepuestoServicio => ({ id: Math.random().toString(36).slice(2), stockId: "", libre: false, unidad: "", descripcion: "", cantidad: 1, precioUnitario: 0, esCambio: false, aprobadoPorCliente: false });
 
 /** Servicio técnico (beta) de Comercial Arequipa: equipos de taller y labor minera, garantía del servicio y post venta. */
 export function ServicioTecnico() {
@@ -272,17 +272,27 @@ function FormularioServicio({ inicial, id, onCerrar, onGuardado }: { inicial: Da
           <div className="space-y-2">
             {d.repuestos.map((r, i) => (
               <div key={r.id} className="grid items-end gap-2 rounded-md border p-2 md:grid-cols-[2fr_80px_120px_auto_auto]">
-                <Field label="Repuesto (stock de Almacén)">
-                  <BuscadorLista
-                    items={stockRepuestos(d.sedeStock).map((x) => ({ id: x.id, label: `${x.nombre} · ${x.unidad}`, sub: `Disponible: ${x.cantidad} · costo ${soles(x.costoUnit)}` }))}
-                    value={r.stockId}
-                    placeholder="Buscar repuesto en stock"
-                    onChange={(id) => {
-                      const item = stockRepuestos(d.sedeStock).find((x) => x.id === id);
-                      if (item) setRep(i, { stockId: item.id, unidad: item.unidad, descripcion: item.nombre, precioUnitario: item.costoUnit || r.precioUnitario });
-                    }}
-                  />
-                </Field>
+                {r.libre ? (
+                  <Field label="Pieza nueva" hint="Solo para este servicio: no descuenta stock ni entra al catálogo">
+                    <div className="flex gap-2">
+                      <Input value={r.descripcion} placeholder="Descripción de la pieza" onChange={(e) => setRep(i, { descripcion: e.target.value })} />
+                      <Button size="sm" variant="ghost" onClick={() => setRep(i, { libre: false, stockId: "", unidad: "", descripcion: "" })}>Del stock</Button>
+                    </div>
+                  </Field>
+                ) : (
+                  <Field label="Repuesto (stock de Almacén)">
+                    <BuscadorLista
+                      items={stockRepuestos(d.sedeStock).map((x) => ({ id: x.id, label: `${x.nombre} · ${x.unidad}`, sub: `Disponible: ${x.cantidad} · costo ${soles(x.costoUnit)}` }))}
+                      value={r.stockId}
+                      placeholder="Buscar repuesto en stock"
+                      onNueva={() => setRep(i, { libre: true, stockId: "", unidad: "", descripcion: "" })}
+                      onChange={(id) => {
+                        const item = stockRepuestos(d.sedeStock).find((x) => x.id === id);
+                        if (item) setRep(i, { stockId: item.id, unidad: item.unidad, descripcion: item.nombre, precioUnitario: item.costoUnit || r.precioUnitario });
+                      }}
+                    />
+                  </Field>
+                )}
                 <Field label="Cant."><Input type="number" min={0} value={r.cantidad} onChange={(e) => setRep(i, { cantidad: Number(e.target.value) })} /></Field>
                 <Field label="Precio unit. (con IGV)"><Input type="number" min={0} step="0.01" value={r.precioUnitario} onChange={(e) => setRep(i, { precioUnitario: Number(e.target.value) })} /></Field>
                 <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={r.esCambio} onChange={(e) => setRep(i, { esCambio: e.target.checked, aprobadoPorCliente: e.target.checked ? r.aprobadoPorCliente : false })} /> Cambio de pieza</label>
@@ -357,6 +367,7 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
             {s.repuestos.map((r) => (
               <li key={r.id}>
                 {r.descripcion} × {r.cantidad} · {soles(r.cantidad * r.precioUnitario)}
+                {r.libre && <span className="text-slate-500"> · pieza nueva (no descuenta stock)</span>}
                 {r.esCambio && <span className={r.aprobadoPorCliente ? " text-emerald-700" : " text-rose-700"}> · cambio {r.aprobadoPorCliente ? "validado por el cliente" : "SIN validación"}</span>}
               </li>
             ))}
@@ -492,7 +503,7 @@ function BuscadorCliente({ clientes, value, onChange }: { clientes: Cliente[]; v
 }
 
 /** Lista buscable genérica (repuestos del stock). */
-function BuscadorLista({ items, value, onChange, placeholder }: { items: { id: string; label: string; sub?: string }[]; value: string; onChange: (id: string) => void; placeholder?: string }) {
+function BuscadorLista({ items, value, onChange, placeholder, onNueva }: { items: { id: string; label: string; sub?: string }[]; value: string; onChange: (id: string) => void; placeholder?: string; onNueva?: () => void }) {
   const [q, setQ] = useState("");
   const [abierto, setAbierto] = useState(false);
   const sel = items.find((x) => x.id === value);
@@ -518,6 +529,13 @@ function BuscadorLista({ items, value, onChange, placeholder }: { items: { id: s
             </li>
           ))}
           {lista.length === 0 && <li className="px-3 py-2 text-slate-500">No hay productos en stock con ese nombre.</li>}
+          {onNueva && (
+            <li className="border-t">
+              <button type="button" className="block w-full px-3 py-2 text-left font-semibold text-sky-800 hover:bg-sky-50" onMouseDown={(e) => { e.preventDefault(); setAbierto(false); setQ(""); onNueva(); }}>
+                + Pieza nueva (no es de stock)
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>
