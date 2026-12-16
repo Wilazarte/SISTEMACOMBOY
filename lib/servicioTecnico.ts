@@ -255,10 +255,19 @@ export function costoInternoServicio(s: Pick<ServicioTecnico, "tipo" | "repuesto
   return { insumos, indirectos, total, cobrado, utilidad: round2(cobrado - total) };
 }
 
-export function totalesServicio(s: Pick<ServicioTecnico, "tipo" | "repuestos" | "horasTrabajo" | "tarifaHora">) {
+/** Cobro al cliente: repuestos (siempre, también en garantía), insumos y costos indirectos (Williams 2026-12-16: se suman como insumos), y mano de obra (0 en garantía). */
+export function totalesServicio(s: Pick<ServicioTecnico, "tipo" | "repuestos" | "horasTrabajo" | "tarifaHora"> & Partial<Pick<ServicioTecnico, "insumos" | "indirectos">>) {
   const repuestos = s.repuestos.reduce((t, r) => t + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
+  const insumos = (s.insumos ?? []).reduce((t, i) => t + (Number(i.cantidad) || 0) * (Number(i.costoUnitario) || 0), 0);
+  const indirectos = (s.indirectos ?? []).reduce((t, i) => t + (Number(i.monto) || 0), 0);
   const manoObra = s.tipo === "GARANTIA" ? 0 : (Number(s.horasTrabajo) || 0) * (Number(s.tarifaHora) || 0);
-  return { repuestos: round2(repuestos), manoObra: round2(manoObra), total: round2(repuestos + manoObra) };
+  return {
+    repuestos: round2(repuestos),
+    insumos: round2(insumos),
+    indirectos: round2(indirectos),
+    manoObra: round2(manoObra),
+    total: round2(repuestos + insumos + indirectos + manoObra),
+  };
 }
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
