@@ -28,10 +28,11 @@ export default async function ClienteDetalle({ params }: { params: { id: string 
       ventas: { include: { items: { include: { equipo: true } } }, orderBy: { fecha: "desc" } },
       mantenimientos: { include: { equipo: true }, orderBy: { fechaProgramada: "asc" }, where: { estado: { not: "COMPLETADO" } } },
       mensajes: { orderBy: { createdAt: "desc" }, take: 6 },
-      tramites: { orderBy: { updatedAt: "desc" } },
     },
   });
   if (!c) notFound();
+  // Aparte y tolerante: si todavía no se corrió la migración 20261216000000_tramites_portal, la ficha sigue funcionando
+  const tramites = await prisma.tramite.findMany({ where: { clienteId: c.id }, orderBy: { updatedAt: "desc" } }).catch(() => []);
   const vendedores = await prisma.vendedor.findMany();
   const usoCredito = c.limiteCredito ? (c.creditoUsado / c.limiteCredito) * 100 : 0;
   const totalCompras = c.ventas.reduce((s, v) => s + v.total, 0);
@@ -162,11 +163,11 @@ export default async function ClienteDetalle({ params }: { params: { id: string 
           )}
         </CardHeader>
         <CardContent>
-          {c.tramites.length === 0 ? <Empty>Sin trámites</Empty> : (
+          {tramites.length === 0 ? <Empty>Sin trámites</Empty> : (
             <Table>
               <THead><TR><TH>Código</TH><TH>Seguimiento</TH><TH>Vehículo</TH><TH>Estado</TH><TH>Actualizado</TH></TR></THead>
               <TBody>
-                {c.tramites.map((t) => (
+                {tramites.map((t) => (
                   <TR key={t.id} className={t.archivado ? "opacity-60" : ""}>
                     <TD><Link className="font-semibold text-primary hover:underline" href={`/erp/tramites/${t.id}`}>{t.codigo}</Link></TD>
                     <TD className="text-xs">{tituloTipo(t.tipo)}</TD>
