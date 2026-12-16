@@ -156,6 +156,20 @@ export function LineasEditor({
                     libre={(t) => equipos.some((e) => e.codigo_chasis === t.trim().toUpperCase())}
                     onChange={(nombre) => elegirProducto(l.id, nombre)}
                   />
+                  {(() => {
+                    // Mismo formato que los repuestos de Servicio técnico: disponible y costo bajo el producto
+                    const p = productos.find((x) => x.nombre === normalizarNombre(l.productoNombre));
+                    if (!p) return null;
+                    const costo = stock.find((x) => normalizarNombre(x.nombre) === p.nombre)?.costoUnit ?? 0;
+                    const excede = Number(l.cantidad) > p.cantidad + 1e-9;
+                    return (
+                      <p className={`mt-0.5 text-[11px] ${excede ? "font-semibold text-red-600" : "text-plomo-500"}`}>
+                        Disponible: {p.cantidad} {p.unidad}
+                        {costo > 0 ? ` · costo ${soles(costo)}` : ""}
+                        {excede ? " · la cantidad supera el stock" : ""}
+                      </p>
+                    );
+                  })()}
                 </td>
                 <td className="px-2 py-1.5">
                   <Input value={l.descripcion} onChange={(e) => set(l.id, { descripcion: e.target.value })} placeholder="Vidrio templado incoloro 8mm / Instalación" />
