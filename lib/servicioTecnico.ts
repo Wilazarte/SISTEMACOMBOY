@@ -66,6 +66,21 @@ export interface RepuestoServicio {
   aprobadoPorCliente: boolean;
 }
 
+/** Interno: insumos gastados en el servicio (aceite, guaipe, sellos…). */
+export interface InsumoServicio {
+  id: string;
+  descripcion: string;
+  cantidad: number;
+  costoUnitario: number;
+}
+
+/** Interno: costos indirectos del servicio (movilidad, energía, viáticos, herramientas…). */
+export interface IndirectoServicio {
+  id: string;
+  descripcion: string;
+  monto: number;
+}
+
 export interface SeguimientoServicio {
   fecha: string;
   medio: "LLAMADA" | "WHATSAPP" | "VISITA" | "CORREO";
@@ -108,6 +123,9 @@ export interface ServicioTecnico {
   stockDescontado: boolean;
   diagnostico: string;
   repuestos: RepuestoServicio[];
+  /** INTERNO (Williams 2026-12-16): insumos y costos indirectos. Nunca sale en el acta ni en la boleta. */
+  insumos: InsumoServicio[];
+  indirectos: IndirectoServicio[];
   horasTrabajo: number;
   tarifaHora: number; // con IGV
   /** Servicio anterior del mismo equipo que sustenta la garantía (si tipo GARANTIA). */
@@ -140,6 +158,7 @@ export function datosDeServicio(s: ServicioTecnico): DatosServicio {
     contactoNombre: s.contactoNombre, contactoTelefono: s.contactoTelefono, tipoEquipo: s.tipoEquipo, modelo: s.modelo,
     codigoMotor: s.codigoMotor, marcaMotor: s.marcaMotor, serieChasis: s.serieChasis, horometro: s.horometro,
     fallas: s.fallas, estadoIngreso: s.estadoIngreso, fotos: s.fotos, diagnostico: s.diagnostico, repuestos: s.repuestos,
+    insumos: s.insumos ?? [], indirectos: s.indirectos ?? [],
     horasTrabajo: s.horasTrabajo, tarifaHora: s.tarifaHora, servicioGarantiaRef: s.servicioGarantiaRef,
     autorizadoGarantiaPor: s.autorizadoGarantiaPor, observaciones: s.observaciones,
   };
@@ -165,6 +184,8 @@ export const servicioVacio = (): DatosServicio => ({
   sedeStock: ALMACEN_DEFECTO,
   diagnostico: "",
   repuestos: [],
+  insumos: [],
+  indirectos: [],
   horasTrabajo: 0,
   tarifaHora: 0,
   servicioGarantiaRef: "",
@@ -225,6 +246,15 @@ export function garantiaVigente(codigoMotor: string, fecha: string, servicios: S
 // Costos
 // ---------------------------------------------------------------------
 /** Repuestos (siempre se cobran, incluso en garantía) + mano de obra (0 en garantía). */
+/** Costo interno (insumos + costos indirectos) y utilidad estimada. Solo para uso interno: no se imprime. */
+export function costoInternoServicio(s: Pick<ServicioTecnico, "tipo" | "repuestos" | "horasTrabajo" | "tarifaHora" | "insumos" | "indirectos">) {
+  const insumos = round2((s.insumos ?? []).reduce((t, i) => t + (Number(i.cantidad) || 0) * (Number(i.costoUnitario) || 0), 0));
+  const indirectos = round2((s.indirectos ?? []).reduce((t, i) => t + (Number(i.monto) || 0), 0));
+  const total = round2(insumos + indirectos);
+  const cobrado = totalesServicio(s).total;
+  return { insumos, indirectos, total, cobrado, utilidad: round2(cobrado - total) };
+}
+
 export function totalesServicio(s: Pick<ServicioTecnico, "tipo" | "repuestos" | "horasTrabajo" | "tarifaHora">) {
   const repuestos = s.repuestos.reduce((t, r) => t + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
   const manoObra = s.tipo === "GARANTIA" ? 0 : (Number(s.horasTrabajo) || 0) * (Number(s.tarifaHora) || 0);

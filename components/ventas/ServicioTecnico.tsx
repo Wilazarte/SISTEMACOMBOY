@@ -9,7 +9,9 @@ import { personaActual, soles, fechaPE, hoy } from "@/lib/storage";
 import { clienteVacio, getClientes, getCondicionesPago, guardarCliente } from "@/lib/ventas";
 import { FormCliente } from "@/app/(dashboard)/dashboard/ventas/comun";
 import type { Cliente } from "@/lib/types";
+import type { IndirectoServicio, InsumoServicio } from "@/lib/servicioTecnico";
 import {
+  costoInternoServicio,
   DIAS_GARANTIA_SERVICIO,
   ESTADOS_SERVICIO,
   LUGARES_SERVICIO,
@@ -280,7 +282,7 @@ function FormularioServicio({ inicial, id, onCerrar, onGuardado }: { inicial: Da
                     </div>
                   </Field>
                 ) : (
-                  <Field label="Repuesto (stock de Almacén)">
+                  <Field label="Repuesto (stock de Almacén)" hint={!r.stockId ? "Elija un producto de la lista o marque pieza nueva" : undefined}>
                     <BuscadorLista
                       items={stockRepuestos(d.sedeStock).map((x) => ({ id: x.id, label: `${x.nombre} · ${x.unidad}`, sub: `Disponible: ${x.cantidad} · costo ${soles(x.costoUnit)}` }))}
                       value={r.stockId}
@@ -320,6 +322,7 @@ function FormularioServicio({ inicial, id, onCerrar, onGuardado }: { inicial: Da
               <Input value={d.autorizadoGarantiaPor} onChange={(e) => set("autorizadoGarantiaPor", e.target.value)} />
             </Field>
           )}
+          <CostosInternos insumos={d.insumos} indirectos={d.indirectos} onCambio={(insumos, indirectos) => setD((x) => ({ ...x, insumos, indirectos }))} costo={costoInternoServicio(d)} />
           <Field label="Observaciones"><Textarea rows={2} value={d.observaciones} onChange={(e) => set("observaciones", e.target.value)} /></Field>
         </section>
 
@@ -343,6 +346,7 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
   const [motivo, setMotivo] = useState("");
   const [anulando, setAnulando] = useState(false);
   const t = totalesServicio(s);
+  const ci = costoInternoServicio(s);
   const cerrado = s.estado === "ENTREGADO" || s.estado === "ANULADO";
 
   return (
@@ -373,6 +377,9 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
             ))}
           </ul>
         )}
+        <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-2 text-xs text-slate-600">
+          <strong>Interno (no sale en el acta ni en la boleta):</strong> insumos {soles(ci.insumos)} · costos indirectos {soles(ci.indirectos)} · costo total {soles(ci.total)} · utilidad estimada {soles(ci.utilidad)}
+        </div>
         <div className="font-semibold">Costo del servicio: {soles(t.total)} (repuestos {soles(t.repuestos)} · mano de obra {s.tipo === "GARANTIA" ? "cubierta por garantía" : soles(t.manoObra)})</div>
 
         {s.seguimientos.length > 0 && (
@@ -539,5 +546,48 @@ function BuscadorLista({ items, value, onChange, placeholder, onNueva }: { items
         </ul>
       )}
     </div>
+  );
+}
+
+/** Insumos y costos indirectos (interno): se calcula el costo real y la utilidad, no sale en acta ni boleta. */
+function CostosInternos({ insumos, indirectos, onCambio, costo }: { insumos: InsumoServicio[]; indirectos: IndirectoServicio[]; onCambio: (i: InsumoServicio[], c: IndirectoServicio[]) => void; costo: ReturnType<typeof costoInternoServicio> }) {
+  const setIns = (id: string, p: Partial<InsumoServicio>) => onCambio(insumos.map((x) => (x.id === id ? { ...x, ...p } : x)), indirectos);
+  const setInd = (id: string, p: Partial<IndirectoServicio>) => onCambio(insumos, indirectos.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  return (
+    <section className="space-y-3 rounded-md border border-dashed border-slate-300 p-3">
+      <div>
+        <h3 className="font-semibold">Costos internos</h3>
+        <p className="text-xs text-slate-500">Solo para calcular el costo real y la utilidad. No sale en el acta de entrega ni en la boleta del cliente.</p>
+      </div>
+      <div className="space-y-2">
+        <strong className="text-sm">Insumos</strong>
+        {insumos.map((i) => (
+          <div key={i.id} className="grid items-end gap-2 md:grid-cols-[2fr_80px_120px_auto]">
+            <Field label="Insumo"><Input value={i.descripcion} onChange={(e) => setIns(i.id, { descripcion: e.target.value })} /></Field>
+            <Field label="Cant."><Input type="number" min={0} step="any" value={i.cantidad} onChange={(e) => setIns(i.id, { cantidad: Number(e.target.value) })} /></Field>
+            <Field label="Costo unit."><Input type="number" min={0} step="0.01" value={i.costoUnitario} onChange={(e) => setIns(i.id, { costoUnitario: Number(e.target.value) })} /></Field>
+            <Button size="sm" variant="secondary" onClick={() => onCambio(insumos.filter((x) => x.id !== i.id), indirectos)}>Quitar</Button>
+          </div>
+        ))}
+        <Button variant="secondary" size="sm" onClick={() => onCambio([...insumos, { id: Math.random().toString(36).slice(2), descripcion: "", cantidad: 1, costoUnitario: 0 }], indirectos)}>+ Agregar insumo</Button>
+      </div>
+      <div className="space-y-2">
+        <strong className="text-sm">Costos indirectos</strong>
+        {indirectos.map((x) => (
+          <div key={x.id} className="grid items-end gap-2 md:grid-cols-[2fr_120px_auto]">
+            <Field label="Concepto"><Input value={x.descripcion} onChange={(e) => setInd(x.id, { descripcion: e.target.value })} placeholder="Movilidad, energía, viáticos…" /></Field>
+            <Field label="Monto"><Input type="number" min={0} step="0.01" value={x.monto} onChange={(e) => setInd(x.id, { monto: Number(e.target.value) })} /></Field>
+            <Button size="sm" variant="secondary" onClick={() => onCambio(insumos, indirectos.filter((y) => y.id !== x.id))}>Quitar</Button>
+          </div>
+        ))}
+        <Button variant="secondary" size="sm" onClick={() => onCambio(insumos, [...indirectos, { id: Math.random().toString(36).slice(2), descripcion: "", monto: 0 }])}>+ Agregar costo indirecto</Button>
+      </div>
+      <div className="grid gap-2 rounded-md bg-white p-2 text-sm md:grid-cols-4">
+        <div>Insumos: <strong>{soles(costo.insumos)}</strong></div>
+        <div>Indirectos: <strong>{soles(costo.indirectos)}</strong></div>
+        <div>Costo total: <strong>{soles(costo.total)}</strong></div>
+        <div>Utilidad estimada: <strong className={costo.utilidad < 0 ? "text-red-600" : "text-emerald-700"}>{soles(costo.utilidad)}</strong></div>
+      </div>
+    </section>
   );
 }
