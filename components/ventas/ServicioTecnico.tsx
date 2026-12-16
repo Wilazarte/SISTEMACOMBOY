@@ -313,6 +313,7 @@ function FormularioServicio({ inicial, id, onCerrar, onGuardado }: { inicial: Da
             <Field label="Tarifa por hora (con IGV)"><Input type="number" min={0} step="0.01" value={d.tarifaHora} onChange={(e) => set("tarifaHora", Number(e.target.value))} /></Field>
             <div className="rounded-md bg-slate-50 px-3 py-2 text-sm">
               <div>Repuestos: <strong>{soles(totales.repuestos)}</strong></div>
+              <div>Insumos e indirectos: <strong>{soles(totales.insumos + totales.indirectos)}</strong></div>
               <div>Mano de obra: <strong>{d.tipo === "GARANTIA" ? "cubierta por garantía" : soles(totales.manoObra)}</strong></div>
               <div>Costo del servicio: <strong>{soles(totales.total)}</strong></div>
             </div>
@@ -378,7 +379,7 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
           </ul>
         )}
         <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-2 text-xs text-slate-600">
-          <strong>Interno (no sale en el acta ni en la boleta):</strong> insumos {soles(ci.insumos)} · costos indirectos {soles(ci.indirectos)} · costo total {soles(ci.total)} · utilidad estimada {soles(ci.utilidad)}
+          <strong>Insumos cobrados al cliente:</strong> insumos {soles(ci.insumos)} · costos indirectos {soles(ci.indirectos)} · utilidad estimada {soles(ci.utilidad)}
         </div>
         <div className="font-semibold">Costo del servicio: {soles(t.total)} (repuestos {soles(t.repuestos)} · mano de obra {s.tipo === "GARANTIA" ? "cubierta por garantía" : soles(t.manoObra)})</div>
 
@@ -556,8 +557,8 @@ function CostosInternos({ insumos, indirectos, onCambio, costo }: { insumos: Ins
   return (
     <section className="space-y-3 rounded-md border border-dashed border-slate-300 p-3">
       <div>
-        <h3 className="font-semibold">Costos internos</h3>
-        <p className="text-xs text-slate-500">Solo para calcular el costo real y la utilidad. No sale en el acta de entrega ni en la boleta del cliente.</p>
+        <h3 className="font-semibold">Insumos y costos indirectos</h3>
+        <p className="text-xs text-slate-500">Se suman al cobro del cliente como insumos (aparecen en el acta y en la boleta). El costo y la utilidad se calculan con estos mismos montos.</p>
       </div>
       <div className="space-y-2">
         <strong className="text-sm">Insumos</strong>

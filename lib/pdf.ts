@@ -2410,6 +2410,9 @@ export function pdfSolicitudCotizacion(s: {
 export function pdfActaServicioTecnico(s: import("./servicioTecnico").ServicioTecnico): void {
   const t = totalesServicio(s);
   const repuestos = s.repuestos.map((r, i) => [i + 1, `${r.descripcion}${r.esCambio ? " (cambio de pieza)" : ""}`, r.cantidad, soles(r.cantidad * r.precioUnitario)] as (string | number)[]);
+  // Insumos y costos indirectos: se cobran al cliente como líneas de insumos (Williams 2026-12-16)
+  const insumosLineas = (s.insumos ?? []).map((i) => [0, `Insumo: ${i.descripcion || "-"}`, i.cantidad, soles(i.cantidad * i.costoUnitario)] as (string | number)[]);
+  const indirectosLineas = (s.indirectos ?? []).map((x) => [0, `Costo indirecto: ${x.descripcion || "-"}`, 1, soles(x.monto)] as (string | number)[]);
   guardar(
     construir({
       titulo: "ACTA DE ENTREGA · SERVICIO TÉCNICO",
@@ -2432,10 +2435,14 @@ export function pdfActaServicioTecnico(s: import("./servicioTecnico").ServicioTe
         ["Garantía del servicio", s.garantiaHasta ? `Hasta el ${fechaPE(s.garantiaHasta)} (${DIAS_GARANTIA_SERVICIO} días)` : `${DIAS_GARANTIA_SERVICIO} días desde la entrega`],
       ],
       head: ["#", "Repuesto usado", "Cant.", "Importe"],
-      body: repuestos.length ? repuestos : [["-", "Sin repuestos", "-", "-"]],
+      body: (() => {
+        const filas = [...repuestos, ...insumosLineas, ...indirectosLineas].map((f, i) => [i + 1, f[1], f[2], f[3]] as (string | number)[]);
+        return filas.length ? filas : [["-", "Sin repuestos", "-", "-"]];
+      })(),
       alinearDerecha: [3],
       totales: [
         ["Repuestos", soles(t.repuestos)],
+        ...(t.insumos + t.indirectos > 0 ? [["Insumos y costos indirectos", soles(t.insumos + t.indirectos)] as [string, string]] : []),
         ["Mano de obra", s.tipo === "GARANTIA" ? "Cubierta por garantía" : soles(t.manoObra)],
         ["Total a pagar", soles(t.total)],
       ],
