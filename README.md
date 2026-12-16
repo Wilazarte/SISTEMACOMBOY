@@ -92,6 +92,13 @@ Flujo: **Nota de pedido → Aprobada → Factura / Boleta → Orden de despacho 
 - ⚠ **SUNAT:** los comprobantes quedan con estado SUNAT "NO ENVIADO" (falta integrar un OSE/PSE). El autocompletado de RUC/DNI tampoco está conectado: los datos del cliente se ingresan a mano.
 - ⚠ Reemplazar en `lib/empresa.ts` la dirección, teléfono, email y la cuenta BCP / CCI (hoy son de ejemplo).
 
+## Trámites TIVe y placas + Portal de clientes (Comercial)
+- **ERP:** Comercial › *Trámites TIVe y placas* (`/erp/tramites`). Tarjeta de propiedad (TIVe) y placas de motos lineales, cuatrimotos y cargueras de cualquier concesionario (RONCO, ASYA, KATERS…). Cada trámite cuelga de un **Cliente** con DNI (también se ve en la ficha del cliente). Estados con historial, aviso SMS opcional y PDF versionados (máx. 4 MB): un PDF nuevo archiva el anterior; **nada se borra** (trigger en la base).
+- **Cliente:** entra en `comboyvid.com/clientes` con su DNI y un código SMS de 6 dígitos (5 min, 3 intentos, 3 SMS/hora por DNI, tope diario global). Solo ve sus trámites. Para descargar escribe la placa (o los 4 últimos del VIN).
+- **API privada** `/erp/api/portal/{codigo|verificar|tramites|descargar|salir}`: pública en `middleware.ts` pero exige `Authorization: Bearer PORTAL_API_KEY`, y cada dato además exige el token que da el código SMS. Aunque roben la clave de la web, sin el SMS del cliente no se lee nada.
+- **Tablas (Neon/Prisma):** `Tramite`, `TramiteHistorial`, `TramiteDocumento` (PDF en `bytea` + SHA-256), `PortalCodigo`, `PortalSesion`, `PortalLimite`, `PortalAuditoria` (inmutable). Migración `20261216000000_tramites_portal`.
+- **Activar:** 1) `npm run db:deploy` con la DATABASE_URL de producción; 2) en Vercel: `PORTAL_API_KEY`, `PORTAL_PEPPER`, `SMS_PROVEEDOR` y las claves de Twilio o Infobip (ver `.env.example`), Redeploy; 3) en el cPanel, `portal-clientes-comboyvid/config.php` con la misma `PORTAL_API_KEY`.
+
 ## Rutas
 - `/dashboard/almacen`  → Nuevo REQ · Lista de REQ emitidos · Ingresos por V°B° · Stock
 - `/dashboard/compras`  → Registrar compra (factura/boleta → stock) · Notificaciones · Antecedentes · Cotizaciones · OC · Facturas/DJ · Guías

@@ -210,6 +210,9 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "automatizaciones", label: "Automatizaciones comerciales", grupo: "WhatsApp", destino: "/erp/automatizaciones" },
     { slug: "erp-configuracion", label: "Configuración de CRM y automatizaciones", grupo: "CRM · Configuración", destino: "/erp/configuracion" },
 
+    // Williams 2026-12-16: TIVe y placas de motos (cualquier concesionario); el cliente los sigue en comboyvid.com/clientes
+    { slug: "tramites", label: "Trámites TIVe y placas (portal de clientes)", grupo: "Trámites vehiculares", destino: "/erp/tramites" },
+
     { slug: "precios-venta", label: "Precios de venta (con IGV, por tipo de cliente)", grupo: "Precios y cotización", destino: "/logistica/precios-venta" },
     { slug: "precios-compra", label: "Precios de compra con flete (costo puesto en Arequipa)", grupo: "Precios y cotización", destino: "/ventas/precios-compra" },
     { slug: "notas-pedido", label: "Cotización y Nota de pedido", grupo: "Pedidos y despacho", destino: `${V}?tab=notas` },
