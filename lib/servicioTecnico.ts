@@ -11,7 +11,8 @@
 // Nada se borra: los servicios se anulan con motivo. Solo Arequipa (Secocha tiene su propio módulo).
 // =====================================================================
 
-import { KEYS, ErpError, escribir, hoy, leer, uid, useStore } from "./storage";
+import { KEYS, ErpError, descontarStock, escribir, getStock, hoy, leer, uid, useStore } from "./storage";
+import { ALMACEN_DEFECTO } from "./empresa";
 import { getEquipos, type EquipoTerminado, type FotoEquipo } from "./equipos";
 import { getClientes } from "./ventas";
 import type { Cliente } from "./types";
@@ -23,6 +24,8 @@ export const TIPOS_SERVICIO = [
   { value: "MANTENIMIENTO", label: "Mantenimiento" },
   { value: "REPARACION", label: "Reparación" },
   { value: "POST_VENTA", label: "Post venta (revisión)" },
+  { value: "MODIFICACION", label: "Modificación de equipo" },
+  { value: "PEDIDO", label: "Pedido (repuestos o servicio)" },
 ] as const;
 export type TipoServicio = (typeof TIPOS_SERVICIO)[number]["value"];
 
@@ -49,6 +52,9 @@ export const nombreLugarServicio = (l: string) => LUGARES_SERVICIO.find((x) => x
 
 export interface RepuestoServicio {
   id: string;
+  /** Producto de Almacén (StockItem.id): el repuesto siempre sale del stock. */
+  stockId: string;
+  unidad: string;
   descripcion: string;
   cantidad: number;
   precioUnitario: number; // con IGV
@@ -94,6 +100,10 @@ export interface ServicioTecnico {
   estadoIngreso: string;
   fotos: FotoEquipo[];
   // Servicio
+  /** Almacén de donde salen los repuestos (Taller Principal Aqp). */
+  sedeStock: string;
+  /** true cuando ya se descontaron los repuestos del stock (al entregar). */
+  stockDescontado: boolean;
   diagnostico: string;
   repuestos: RepuestoServicio[];
   horasTrabajo: number;
@@ -117,12 +127,13 @@ export interface ServicioTecnico {
 
 export type DatosServicio = Omit<
   ServicioTecnico,
-  "id" | "numero" | "cliente" | "clienteRuc" | "validacion" | "equipoId" | "equipoVendidoA" | "estado" | "fechaEntrega" | "garantiaHasta" | "entregaRecibidoPor" | "entregaDni" | "clausulasAceptadas" | "motivoAnulacion" | "seguimientos" | "creadoPor" | "historial"
+  "id" | "numero" | "cliente" | "clienteRuc" | "validacion" | "equipoId" | "equipoVendidoA" | "estado" | "fechaEntrega" | "garantiaHasta" | "entregaRecibidoPor" | "entregaDni" | "clausulasAceptadas" | "motivoAnulacion" | "seguimientos" | "creadoPor" | "historial" | "stockDescontado"
 >;
 
 /** Datos editables de un servicio (para abrir la edición). */
 export function datosDeServicio(s: ServicioTecnico): DatosServicio {
   return {
+    sedeStock: s.sedeStock,
     fechaIngreso: s.fechaIngreso, tipo: s.tipo, lugar: s.lugar, ubicacion: s.ubicacion, clienteId: s.clienteId,
     contactoNombre: s.contactoNombre, contactoTelefono: s.contactoTelefono, tipoEquipo: s.tipoEquipo, modelo: s.modelo,
     codigoMotor: s.codigoMotor, marcaMotor: s.marcaMotor, serieChasis: s.serieChasis, horometro: s.horometro,
@@ -149,6 +160,7 @@ export const servicioVacio = (): DatosServicio => ({
   fallas: "",
   estadoIngreso: "",
   fotos: [],
+  sedeStock: ALMACEN_DEFECTO,
   diagnostico: "",
   repuestos: [],
   horasTrabajo: 0,
@@ -221,6 +233,21 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 // ---------------------------------------------------------------------
 // Validaciones antes de guardar
 // ---------------------------------------------------------------------
+/** Stock de Almacén disponible para repuestos (Arequipa; Secocha tiene su propio almacén y no se ve aquí). */
+export const stockRepuestos = (sede: string = ALMACEN_DEFECTO) => getStock().filter((x) => x.sede === sede && x.cantidad > 0);
+
+/** Repuestos cuyo pedido supera lo disponible (sumando repuestos iguales). */
+export function repuestosSinStock(repuestos: RepuestoServicio[], sede: string = ALMACEN_DEFECTO): string[] {
+  const pedido = new Map<string, { nombre: string; cant: number; disp: number }>();
+  for (const r of repuestos) {
+    const item = getStock().find((x) => x.id === r.stockId && x.sede === sede);
+    const prev = pedido.get(r.stockId) ?? { nombre: item ? `${item.nombre} (${item.unidad})` : r.descripcion, cant: 0, disp: item?.cantidad ?? 0 };
+    prev.cant += Number(r.cantidad) || 0;
+    pedido.set(r.stockId, prev);
+  }
+  return [...pedido.values()].filter((p) => p.cant > p.disp + 1e-9).map((p) => `${p.nombre}: hay ${p.disp}, se piden ${p.cant}`);
+}
+
 export function faltasServicio(d: DatosServicio, clientes: Cliente[] = getClientes()): string[] {
   const f: string[] = [];
   if (!d.clienteId || !clientes.some((c) => c.id === d.clienteId)) f.push("Seleccione el cliente (Base de clientes).");
@@ -229,7 +256,10 @@ export function faltasServicio(d: DatosServicio, clientes: Cliente[] = getClient
   if (!d.fallas.trim()) f.push("Describa las fallas que reporta el cliente.");
   if (!d.estadoIngreso.trim()) f.push("Describa el estado en que ingresa el equipo.");
   if (d.repuestos.some((r) => r.esCambio && !r.aprobadoPorCliente)) f.push("El cambio de piezas requiere validación previa del cliente: marque la aprobación en cada cambio.");
-  if (d.repuestos.some((r) => !r.descripcion.trim() || !(Number(r.cantidad) > 0))) f.push("Cada repuesto necesita descripción y cantidad.");
+  if (d.repuestos.some((r) => !r.stockId)) f.push("Cada repuesto debe elegirse del stock de Almacén.");
+  if (d.repuestos.some((r) => !(Number(r.cantidad) > 0))) f.push("Cada repuesto necesita una cantidad mayor a cero.");
+  const sinStock = repuestosSinStock(d.repuestos, d.sedeStock);
+  if (sinStock.length) f.push(`Stock insuficiente en Almacén: ${sinStock.join(", ")}.`);
   if (d.tipo === "GARANTIA" && !d.servicioGarantiaRef && !d.autorizadoGarantiaPor.trim()) {
     f.push("Garantía sin servicio previo vigente para este motor: indique quién autorizó la excepción.");
   }
@@ -256,6 +286,7 @@ export function registrarServicio(d: DatosServicio, persona: string, clientes: C
   const val = validarCodigoMotor(d.codigoMotor);
   const s: ServicioTecnico = {
     ...d,
+    stockDescontado: false,
     id: uid(),
     numero: siguienteNumeroST(),
     cliente: cli.razonSocial,
@@ -301,8 +332,18 @@ export function entregarServicio(id: string, d: DatosEntrega, persona: string): 
   return actualizar(id, (s) => {
     if (s.estado !== "LISTO") throw new ErpError("Solo se entrega un equipo con estado 'Listo para entregar'.");
     const garantiaHasta = sumarDias(d.fecha, DIAS_GARANTIA_SERVICIO);
+    // Los repuestos salen del stock al entregar. Si falta stock, descontarStock lanza error y no se entrega.
+    if (!s.stockDescontado) {
+      const items = s.repuestos.filter((r) => Number(r.cantidad) > 0).map((r) => {
+        const item = getStock().find((x) => x.id === r.stockId && x.sede === s.sedeStock);
+        if (!item) throw new ErpError(`El repuesto ${r.descripcion || r.stockId} ya no está en el Almacén.`);
+        return { nombre: item.nombre, unidad: item.unidad, cantidad: Number(r.cantidad) };
+      });
+      if (items.length) descontarStock(s.sedeStock, items, { tipo: "SALIDA-VENTA", documento: s.numero, motivo: "Servicio técnico" });
+    }
     return {
       ...s,
+      stockDescontado: true,
       estado: "ENTREGADO",
       fechaEntrega: d.fecha,
       garantiaHasta,
@@ -342,6 +383,7 @@ export function editarServicio(id: string, d: DatosServicio, persona: string): S
     return {
       ...s,
       ...d,
+      stockDescontado: s.stockDescontado,
       cliente: cli?.razonSocial ?? s.cliente,
       clienteRuc: cli ? cli.numDoc : s.clienteRuc,
       codigoMotor: d.codigoMotor.trim().toUpperCase(),

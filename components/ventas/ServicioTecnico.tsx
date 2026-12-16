@@ -6,7 +6,9 @@ import { getSesion } from "@/lib/auth";
 import { pdfActaServicioTecnico } from "@/lib/pdf";
 import { TIPOS_EQUIPO, reducirFoto, type FotoEquipo } from "@/lib/equipos";
 import { personaActual, soles, fechaPE, hoy } from "@/lib/storage";
-import { getClientes } from "@/lib/ventas";
+import { clienteVacio, getClientes, getCondicionesPago, guardarCliente } from "@/lib/ventas";
+import { FormCliente } from "@/app/(dashboard)/dashboard/ventas/comun";
+import type { Cliente } from "@/lib/types";
 import {
   DIAS_GARANTIA_SERVICIO,
   ESTADOS_SERVICIO,
@@ -24,6 +26,7 @@ import {
   nombreTipoServicio,
   registrarServicio,
   servicioVacio,
+  stockRepuestos,
   totalesServicio,
   useServicios,
   validarCodigoMotor,
@@ -47,7 +50,7 @@ function accion(fn: () => void, ok: string): boolean {
 }
 
 const persona = () => personaActual().persona || "Sin nombre";
-const nuevoRepuesto = (): RepuestoServicio => ({ id: Math.random().toString(36).slice(2), descripcion: "", cantidad: 1, precioUnitario: 0, esCambio: false, aprobadoPorCliente: false });
+const nuevoRepuesto = (): RepuestoServicio => ({ id: Math.random().toString(36).slice(2), stockId: "", unidad: "", descripcion: "", cantidad: 1, precioUnitario: 0, esCambio: false, aprobadoPorCliente: false });
 
 /** Servicio técnico (beta) de Comercial Arequipa: equipos de taller y labor minera, garantía del servicio y post venta. */
 export function ServicioTecnico() {
@@ -208,8 +211,8 @@ function FormularioServicio({ inicial, id, onCerrar, onGuardado }: { inicial: Da
         <section>
           <h3 className="mb-2 font-semibold">Cliente</h3>
           <div className="grid gap-3 md:grid-cols-3">
-            <Field label="Cliente (base de clientes)" className="md:col-span-3">
-              <Select value={d.clienteId} onChange={(e) => set("clienteId", e.target.value)} placeholder="Seleccione el cliente" options={clientes.map((c) => ({ value: c.id, label: `${c.razonSocial} · ${c.numDoc}` }))} />
+            <Field label="Cliente (base de clientes)" hint="Escriba el nombre o el RUC para filtrar" className="md:col-span-3">
+              <BuscadorCliente clientes={clientes} value={d.clienteId} onChange={(id) => set("clienteId", id)} />
             </Field>
             <Field label="Contacto (representante)"><Input value={d.contactoNombre} onChange={(e) => set("contactoNombre", e.target.value)} /></Field>
             <Field label="Teléfono de contacto"><Input value={d.contactoTelefono} onChange={(e) => set("contactoTelefono", e.target.value)} /></Field>
@@ -269,7 +272,17 @@ function FormularioServicio({ inicial, id, onCerrar, onGuardado }: { inicial: Da
           <div className="space-y-2">
             {d.repuestos.map((r, i) => (
               <div key={r.id} className="grid items-end gap-2 rounded-md border p-2 md:grid-cols-[2fr_80px_120px_auto_auto]">
-                <Field label="Repuesto / pieza"><Input value={r.descripcion} onChange={(e) => setRep(i, { descripcion: e.target.value })} /></Field>
+                <Field label="Repuesto (stock de Almacén)">
+                  <BuscadorLista
+                    items={stockRepuestos(d.sedeStock).map((x) => ({ id: x.id, label: `${x.nombre} · ${x.unidad}`, sub: `Disponible: ${x.cantidad} · costo ${soles(x.costoUnit)}` }))}
+                    value={r.stockId}
+                    placeholder="Buscar repuesto en stock"
+                    onChange={(id) => {
+                      const item = stockRepuestos(d.sedeStock).find((x) => x.id === id);
+                      if (item) setRep(i, { stockId: item.id, unidad: item.unidad, descripcion: item.nombre, precioUnitario: item.costoUnit || r.precioUnitario });
+                    }}
+                  />
+                </Field>
                 <Field label="Cant."><Input type="number" min={0} value={r.cantidad} onChange={(e) => setRep(i, { cantidad: Number(e.target.value) })} /></Field>
                 <Field label="Precio unit. (con IGV)"><Input type="number" min={0} step="0.01" value={r.precioUnitario} onChange={(e) => setRep(i, { precioUnitario: Number(e.target.value) })} /></Field>
                 <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={r.esCambio} onChange={(e) => setRep(i, { esCambio: e.target.checked, aprobadoPorCliente: e.target.checked ? r.aprobadoPorCliente : false })} /> Cambio de pieza</label>
@@ -409,5 +422,104 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Buscador de cliente: se filtra mientras escribe el nombre o el RUC/DNI; al final, "Añadir nuevo". */
+function BuscadorCliente({ clientes, value, onChange }: { clientes: Cliente[]; value: string; onChange: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [abierto, setAbierto] = useState(false);
+  const [nuevo, setNuevo] = useState<Cliente | null>(null);
+  const sel = clientes.find((c) => c.id === value);
+  const termino = q.trim().toUpperCase();
+  const lista = clientes
+    .filter((c) => c.estado === "ACTIVO")
+    .filter((c) => !termino || c.razonSocial.toUpperCase().includes(termino) || c.numDoc.toUpperCase().includes(termino))
+    .slice(0, 30);
+
+  const guardarNuevo = () => {
+    if (!nuevo) return;
+    try {
+      const creado = guardarCliente(nuevo);
+      toast("Cliente registrado", "ok");
+      setNuevo(null);
+      onChange(creado.id);
+      setQ("");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Error inesperado", "error");
+    }
+  };
+
+  return (
+    <div className="relative">
+      <Input
+        value={abierto ? q : sel ? `${sel.razonSocial} · ${sel.numDoc}` : q}
+        placeholder="Nombre o RUC del cliente"
+        onFocus={() => { setAbierto(true); setQ(""); }}
+        onBlur={() => setTimeout(() => setAbierto(false), 150)}
+        onChange={(e) => { setQ(e.target.value); setAbierto(true); }}
+      />
+      {abierto && (
+        <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border bg-white text-sm shadow-lg">
+          {lista.map((c) => (
+            <li key={c.id}>
+              <button type="button" className="block w-full px-3 py-2 text-left hover:bg-slate-100" onMouseDown={(e) => { e.preventDefault(); onChange(c.id); setAbierto(false); setQ(""); }}>
+                <span className="font-medium">{c.razonSocial}</span> <span className="text-slate-500">· {c.tipoDoc} {c.numDoc}</span>
+              </button>
+            </li>
+          ))}
+          {lista.length === 0 && <li className="px-3 py-2 text-slate-500">Sin coincidencias.</li>}
+          <li className="border-t">
+            <button type="button" className="block w-full px-3 py-2 text-left font-semibold text-sky-800 hover:bg-sky-50" onMouseDown={(e) => { e.preventDefault(); setAbierto(false); setNuevo({ ...clienteVacio(), numDoc: /^\d+$/.test(termino) ? termino : "", razonSocial: /^\d+$/.test(termino) ? "" : q.trim() }); }}>
+              + Añadir nuevo cliente
+            </button>
+          </li>
+        </ul>
+      )}
+      <Modal open={!!nuevo} onClose={() => setNuevo(null)} title="Nuevo cliente" wide>
+        {nuevo && (
+          <div className="space-y-4">
+            <FormCliente form={nuevo} onChange={setNuevo} condiciones={getCondicionesPago()} rapido />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setNuevo(null)}>Cancelar</Button>
+              <Button onClick={guardarNuevo}>Guardar cliente</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+/** Lista buscable genérica (repuestos del stock). */
+function BuscadorLista({ items, value, onChange, placeholder }: { items: { id: string; label: string; sub?: string }[]; value: string; onChange: (id: string) => void; placeholder?: string }) {
+  const [q, setQ] = useState("");
+  const [abierto, setAbierto] = useState(false);
+  const sel = items.find((x) => x.id === value);
+  const t = q.trim().toUpperCase();
+  const lista = items.filter((x) => !t || x.label.toUpperCase().includes(t)).slice(0, 40);
+  return (
+    <div className="relative">
+      <Input
+        value={abierto ? q : sel?.label ?? q}
+        placeholder={placeholder}
+        onFocus={() => { setAbierto(true); setQ(""); }}
+        onBlur={() => setTimeout(() => setAbierto(false), 150)}
+        onChange={(e) => { setQ(e.target.value); setAbierto(true); }}
+      />
+      {abierto && (
+        <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border bg-white text-sm shadow-lg">
+          {lista.map((x) => (
+            <li key={x.id}>
+              <button type="button" className="block w-full px-3 py-2 text-left hover:bg-slate-100" onMouseDown={(e) => { e.preventDefault(); onChange(x.id); setAbierto(false); setQ(""); }}>
+                <span className="font-medium">{x.label}</span>
+                {x.sub && <span className="block text-xs text-slate-500">{x.sub}</span>}
+              </button>
+            </li>
+          ))}
+          {lista.length === 0 && <li className="px-3 py-2 text-slate-500">No hay productos en stock con ese nombre.</li>}
+        </ul>
+      )}
+    </div>
   );
 }
