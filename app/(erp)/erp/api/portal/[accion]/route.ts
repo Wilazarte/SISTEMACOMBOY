@@ -1,6 +1,6 @@
 // =====================================================================
 // API del PORTAL DE CLIENTES (la consume solo la web comboyvid.com/clientes, servidor a servidor).
-//   POST /erp/api/portal/codigo     { dni, ip }               → envía el código SMS (siempre responde igual)
+//   POST /erp/api/portal/codigo     { dni, ip }               → envía el código SMS por Twilio Verify → { ok, reenviarEn: 60 }
 //   POST /erp/api/portal/verificar  { dni, codigo, ip }       → { token, nombre }
 //   POST /erp/api/portal/tramites   { token, ip }             → trámites del cliente de ese token
 //   POST /erp/api/portal/descargar  { token, documentoId, confirmar, ip } → PDF
@@ -12,9 +12,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/erp-comercial/prisma";
 import {
-  auditar, claveLimite, claveWebValida, enviarSms, hmac, igualSeguro, limiteExcedido, limiteSumar, nuevoCodigo, nuevoToken, sha256,
+  auditar, claveLimite, claveWebValida, e164Peru, enviarSms, hmac, igualSeguro, limiteExcedido, limiteSumar, nuevoCodigo, nuevoToken, sha256,
+  verifyActivo, verifyComprobar, verifyEnviar,
 } from "@/lib/erp-comercial/portal";
-import { celularMascara, celularPeru, dniMascara, dniValido, estadoDesc, estadoLabel, normalizarPlaca, progreso, tituloTipo, TIPOS_TRAMITE, TIPOS_DOCUMENTO, CATEGORIAS, esTipo } from "@/lib/erp-comercial/tramites";
+import { celularMascara, dniMascara, dniValido, estadoDesc, estadoLabel, normalizarPlaca, progreso, tituloTipo, TIPOS_TRAMITE, TIPOS_DOCUMENTO, CATEGORIAS, esTipo } from "@/lib/erp-comercial/tramites";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,6 +29,31 @@ const json = (datos: unknown, status = 200) =>
 const error = (mensaje: string, status = 400, extra: Record<string, unknown> = {}) => json({ ok: false, error: mensaje, ...extra }, status);
 const texto = (v: unknown, max = 100) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Código de acceso: reenvío cada 60 s; máximo 5 envíos y 5 intentos por DNI en 10 minutos
+const REENVIO_S = 60;
+const VENTANA_S = 600;
+const MAX_ENVIOS = 5;
+const MAX_INTENTOS = 5;
+
+const usosRecientes = (clave: string) =>
+  prisma.portalLimite.count({ where: { clave, createdAt: { gt: new Date(Date.now() - VENTANA_S * 1000) } } });
+
+/** Segundos que faltan para poder pedir otro código (0 si ya puede). */
+async function segundosParaReenviar(clave: string): Promise<number> {
+  const u = await prisma.portalLimite.findFirst({ where: { clave }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  if (!u) return 0;
+  return Math.max(0, Math.ceil(REENVIO_S - (Date.now() - u.createdAt.getTime()) / 1000));
+}
+
+/** Login aprobado: crea la sesión del portal (el token solo se guarda como hash). */
+async function abrirSesion(cli: { id: string; razonSocial: string | null; contacto: string | null }, ip: string) {
+  const token = nuevoToken();
+  await prisma.portalSesion.create({ data: { tokenHash: hmac(`t|${token}`), clienteId: cli.id, expira: new Date(Date.now() + SESION_MAX_MS), ip } });
+  await prisma.portalSesion.deleteMany({ where: { expira: { lt: new Date() } } });
+  await auditar(`cliente:${cli.id}`, "ingreso", "", ip);
+  return { ok: true, token, nombre: cli.razonSocial || cli.contacto };
+}
 
 async function sesionDeToken(token: string) {
   if (!token || token.length > 100) return null;
@@ -66,8 +92,11 @@ export async function POST(req: Request, { params }: { params: { accion: string 
           await auditar("anonimo", "limite_ip_sms", "", ip);
           return error("Demasiadas solicitudes desde su conexión. Intente en 1 hora.", 429);
         }
-        if ((await limiteExcedido(kDni, 3, 3600)) || (await limiteExcedido(kDni, 6, 86400)))
-          return error("Ya se enviaron varios códigos a este DNI. Espere 1 hora antes de pedir otro.", 429);
+        // Reenvío: 1 código cada 60 s y máximo 5 en 10 minutos por DNI
+        const espere = await segundosParaReenviar(kDni);
+        if (espere > 0) return error(`Espere ${espere} segundos para pedir otro código.`, 429, { reenviarEn: espere });
+        if (await limiteExcedido(kDni, MAX_ENVIOS, VENTANA_S))
+          return error("Superó el máximo de 5 códigos en 10 minutos. Espere unos minutos e intente de nuevo.", 429, { reenviarEn: VENTANA_S });
         // Tope general diario: protege el saldo de SMS ante un ataque distribuido
         if (await limiteExcedido("global-sms", Number(process.env.PORTAL_MAX_SMS_DIA ?? 300), 86400)) {
           await auditar("sistema", "ALERTA_tope_sms_diario", "", ip);
@@ -76,19 +105,27 @@ export async function POST(req: Request, { params }: { params: { accion: string 
         await limiteSumar(kIp);
         await limiteSumar(kDni);
         const cli = await prisma.cliente.findFirst({ where: { documento: dni, tipoDocumento: "DNI" }, select: { id: true, telefono: true } });
-        const cel = celularPeru(cli?.telefono);
+        const cel = e164Peru(cli?.telefono);
         if (cli && cel) {
-          const codigo = nuevoCodigo();
-          await prisma.portalCodigo.updateMany({ where: { clienteId: cli.id, usado: false }, data: { usado: true } });
-          await prisma.portalCodigo.create({ data: { clienteId: cli.id, hash: hmac(`c|${cli.id}|${codigo}`), expira: new Date(Date.now() + VIGENCIA_CODIGO_MS), ip } });
           await limiteSumar("global-sms");
-          const ok = await enviarSms(cel, `COMBOY VID: su codigo de acceso es ${codigo}. Vence en 5 minutos. No lo comparta con nadie.`, `cliente:${cli.id}`);
-          await auditar(`cliente:${cli.id}`, ok ? "sms_enviado" : "sms_fallo", `Cel ${celularMascara(cel)}`, ip);
+          if (verifyActivo()) {
+            // Twilio Verify genera y guarda el código: aquí no se guarda nada
+            const r = await verifyEnviar(cel);
+            await auditar(`cliente:${cli.id}`, r.ok ? "sms_enviado" : `sms_fallo_${r.motivo}`, `Cel ${celularMascara(cel)}`, ip);
+            if (!r.ok) return error(r.mensaje, r.motivo === "envios_excedidos" ? 429 : r.motivo === "numero_invalido" ? 400 : 502, { motivo: r.motivo });
+          } else {
+            // Modo prueba (sin Twilio Verify): código propio, solo para pruebas internas
+            const codigo = nuevoCodigo();
+            await prisma.portalCodigo.updateMany({ where: { clienteId: cli.id, usado: false }, data: { usado: true } });
+            await prisma.portalCodigo.create({ data: { clienteId: cli.id, hash: hmac(`c|${cli.id}|${codigo}`), expira: new Date(Date.now() + VIGENCIA_CODIGO_MS), ip } });
+            const ok = await enviarSms(cel.slice(1), `COMBOY VID: su codigo de acceso es ${codigo}. Vence en 5 minutos. No lo comparta con nadie.`, `cliente:${cli.id}`);
+            await auditar(`cliente:${cli.id}`, ok ? "sms_enviado" : "sms_fallo", `Cel ${celularMascara(cel)}`, ip);
+          }
         } else {
           await espera(400 + Math.random() * 500); // mismo tiempo de respuesta: no revela si el DNI es cliente
           await auditar("anonimo", cli ? "dni_sin_celular" : "dni_no_registrado", dniMascara(dni), ip);
         }
-        return json({ ok: true });
+        return json({ ok: true, reenviarEn: REENVIO_S });
       }
 
       // -----------------------------------------------------------------
@@ -96,13 +133,36 @@ export async function POST(req: Request, { params }: { params: { accion: string 
         const dni = texto(b.dni, 20).replace(/\D/g, "");
         const codigo = texto(b.codigo, 10).replace(/\D/g, "");
         const kIp = claveLimite("ip-otp", ip || "sin-ip");
+        const kDni = claveLimite("dni-otp", dni);
         if (await limiteExcedido(kIp, 20, 3600)) return error("Demasiados intentos desde su conexión. Intente en 1 hora.", 429);
         if (!dniValido(dni) || !/^\d{6}$/.test(codigo)) return error("El código tiene 6 dígitos.");
+        if (await limiteExcedido(kDni, MAX_INTENTOS, VENTANA_S))
+          return error("Superó el máximo de 5 intentos en 10 minutos. Espere unos minutos y solicite un código nuevo.", 429, { nuevo: true });
         await limiteSumar(kIp);
-        const cli = await prisma.cliente.findFirst({ where: { documento: dni, tipoDocumento: "DNI" }, select: { id: true, razonSocial: true, contacto: true } });
+        await limiteSumar(kDni);
+        const cli = await prisma.cliente.findFirst({ where: { documento: dni, tipoDocumento: "DNI" }, select: { id: true, razonSocial: true, contacto: true, telefono: true } });
+
+        if (verifyActivo()) {
+          const cel = e164Peru(cli?.telefono);
+          if (!cli || !cel) return error("El código expiró o ya fue usado. Solicite un código nuevo.", 401, { nuevo: true });
+          const r = await verifyComprobar(cel, codigo);
+          if (!r.ok) {
+            await auditar(`cliente:${cli.id}`, `codigo_${r.motivo}`, "", ip);
+            return error(r.mensaje, r.motivo === "servicio" || r.motivo === "config" ? 502 : 401, { nuevo: r.motivo === "expirado" || r.motivo === "intentos_excedidos", motivo: r.motivo });
+          }
+          if (!r.aprobado) {
+            const restantes = Math.max(0, MAX_INTENTOS - (await usosRecientes(kDni)));
+            await auditar(`cliente:${cli.id}`, "codigo_incorrecto", `quedan ${restantes}`, ip);
+            if (restantes <= 0) return error("Superó el máximo de 5 intentos en 10 minutos. Espere unos minutos y solicite un código nuevo.", 429, { nuevo: true });
+            return error(`Código incorrecto. Le quedan ${restantes} intento(s).`, 401, { restantes });
+          }
+          return json(await abrirSesion(cli, ip));
+        }
+
+        // Modo prueba (sin Twilio Verify)
         const otp = cli ? await prisma.portalCodigo.findFirst({ where: { clienteId: cli.id, usado: false }, orderBy: { createdAt: "desc" } }) : null;
         if (!cli || !otp || otp.expira.getTime() < Date.now() || otp.intentos >= 3)
-          return error("El código venció o se agotaron los intentos. Solicite un código nuevo.", 401, { nuevo: true });
+          return error("El código expiró o se agotaron los intentos. Solicite un código nuevo.", 401, { nuevo: true });
         if (!igualSeguro(otp.hash, hmac(`c|${cli.id}|${codigo}`))) {
           const intentos = otp.intentos + 1;
           await prisma.portalCodigo.update({ where: { id: otp.id }, data: { intentos, usado: intentos >= 3 } });
@@ -111,11 +171,7 @@ export async function POST(req: Request, { params }: { params: { accion: string 
           return error(`Código incorrecto. Le quedan ${3 - intentos} intento(s).`, 401, { restantes: 3 - intentos });
         }
         await prisma.portalCodigo.update({ where: { id: otp.id }, data: { usado: true } });
-        const token = nuevoToken();
-        await prisma.portalSesion.create({ data: { tokenHash: hmac(`t|${token}`), clienteId: cli.id, expira: new Date(Date.now() + SESION_MAX_MS), ip } });
-        await prisma.portalSesion.deleteMany({ where: { expira: { lt: new Date() } } });
-        await auditar(`cliente:${cli.id}`, "ingreso", "", ip);
-        return json({ ok: true, token, nombre: cli.razonSocial || cli.contacto });
+        return json(await abrirSesion(cli, ip));
       }
 
       // -----------------------------------------------------------------

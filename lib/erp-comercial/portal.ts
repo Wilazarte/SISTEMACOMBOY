@@ -8,7 +8,9 @@
 //   PORTAL_API_KEY   clave larga compartida con la web (config.php privado del cPanel)
 //   PORTAL_PEPPER    secreto para los hash de códigos y tokens (no cambiarlo después)
 //   SMS_PROVEEDOR    twilio | infobip | prueba (prueba: no envía, se ve en /erp/tramites)
-//   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM (o TWILIO_MESSAGING_SERVICE_SID)
+//   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN
+//   TWILIO_VERIFY_SERVICE_SID  código de acceso del portal por Twilio Verify (servicio "COMBOY VID")
+//   TWILIO_FROM (o TWILIO_MESSAGING_SERVICE_SID)  solo para los avisos de estado de trámite
 //   INFOBIP_BASE_URL (xxxx.api.infobip.com), INFOBIP_API_KEY, INFOBIP_FROM
 // =====================================================================
 
@@ -106,6 +108,93 @@ export async function enviarSms(numero: string, texto: string, actor: string): P
   } catch (e) {
     console.error("SMS", e);
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------
+// Twilio Verify (código de acceso del portal). Twilio genera, envía, guarda y vence el código:
+// en nuestra base NO se guarda ningún código.
+// ---------------------------------------------------------------------
+/** Verify activo: SMS_PROVEEDOR=twilio + TWILIO_VERIFY_SERVICE_SID. Si no, el portal usa el modo prueba. */
+export const verifyActivo = () =>
+  (process.env.SMS_PROVEEDOR ?? "").toLowerCase() === "twilio" && /^VA[0-9a-f]{32}$/i.test(process.env.TWILIO_VERIFY_SERVICE_SID ?? "");
+
+/** Normaliza cualquier celular peruano a E.164 (+519XXXXXXXX). null si no es un celular válido. */
+export function e164Peru(t: string | null | undefined): string | null {
+  let d = (t ?? "").replace(/\D/g, "");
+  if (d.startsWith("0051")) d = d.slice(2);
+  if (d.length === 9) d = `51${d}`;
+  return /^519\d{8}$/.test(d) ? `+${d}` : null;
+}
+
+export type ResultadoVerify =
+  | { ok: true; aprobado: boolean }
+  | { ok: false; motivo: "numero_invalido" | "expirado" | "intentos_excedidos" | "envios_excedidos" | "config" | "servicio"; mensaje: string };
+
+/** Mensajes en español para los errores de Twilio Verify. */
+const MENSAJES_VERIFY: Record<Exclude<ResultadoVerify, { ok: true }>["motivo"], string> = {
+  numero_invalido: "El número de celular registrado no es válido. Comuníquese con nosotros por WhatsApp 983 148 798 para actualizarlo.",
+  expirado: "El código expiró o ya fue usado. Solicite un código nuevo.",
+  intentos_excedidos: "Superó el número de intentos para este código. Solicite un código nuevo.",
+  envios_excedidos: "Se enviaron demasiados códigos a este número. Espere 10 minutos antes de pedir otro.",
+  config: "El servicio de códigos no está configurado. Avísenos por WhatsApp 983 148 798.",
+  servicio: "No se pudo comunicar con el servicio de SMS. Intente nuevamente en unos minutos.",
+};
+const falloVerify = (motivo: Exclude<ResultadoVerify, { ok: true }>["motivo"]): ResultadoVerify => ({ ok: false, motivo, mensaje: MENSAJES_VERIFY[motivo] });
+
+/** Códigos de error de Twilio → motivo. https://www.twilio.com/docs/api/errors */
+function motivoTwilio(status: number, code: number): Exclude<ResultadoVerify, { ok: true }>["motivo"] {
+  if ([60200, 21211, 21614, 60205, 21408, 21612].includes(code)) return "numero_invalido";
+  if (code === 60202) return "intentos_excedidos";
+  if (code === 60203) return "envios_excedidos";
+  if (code === 20404 || status === 404) return "expirado"; // la verificación ya venció, se aprobó o no existe
+  if (status === 401 || code === 20003) return "config";
+  return "servicio";
+}
+
+async function llamarVerify(ruta: "Verifications" | "VerificationCheck", datos: Record<string, string>): Promise<{ status: number; body: Record<string, unknown> }> {
+  const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
+  const token = process.env.TWILIO_AUTH_TOKEN ?? "";
+  const servicio = process.env.TWILIO_VERIFY_SERVICE_SID ?? "";
+  const r = await fetch(`https://verify.twilio.com/v2/Services/${encodeURIComponent(servicio)}/${ruta}`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(datos),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  return { status: r.status, body };
+}
+
+/** verifications.create({ to, channel: 'sms' }). `celular` se normaliza a E.164 antes de enviarlo. */
+export async function verifyEnviar(celular: string): Promise<ResultadoVerify> {
+  const to = e164Peru(celular);
+  if (!to) return falloVerify("numero_invalido");
+  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) return falloVerify("config");
+  try {
+    const { status, body } = await llamarVerify("Verifications", { To: to, Channel: "sms", Locale: "es" });
+    if (status >= 200 && status < 300) return { ok: true, aprobado: false };
+    console.error("Twilio Verify (envío)", status, body.code, String(body.message ?? "").slice(0, 200));
+    return falloVerify(motivoTwilio(status, Number(body.code)));
+  } catch (e) {
+    console.error("Twilio Verify (envío)", e);
+    return falloVerify("servicio");
+  }
+}
+
+/** verificationChecks.create({ to, code }). aprobado=true solo si Twilio responde status 'approved'. */
+export async function verifyComprobar(celular: string, codigo: string): Promise<ResultadoVerify> {
+  const to = e164Peru(celular);
+  if (!to) return falloVerify("numero_invalido");
+  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) return falloVerify("config");
+  try {
+    const { status, body } = await llamarVerify("VerificationCheck", { To: to, Code: codigo });
+    if (status >= 200 && status < 300) return { ok: true, aprobado: body.status === "approved" };
+    console.error("Twilio Verify (código)", status, body.code, String(body.message ?? "").slice(0, 200));
+    return falloVerify(motivoTwilio(status, Number(body.code)));
+  } catch (e) {
+    console.error("Twilio Verify (código)", e);
+    return falloVerify("servicio");
   }
 }
 
