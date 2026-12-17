@@ -1,6 +1,6 @@
 "use client";
 // Trámites vehiculares (TIVe y placas): formularios del equipo en /erp/tramites.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Archive, ArchiveRestore, FileUp, Loader2, Plus, Save } from "lucide-react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/erp-comercial/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/erp-comercial/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/erp-comercial/ui/input";
 import { api } from "@/lib/erp-comercial/api-client";
+import { MSG_DNI_8, nombreDesdeDni, verificarDni } from "@/lib/dni";
 import { CATEGORIAS, CONCESIONARIOS_SUGERIDOS, MAX_PDF, TIPOS, TIPOS_DOCUMENTO, TIPOS_TRAMITE, type TipoTramite } from "@/lib/erp-comercial/tramites";
 
 function useEnvio() {
@@ -58,6 +59,30 @@ export function NuevoTramite({ cliente, trigger }: { cliente?: { id: string; nom
   const { ocupado, enviar, router } = useEnvio();
   const [f, setF] = useState<Record<string, string>>({ tipo: "TIVE", dni: "", nombre: "", celular: "", categoria: "", concesionario: "", vehiculo: "", serie: "", motor: "", placa: "", notaInicial: "" });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
+  // Autocompletar nombres con RENIEC (Decolecta) al escribir el DNI. No sobrescribe si el DNI ya está en Clientes.
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "info" | "error"; texto: string } | null>(null);
+  const [buscandoDni, setBuscandoDni] = useState(false);
+  const ultimoDni = useRef("");
+  async function buscarDni(dni: string) {
+    if (dni.length !== 8 || dni === ultimoDni.current) return;
+    ultimoDni.current = dni;
+    setBuscandoDni(true);
+    setAviso(null);
+    try {
+      const c = await api<{ existe: boolean; nombre: string }>(`/erp/api/tramites/cliente-dni?dni=${dni}`, "GET");
+      if (c.existe) {
+        setAviso({ tipo: "info", texto: `Este DNI ya está en Clientes (${c.nombre}). Se usará ese cliente.` });
+        return;
+      }
+      const r = await verificarDni(dni);
+      setF((p) => (p.dni === dni && !p.nombre ? { ...p, nombre: nombreDesdeDni(r) } : p));
+      setAviso({ tipo: "ok", texto: "Nombres tomados de RENIEC. Puede corregirlos a mano." });
+    } catch (e) {
+      setAviso({ tipo: "error", texto: (e as Error).message || MSG_DNI_8 });
+    } finally {
+      setBuscandoDni(false);
+    }
+  }
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger ?? <Button><Plus />Nuevo trámite</Button>}</DialogTrigger>
@@ -72,7 +97,20 @@ export function NuevoTramite({ cliente, trigger }: { cliente?: { id: string; nom
             <div className="rounded-md border p-3 text-sm sm:col-span-2">Cliente: <b>{cliente.nombre}</b> · DNI {cliente.documento}</div>
           ) : (
             <>
-              <Field label="DNI del cliente"><Input inputMode="numeric" maxLength={8} value={f.dni} onChange={(e) => set("dni", e.target.value.replace(/\D/g, ""))} /></Field>
+              <Field label="DNI del cliente">
+                <Input
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={f.dni}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, "");
+                    set("dni", v);
+                    if (v.length === 8) void buscarDni(v);
+                  }}
+                />
+                {buscandoDni && <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Consultando RENIEC…</span>}
+                {aviso && <span className={`mt-1 block text-xs ${aviso.tipo === "error" ? "text-red-600" : aviso.tipo === "ok" ? "text-emerald-700" : "text-muted-foreground"}`}>{aviso.texto}</span>}
+              </Field>
               <Field label="Celular (recibe el código SMS)"><Input inputMode="tel" value={f.celular} onChange={(e) => set("celular", e.target.value)} placeholder="Solo si es cliente nuevo" /></Field>
               <Field label="Nombres y apellidos" className="sm:col-span-2"><Input value={f.nombre} onChange={(e) => set("nombre", e.target.value)} placeholder="Solo si el DNI no está en Clientes" /></Field>
             </>
