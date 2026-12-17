@@ -125,6 +125,8 @@ export const KEYS = {
   DESPACHOS: "almacen_despachos",
   /** REQ de Secocha dirigidos al Almacén de Arequipa (Williams 2026-11-22): almacen tipo req_secocha. */
   REQS_SECOCHA_AQP: "almacen_reqs_secocha",
+  /** REQ de Arequipa al Almacén de Secocha (Williams 2026-12-17): almacen tipo req_aqp_secocha, sede Secocha. */
+  REQS_AQP_SECOCHA: "almacen_reqs_aqp_secocha",
   // Planilla (nuevas)
   LIQUIDACIONES: "planilla_liquidaciones",
   CONTRATISTAS: "planilla_contratistas",
@@ -335,6 +337,7 @@ const DESTINOS: Record<StoreKey, Destino> = {
   [KEYS.ASIENTOS]: { tabla: "ventas", tipo: "asiento", forma: "lista" },
   [KEYS.DESPACHOS]: { tabla: "almacen", tipo: "despacho", forma: "lista" },
   [KEYS.REQS_SECOCHA_AQP]: { tabla: "almacen", tipo: "req_secocha", forma: "lista" },
+  [KEYS.REQS_AQP_SECOCHA]: { tabla: "almacen", tipo: "req_aqp_secocha", forma: "lista" },
   [KEYS.LIQUIDACIONES]: { tabla: "planilla", tipo: "liquidacion", forma: "lista" },
   [KEYS.CONTRATISTAS]: { tabla: "planilla", tipo: "contratista", forma: "lista" },
   [KEYS.HUELLAS_ALIAS]: { tabla: "planilla", tipo: "huella_alias", forma: "objeto" },
@@ -431,7 +434,7 @@ const COMPARTIDAS_SEDES = new Set<string>([KEYS.PROVEEDORES, KEYS.CLIENTES, KEYS
  * REQ de Secocha al Almacén de Arequipa (Williams 2026-11-22): son filas de la sede Secocha, pero Arequipa (ERP central)
  * las ve para atenderlas. Secocha ve solo las suyas (RLS).
  */
-const VISIBLES_EN_CENTRAL = new Set<string>([KEYS.REQS_SECOCHA_AQP]);
+const VISIBLES_EN_CENTRAL = new Set<string>([KEYS.REQS_SECOCHA_AQP, KEYS.REQS_AQP_SECOCHA]);
 
 /**
  * Williams 2026-12-09: Secocha NO ve datos de Arequipa (stock, clientes, proveedores, trabajadores…).
@@ -1350,9 +1353,9 @@ export async function crearReqAlmacenAqp(data: Omit<Requerimiento, "id" | "numer
 
 export type AccionReqAqp = "ACEPTAR" | "OBSERVAR" | "ATENDER";
 
-/** Almacén de Arequipa responde un REQ de Secocha: aceptar (en atención), observar (Secocha corrige) o atender (enviado). */
-export function responderReqSecocha(id: string, accion: AccionReqAqp, nota: string, rol: Rol): void {
-  const lista = getReqsSecochaAqp();
+/** Respuesta de un almacén a un REQ recibido: aceptar (en atención), observar (la sede corrige) o atender (enviado). */
+function responderReqEn(key: StoreKey, quien: string, id: string, accion: AccionReqAqp, nota: string, rol: Rol): void {
+  const lista = leer<Requerimiento[]>(key, []);
   const req = lista.find((r) => r.id === id);
   if (!req) throw new ErpError("El requerimiento ya no existe.");
   const texto = nota.trim();
@@ -1360,23 +1363,78 @@ export function responderReqSecocha(id: string, accion: AccionReqAqp, nota: stri
   if (accion === "ATENDER" && !texto) throw new ErpError("Indique cómo se atendió (guía, traslado u orden de despacho).");
   if (req.estado === "FINALIZADO") throw new ErpError("El requerimiento ya fue atendido.");
   const estado: EstadoReq = accion === "ACEPTAR" ? "ACEPTADO" : accion === "OBSERVAR" ? "OBSERVADO" : "FINALIZADO";
-  const accionTxt = accion === "ACEPTAR" ? "Aceptado por Almacén Arequipa" : accion === "OBSERVAR" ? "Observado por Almacén Arequipa" : "Atendido por Almacén Arequipa";
+  const accionTxt = accion === "ACEPTAR" ? `Aceptado por ${quien}` : accion === "OBSERVAR" ? `Observado por ${quien}` : `Atendido por ${quien}`;
   const actualizado: Requerimiento = {
     ...req,
     estado,
     observacion: accion === "OBSERVAR" ? texto : accion === "ATENDER" ? texto : undefined,
     historial: [...req.historial, evento(rol, accionTxt, texto || undefined)],
   };
-  escribir(KEYS.REQS_SECOCHA_AQP, lista.map((r) => (r.id === id ? actualizado : r)));
+  escribir(key, lista.map((r) => (r.id === id ? actualizado : r)));
+}
+
+/** Anula un REQ que el destinatario aún no atiende (pendiente u observado). */
+function anularReqEn(key: StoreKey, id: string): void {
+  const lista = leer<Requerimiento[]>(key, []);
+  const req = lista.find((r) => r.id === id);
+  if (!req) return;
+  if (req.estado !== "PENDIENTE" && req.estado !== "OBSERVADO") throw new ErpError("Ya está en atención: no se puede anular.");
+  escribir(key, lista.filter((r) => r.id !== id));
+}
+
+/** Almacén de Arequipa responde un REQ de Secocha. */
+export function responderReqSecocha(id: string, accion: AccionReqAqp, nota: string, rol: Rol): void {
+  responderReqEn(KEYS.REQS_SECOCHA_AQP, "Almacén Arequipa", id, accion, nota, rol);
 }
 
 /** Secocha anula un REQ que Arequipa aún no atiende (pendiente u observado). */
 export function anularReqSecocha(id: string): void {
-  const lista = getReqsSecochaAqp();
-  const req = lista.find((r) => r.id === id);
-  if (!req) return;
-  if (req.estado !== "PENDIENTE" && req.estado !== "OBSERVADO") throw new ErpError("Ya está en atención en Arequipa: no se puede anular.");
-  escribir(KEYS.REQS_SECOCHA_AQP, lista.filter((r) => r.id !== id));
+  anularReqEn(KEYS.REQS_SECOCHA_AQP, id);
+}
+
+// ---------------------------------------------------------------------
+// REQ DE AREQUIPA AL ALMACÉN DE SECOCHA (Williams 2026-12-17)
+// Desde Logística/Almacén › Nuevo requerimiento, Arequipa elige "Almacén de Secocha". La fila es de la sede Secocha:
+// Arequipa la ve en su lista; Secocha la ve en Almacén › REQ de Arequipa y la atiende (aceptar, observar, atendido).
+// Solo bienes. Secocha sigue sin ver ningún otro dato de Arequipa.
+// ---------------------------------------------------------------------
+
+export const DESTINO_ALMACEN_SEC = "Almacén de Secocha";
+
+export const getReqsAqpSecocha = () => leer<Requerimiento[]>(KEYS.REQS_AQP_SECOCHA, []);
+
+export async function crearReqAqpSecocha(data: Omit<Requerimiento, "id" | "numero" | "estado" | "historial">, rol: Rol): Promise<Requerimiento> {
+  const sede = vistaSede?.modo === "central" ? vistaSede.secocha : undefined;
+  if (enSucursal() || !sede) throw new ErpError("Solo Arequipa envía requerimientos al Almacén de Secocha.");
+  if (!data.solicitante.trim()) throw new ErpError("Ingrese el solicitante.");
+  if (!data.motivo.trim()) throw new ErpError("Ingrese el motivo del requerimiento.");
+  const items = itemsDeReq("BIEN", data.items);
+  if (items.length === 0) throw new ErpError("Agregue al menos un producto.");
+  if (items.some((i) => !(i.cantidad > 0))) throw new ErpError("Todas las cantidades deben ser mayores a 0.");
+  const req: Requerimiento = {
+    ...data,
+    tipo: "BIEN",
+    items,
+    id: uid(),
+    numero: formatear("REQ", await siguiente("REQ")),
+    estado: "PENDIENTE",
+    destino: DESTINO_ALMACEN_SEC,
+    sedeId: sede,
+    creadoPor: usuarioActual(),
+    historial: [evento(rol, "Requerimiento emitido al Almacén de Secocha", `${items.length} producto(s) · Sede ${data.sede}`)],
+  };
+  escribir(KEYS.REQS_AQP_SECOCHA, [req, ...getReqsAqpSecocha()]);
+  return req;
+}
+
+/** Almacén de Secocha responde un REQ de Arequipa. */
+export function responderReqAqpSecocha(id: string, accion: AccionReqAqp, nota: string, rol: Rol): void {
+  responderReqEn(KEYS.REQS_AQP_SECOCHA, "Almacén Secocha", id, accion, nota, rol);
+}
+
+/** Arequipa anula su REQ al Almacén de Secocha mientras Secocha no lo atiende. */
+export function anularReqAqpSecocha(id: string): void {
+  anularReqEn(KEYS.REQS_AQP_SECOCHA, id);
 }
 
 /**
