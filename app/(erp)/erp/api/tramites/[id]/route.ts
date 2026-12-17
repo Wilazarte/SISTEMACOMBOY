@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/erp-comercial/prisma";
 import { handler, type Ctx } from "@/lib/erp-comercial/api";
 import { auditar, enviarSms, exigirEditor, sinTildes } from "@/lib/erp-comercial/portal";
-import { CATEGORIAS, celularPeru, esTipo, estadoLabel, estadoValido } from "@/lib/erp-comercial/tramites";
+import { CATEGORIAS, camposRegistro, celularPeru, esTipo, estadoLabel, estadoValido } from "@/lib/erp-comercial/tramites";
 
 const txt = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -34,6 +34,8 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
 
   if (b.accion === "datos") {
     const categoria = txt(b.categoria, 20);
+    const reg = camposRegistro(b);
+    if (reg.error) throw new Error(reg.error);
     await prisma.tramite.update({
       where: { id: t.id },
       data: {
@@ -44,6 +46,7 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
         motor: txt(b.motor, 40).toUpperCase(),
         placa: txt(b.placa, 12).toUpperCase().replace(/[^A-Z0-9-]/g, ""),
         nota: txt(b.nota, 500),
+        ...reg.valores,
       },
     });
     await auditar(actor, "tramite_editado", t.codigo);

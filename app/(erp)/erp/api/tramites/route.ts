@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/erp-comercial/prisma";
 import { handler } from "@/lib/erp-comercial/api";
 import { auditar, exigirEditor, siguienteCodigo } from "@/lib/erp-comercial/portal";
-import { CATEGORIAS, celularPeru, dniValido, esTipo, estadoInicial } from "@/lib/erp-comercial/tramites";
+import { CATEGORIAS, camposRegistro, celularPeru, dniValido, esTipo, estadoInicial } from "@/lib/erp-comercial/tramites";
 
 const txt = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -35,6 +35,9 @@ export const POST = handler(async (req: Request) => {
   const cliente = await prisma.cliente.findUnique({ where: { id: clienteId } });
   if (!cliente) throw new Error("Cliente no encontrado.");
 
+  const reg = camposRegistro(b);
+  if (reg.error) throw new Error(reg.error);
+
   const estado = estadoInicial(tipo);
   const codigo = await siguienteCodigo(tipo);
   const t = await prisma.tramite.create({
@@ -46,6 +49,7 @@ export const POST = handler(async (req: Request) => {
       motor: txt(b.motor, 40).toUpperCase(),
       placa: txt(b.placa, 12).toUpperCase().replace(/[^A-Z0-9-]/g, ""),
       nota: txt(b.nota, 500),
+      ...reg.valores,
       creadoPor: u.usuario,
       historial: { create: { estado, nota: txt(b.notaInicial, 300), usuario: u.nombre } },
     },

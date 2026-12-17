@@ -4,7 +4,6 @@
 
 ALTER TABLE "Tramite"
   ADD COLUMN IF NOT EXISTS "sede"            TEXT NOT NULL DEFAULT '',   -- '' (Arequipa) | 'SECOCHA'
-  ADD COLUMN IF NOT EXISTS "marcaVehiculo"   TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS "modelo"          TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS "color"           TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS "anioFabricacion" TEXT NOT NULL DEFAULT '',

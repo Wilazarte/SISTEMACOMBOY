@@ -12,7 +12,6 @@ export interface DatosRegistroTramite {
   cliente: { razonSocial: string; documento: string; telefono?: string };
   categoria: string;
   concesionario: string;
-  marcaVehiculo: string;
   modelo: string;
   color: string;
   anioFabricacion: string;
@@ -80,7 +79,7 @@ function seccionesRegistro(d: DatosRegistroTramite): { titulo: string; filas: [s
       titulo: "Vehículo",
       filas: [
         ["Tipo de vehículo", CATEGORIAS[d.categoria] ?? d.categoria],
-        ["Marca", d.marcaVehiculo || d.concesionario],
+        ["Marca / concesionario", d.concesionario],
         ["Modelo", d.modelo],
         ["Cilindrada y color", d.vehiculo],
         ["Color", d.color],

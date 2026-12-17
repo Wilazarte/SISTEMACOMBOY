@@ -35,7 +35,13 @@ export default async function TramiteDetalle({ params }: { params: { id: string 
       <PageHeader
         title={`${TIPOS_TRAMITE[t.tipo].titulo} · ${t.codigo}`}
         subtitle={`${vehiculoTexto(t)}${t.placa ? ` · Placa ${t.placa}` : ""}`}
-        actions={<><Link className="text-sm text-primary hover:underline" href="/erp/tramites">← Trámites</Link><ArchivarTramite id={t.id} archivado={t.archivado} /></>}
+        actions={
+          <>
+            <Link className="text-sm text-primary hover:underline" href="/erp/tramites">← Trámites</Link>
+            <a className="text-sm text-primary hover:underline" href={`/erp/api/tramites/${t.id}/registro`} target="_blank" rel="noopener noreferrer">Descargar registro (PDF)</a>
+            <ArchivarTramite id={t.id} archivado={t.archivado} />
+          </>
+        }
       />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -89,7 +95,7 @@ export default async function TramiteDetalle({ params }: { params: { id: string 
       <Card>
         <CardHeader><CardTitle>Datos del vehículo</CardTitle></CardHeader>
         <CardContent>
-          <EditarDatos id={t.id} datos={{ categoria: t.categoria, concesionario: t.concesionario, vehiculo: t.vehiculo, serie: t.serie, motor: t.motor, placa: t.placa, nota: t.nota }} />
+          <EditarDatos id={t.id} datos={{ categoria: t.categoria, concesionario: t.concesionario, vehiculo: t.vehiculo, serie: t.serie, motor: t.motor, placa: t.placa, nota: t.nota, modelo: t.modelo, color: t.color, anioFabricacion: t.anioFabricacion, serieChasis: t.serieChasis, vin: t.vin, dua: t.dua, itemAduanas: t.itemAduanas, boletaNumero: t.boletaNumero, boletaRef: t.boletaRef }} />
         </CardContent>
       </Card>
 

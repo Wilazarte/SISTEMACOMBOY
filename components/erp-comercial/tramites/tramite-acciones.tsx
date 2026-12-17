@@ -45,10 +45,27 @@ function CamposVehiculo({ f, set }: { f: Record<string, string>; set: (k: string
         <Input list="concesionarios" value={f.concesionario} onChange={(e) => set("concesionario", e.target.value.toUpperCase())} placeholder="RONCO, ASYA, KATERS…" />
         <datalist id="concesionarios">{CONCESIONARIOS_SUGERIDOS.map((c) => <option key={c} value={c} />)}</datalist>
       </Field>
-      <Field label="Modelo, cilindrada y color"><Input value={f.vehiculo} onChange={(e) => set("vehiculo", e.target.value)} placeholder="Ej. 200cc roja" /></Field>
-      <Field label="N.° de serie / VIN"><Input value={f.serie} onChange={(e) => set("serie", e.target.value.toUpperCase())} /></Field>
+      <Field label="Modelo"><Input value={f.modelo ?? ""} onChange={(e) => set("modelo", e.target.value.toUpperCase())} /></Field>
+      <Field label="Cilindrada y descripción"><Input value={f.vehiculo} onChange={(e) => set("vehiculo", e.target.value)} placeholder="Ej. 200cc" /></Field>
+      <Field label="Color"><Input value={f.color ?? ""} onChange={(e) => set("color", e.target.value.toUpperCase())} placeholder="Ej. ROJO" /></Field>
+      <Field label="Año de fabricación"><Input inputMode="numeric" maxLength={4} value={f.anioFabricacion ?? ""} onChange={(e) => set("anioFabricacion", e.target.value.replace(/\D/g, ""))} placeholder="Ej. 2025" /></Field>
       <Field label="N.° de motor"><Input value={f.motor} onChange={(e) => set("motor", e.target.value.toUpperCase())} /></Field>
+      <Field label="N.° de serie"><Input value={f.serie} onChange={(e) => set("serie", e.target.value.toUpperCase())} /></Field>
+      <Field label="N.° de serie de chasis"><Input value={f.serieChasis ?? ""} onChange={(e) => set("serieChasis", e.target.value.toUpperCase())} /></Field>
+      <Field label="VIN"><Input value={f.vin ?? ""} onChange={(e) => set("vin", e.target.value.toUpperCase())} /></Field>
       <Field label="Placa (si ya tiene)"><Input value={f.placa} onChange={(e) => set("placa", e.target.value.toUpperCase())} placeholder="Ej. 1234-AB" /></Field>
+    </>
+  );
+}
+
+/** DUA, ítem de aduanas y boleta de venta enlazada (texto: el número y la referencia de la boleta). */
+function CamposAduanaBoleta({ f, set }: { f: Record<string, string>; set: (k: string, v: string) => void }) {
+  return (
+    <>
+      <Field label="DUA"><Input value={f.dua ?? ""} onChange={(e) => set("dua", e.target.value.toUpperCase())} /></Field>
+      <Field label="Ítem de aduanas"><Input value={f.itemAduanas ?? ""} onChange={(e) => set("itemAduanas", e.target.value.toUpperCase())} /></Field>
+      <Field label="N.° de boleta de venta"><Input value={f.boletaNumero ?? ""} onChange={(e) => set("boletaNumero", e.target.value.toUpperCase())} placeholder="Ej. B005-00001234" /></Field>
+      <Field label="Referencia de la boleta (opcional)"><Input value={f.boletaRef ?? ""} onChange={(e) => set("boletaRef", e.target.value)} /></Field>
     </>
   );
 }
@@ -56,7 +73,7 @@ function CamposVehiculo({ f, set }: { f: Record<string, string>; set: (k: string
 export function NuevoTramite({ cliente, trigger }: { cliente?: { id: string; nombre: string; documento: string }; trigger?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const { ocupado, enviar, router } = useEnvio();
-  const [f, setF] = useState<Record<string, string>>({ tipo: "TIVE", dni: "", nombre: "", celular: "", categoria: "", concesionario: "", vehiculo: "", serie: "", motor: "", placa: "", notaInicial: "" });
+  const [f, setF] = useState<Record<string, string>>({ tipo: "TIVE", dni: "", nombre: "", celular: "", categoria: "", concesionario: "", vehiculo: "", serie: "", motor: "", placa: "", notaInicial: "", modelo: "", color: "", anioFabricacion: "", serieChasis: "", vin: "", dua: "", itemAduanas: "", boletaNumero: "", boletaRef: "" });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -78,6 +95,7 @@ export function NuevoTramite({ cliente, trigger }: { cliente?: { id: string; nom
             </>
           )}
           <CamposVehiculo f={f} set={set} />
+          <CamposAduanaBoleta f={f} set={set} />
           <Field label="Nota inicial (la ve el cliente)" className="sm:col-span-2"><Input value={f.notaInicial} onChange={(e) => set("notaInicial", e.target.value)} placeholder="Ej. Expediente recibido en planta Arequipa" /></Field>
         </div>
         <Button
@@ -135,6 +153,7 @@ export function EditarDatos({ id, datos }: { id: string; datos: Record<string, s
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <CamposVehiculo f={f} set={set} />
+      <CamposAduanaBoleta f={f} set={set} />
       <Field label="Nota fija para el cliente" className="sm:col-span-3"><Textarea rows={2} value={f.nota} onChange={(e) => set("nota", e.target.value)} /></Field>
       <div className="sm:col-span-3">
         <Button variant="secondary" disabled={ocupado} onClick={() => enviar(() => api(`/erp/api/tramites/${id}`, "PATCH", { accion: "datos", ...f }), () => "Datos guardados")}>

@@ -371,7 +371,6 @@ model Tramite {
   motor         String   @default("")
   placa         String   @default("")
   sede            String   @default("") // "" (Arequipa) | "SECOCHA"
-  marcaVehiculo   String   @default("")
   modelo          String   @default("")
   color           String   @default("")
   anioFabricacion String   @default("")

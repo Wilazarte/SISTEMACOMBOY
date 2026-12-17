@@ -88,3 +88,26 @@ export function celularPeru(t: string | null | undefined): string | null {
   return /^519\d{8}$/.test(d) ? d : null;
 }
 export const celularMascara = (t: string) => `*** *** ${t.slice(-3)}`;
+
+/** Datos del registro (vehículo, aduanas y boleta) que llegan desde el formulario. Sin imports de servidor. */
+export const CAMPOS_REGISTRO = ["modelo", "color", "anioFabricacion", "serieChasis", "vin", "dua", "itemAduanas", "boletaNumero", "boletaRef"] as const;
+export type CamposRegistro = Record<(typeof CAMPOS_REGISTRO)[number], string>;
+
+/** Normaliza el cuerpo de la petición. Devuelve error legible si el año no es válido. */
+export function camposRegistro(b: Record<string, unknown>): { valores: CamposRegistro; error?: string } {
+  const txt = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const anio = txt(b.anioFabricacion, 4);
+  const valores: CamposRegistro = {
+    modelo: txt(b.modelo, 60).toUpperCase(),
+    color: txt(b.color, 40).toUpperCase(),
+    anioFabricacion: anio,
+    serieChasis: txt(b.serieChasis, 40).toUpperCase(),
+    vin: txt(b.vin, 40).toUpperCase(),
+    dua: txt(b.dua, 40).toUpperCase(),
+    itemAduanas: txt(b.itemAduanas, 40).toUpperCase(),
+    boletaNumero: txt(b.boletaNumero, 30).toUpperCase(),
+    boletaRef: txt(b.boletaRef, 60),
+  };
+  if (anio && !/^(19|20)\d{2}$/.test(anio)) return { valores, error: "Año de fabricación no válido (4 dígitos)." };
+  return { valores };
+}
