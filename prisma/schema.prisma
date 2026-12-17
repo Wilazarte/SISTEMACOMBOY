@@ -370,6 +370,17 @@ model Tramite {
   serie         String   @default("") // N.° de serie / VIN
   motor         String   @default("")
   placa         String   @default("")
+  sede            String   @default("") // "" (Arequipa) | "SECOCHA"
+  marcaVehiculo   String   @default("")
+  modelo          String   @default("")
+  color           String   @default("")
+  anioFabricacion String   @default("")
+  serieChasis     String   @default("")
+  vin             String   @default("")
+  dua             String   @default("")
+  itemAduanas     String   @default("")
+  boletaNumero    String   @default("")
+  boletaRef       String   @default("")
   nota          String   @default("") // nota fija que ve el cliente
   archivado     Boolean  @default(false)
   creadoPor     String?
@@ -380,6 +391,7 @@ model Tramite {
   documentos TramiteDocumento[]
 
   @@index([clienteId])
+  @@index([sede])
 }
 
 model TramiteHistorial {
