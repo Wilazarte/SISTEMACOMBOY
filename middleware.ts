@@ -21,6 +21,19 @@ const PUBLICAS_ERP_COMERCIAL = ["/erp/api/whatsapp/webhook", "/api/whatsapp/webh
 const esPublica = (ruta: string) => PUBLICAS_ERP_COMERCIAL.some((r) => ruta === r || ruta.startsWith(`${r}/`));
 const esApi = (ruta: string) => ruta.startsWith("/api/") || ruta.startsWith("/erp/api/");
 
+/**
+ * Tiempo máximo por llamada a Supabase desde el middleware. Sin límite, una llamada colgada
+ * (red lenta, Supabase sin respuesta) hacía que Vercel cortara con 504 MIDDLEWARE_INVOCATION_TIMEOUT.
+ * Si se pasa el límite, se niega el acceso (fail closed): nunca se sirve una página sin verificar la sesión.
+ */
+const LIMITE_SUPABASE_MS = 4000;
+const fetchConLimite: typeof fetch = (input, init) => {
+  const control = new AbortController();
+  const corte = setTimeout(() => control.abort(), LIMITE_SUPABASE_MS);
+  init?.signal?.addEventListener("abort", () => control.abort());
+  return fetch(input, { ...init, signal: control.signal }).finally(() => clearTimeout(corte));
+};
+
 /** Rutas de módulos cuyo permiso se revisa en el servidor (el resto solo exige sesión). */
 const MODULOS = ["/dashboard", RUTA_SUCURSAL, "/erp", "/gerencia", "/logistica", "/almacen", "/finanzas", "/produccion", "/ventas", "/soporte"];
 const enModulo = (ruta: string) => MODULOS.some((m) => ruta === m || ruta.startsWith(`${m}/`));
@@ -40,6 +53,7 @@ export async function middleware(req: NextRequest) {
         cookiesToSet.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
       },
     },
+    global: { fetch: fetchConLimite },
   });
 
   const enSecocha = ruta === RUTA_SUCURSAL || ruta.startsWith(`${RUTA_SUCURSAL}/`);
@@ -52,9 +66,20 @@ export async function middleware(req: NextRequest) {
     return r;
   };
 
+  // Si Supabase no responde a tiempo se niega el acceso (no se sirve nada sin verificar la sesión)
+  const sinRespuesta = () =>
+    esApi(ruta)
+      ? NextResponse.json({ error: "SERVICIO_LENTO", mensaje: "No se pudo verificar la sesión. Intente de nuevo." }, { status: 503 })
+      : ir(enSecocha ? RUTA_LOGIN_SUCURSAL : LOGIN);
+
   // getClaims valida la firma del token: una cookie inventada no pasa
-  const { data } = await sb.auth.getClaims();
-  const uid = data?.claims?.sub;
+  let uid: string | undefined;
+  try {
+    const { data } = await sb.auth.getClaims();
+    uid = data?.claims?.sub;
+  } catch {
+    return sinRespuesta();
+  }
   if (!uid) {
     if (esApi(ruta)) return NextResponse.json({ error: "SIN_SESION", mensaje: "Inicie sesión." }, { status: 401 });
     return ir(enSecocha ? RUTA_LOGIN_SUCURSAL : LOGIN, !enSecocha && ruta.startsWith("/dashboard/"));
@@ -64,7 +89,13 @@ export async function middleware(req: NextRequest) {
   if (ruta === RUTA_NO_AUTORIZADO || !enModulo(ruta)) return res;
 
   // "*": modulo_asignado y activo (20261106_perfiles_asignacion.sql) son opcionales hasta correr su SQL
-  const { data: p } = await sb.from("perfiles").select("*").eq("id", uid).maybeSingle();
+  let p: Record<string, any> | null = null;
+  try {
+    const { data } = await sb.from("perfiles").select("*").eq("id", uid).maybeSingle();
+    p = data;
+  } catch {
+    return sinRespuesta();
+  }
   if (!p || p.activo === false) return ir(enSecocha ? RUTA_LOGIN_SUCURSAL : LOGIN);
   const sesion: Sesion = { usuario: p.usuario, rol: p.rol as RolAuth, nombre: p.nombre, modulos: p.modulos ?? [], soloLectura: !!p.solo_lectura, moduloAsignado: p.modulo_asignado ?? undefined, rolesExtra: Array.isArray(p.roles_extra) ? (p.roles_extra as RolAuth[]) : [] };
 
