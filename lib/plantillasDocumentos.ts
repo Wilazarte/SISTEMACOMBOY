@@ -45,6 +45,8 @@ export const TEMPLATE_UNIFICADO: Record<TipoDocumento, Plantilla> = {
       ["Sede Origen", "{{SEDE_ORIGEN}}"],
       ["Fecha", "{{FECHA}}"],
       ["Solicitante", "{{SOLICITANTE}}"],
+      // A quién se le solicita (Williams 2026-12-17): Logística, Almacén de Secocha, ADM Secocha…
+      ["Solicitado a", "{{DESTINO}}"],
       ["Ítems", "{{ITEMS}}"],
       ["Motivo", "{{MOTIVO}}"],
     ],
@@ -94,7 +96,8 @@ export function bloqueDocumento(tipo: TipoDocumento, sede: string, r: DocUnifica
     SOLICITANTE: r.solicitante,
     ITEMS: String(r.items.length),
     MOTIVO: r.motivo,
-    DESTINO: r.destino || "-",
+    // Un REQ sin destino guardado (Arequipa a Logística) se solicita a Logística
+    DESTINO: r.destino || (tipo === "REQ" ? "Logística" : "-"),
     REFERENCIA: r.referencia || "-",
     GUIA: r.guia || "-",
   };
