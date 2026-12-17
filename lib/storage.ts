@@ -1993,9 +1993,9 @@ export function operacionesRegistradas(excluirIds: string[] = []): Map<string, s
     const n = normalizarOperacion(nro);
     if (n && !excluirIds.includes(id) && !mapa.has(n)) mapa.set(n, donde);
   };
-  for (const o of getOrdenes()) agregar(o.compraId ?? o.id, o.bancarizacion?.nroOperacion, o.numero);
-  for (const f of getFacturas()) agregar(f.id, f.bancarizacion?.nroOperacion, f.numero);
-  for (const c of getCompras()) agregar(c.id, c.pago?.bancarizacion?.nroOperacion, c.numero);
+  for (const o of getOrdenes()) agregar(o.compraId ?? o.id, o.bancarizacion?.nroOperacion, `OC ${o.numero} (${o.fecha}, ${o.estado})`);
+  for (const f of getFacturas()) agregar(f.id, f.bancarizacion?.nroOperacion, `factura/gasto ${f.numero} (${f.fecha}, ${f.estadoPago ?? "-"})`);
+  for (const c of getCompras()) agregar(c.id, c.pago?.bancarizacion?.nroOperacion, `compra ${c.numero} (${c.fecha})`);
   // Un cobro de un comprobante o NP anulados ya no cuenta: anular no borra sus cobros, pero el N° quedaría bloqueado sin motivo
   const anulados = new Set<string>([
     ...leer<ComprobanteVenta[]>(KEYS.COMPROBANTES, []).filter((c) => c.estado === "ANULADO").map((c) => c.id),
@@ -2003,7 +2003,7 @@ export function operacionesRegistradas(excluirIds: string[] = []): Map<string, s
   ]);
   for (const k of leer<CobroVenta[]>(KEYS.COBROS, [])) {
     if ((k.comprobanteId && anulados.has(k.comprobanteId)) || (k.npId && anulados.has(k.npId))) continue;
-    agregar(k.id, k.referencia, k.npNumero ?? k.comprobanteNumero);
+    agregar(k.id, k.referencia, `cobro de ${k.npNumero ?? k.comprobanteNumero} (${k.fecha}, S/ ${k.monto.toFixed(2)}, ${k.cuenta})`);
   }
   return mapa;
 }
@@ -2013,7 +2013,7 @@ export function exigirOperacionUnica(nroOperacion: string | undefined, excluirId
   const n = normalizarOperacion(nroOperacion);
   if (!n) return;
   const donde = operacionesRegistradas(excluirIds).get(n);
-  if (donde) throw new ErpError(`El N° de operación ${n} ya está registrado en ${donde}. Cada operación bancaria se registra una sola vez.`);
+  if (donde) throw new ErpError(`El N° de operación ${n} ya está registrado en: ${donde}. Cada operación bancaria se registra una sola vez.`);
 }
 
 /**
