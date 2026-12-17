@@ -16,7 +16,8 @@ export function DialogContent({
   ...props
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { title: string; description?: string }) {
   return (
-    <DialogPrimitive.Portal>
+    // Se monta dentro de .erp-comercial: los tokens (bg-card, etc.) solo existen ahí; en body el panel salía transparente.
+    <DialogPrimitive.Portal container={typeof document === "undefined" ? undefined : (document.querySelector<HTMLElement>(".erp-comercial") ?? document.body)}>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <DialogPrimitive.Content
         className={cn(
