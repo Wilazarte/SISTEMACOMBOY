@@ -29,6 +29,8 @@ import type {
   AdjuntoOperacion,
   Bancarizacion,
   CobroVenta,
+  ComprobanteVenta,
+  NotaPedido,
   ItemPrecio,
   TipoBancarizacion,
   Compra,
@@ -1994,7 +1996,15 @@ export function operacionesRegistradas(excluirIds: string[] = []): Map<string, s
   for (const o of getOrdenes()) agregar(o.compraId ?? o.id, o.bancarizacion?.nroOperacion, o.numero);
   for (const f of getFacturas()) agregar(f.id, f.bancarizacion?.nroOperacion, f.numero);
   for (const c of getCompras()) agregar(c.id, c.pago?.bancarizacion?.nroOperacion, c.numero);
-  for (const k of leer<CobroVenta[]>(KEYS.COBROS, [])) agregar(k.id, k.referencia, k.npNumero ?? k.comprobanteNumero);
+  // Un cobro de un comprobante o NP anulados ya no cuenta: anular no borra sus cobros, pero el N° quedaría bloqueado sin motivo
+  const anulados = new Set<string>([
+    ...leer<ComprobanteVenta[]>(KEYS.COMPROBANTES, []).filter((c) => c.estado === "ANULADO").map((c) => c.id),
+    ...leer<NotaPedido[]>(KEYS.NOTAS_PEDIDO, []).filter((n) => n.estado === "ANULADA").map((n) => n.id),
+  ]);
+  for (const k of leer<CobroVenta[]>(KEYS.COBROS, [])) {
+    if ((k.comprobanteId && anulados.has(k.comprobanteId)) || (k.npId && anulados.has(k.npId))) continue;
+    agregar(k.id, k.referencia, k.npNumero ?? k.comprobanteNumero);
+  }
   return mapa;
 }
 
