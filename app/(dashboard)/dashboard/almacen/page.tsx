@@ -17,9 +17,13 @@ import { sedeNormalizada } from "@/lib/constantes";
 import {
   DESTINO_ADM_SECOCHA,
   DESTINO_ALMACEN_AQP,
+  DESTINO_ALMACEN_SEC,
   KEYS,
   crearReqAlmacenAqp,
+  crearReqAqpSecocha,
   anularReqSecocha,
+  anularReqAqpSecocha,
+  responderReqAqpSecocha,
   crearRequerimiento,
   enSucursal,
   responderReqSecocha,
@@ -46,7 +50,7 @@ import { StockAlmacen } from "@/components/almacen/StockAlmacen";
 import { estadoOD } from "@/lib/ventas";
 import { textoAviso } from "@/lib/listasProveedor";
 
-type Tab = "nuevo" | "lista" | "secocha" | "ingresos" | "equipos" | "stock" | "despacho";
+type Tab = "nuevo" | "lista" | "secocha" | "desdeAqp" | "ingresos" | "equipos" | "stock" | "despacho";
 
 
 export default function AlmacenPage() {
@@ -60,10 +64,13 @@ export default function AlmacenPage() {
   const despachos = useStore<OrdenDespacho[]>(KEYS.DESPACHOS, []);
   // REQ de Secocha al Almacén de Arequipa (Williams 2026-11-22): Arequipa los atiende; Secocha ve los suyos en su lista
   const reqsSecocha = useStore<Requerimiento[]>(KEYS.REQS_SECOCHA_AQP, []);
+  // REQ de Arequipa al Almacén de Secocha (Williams 2026-12-17): Arequipa los sigue en su lista; Secocha los atiende
+  const reqsAqpSecocha = useStore<Requerimiento[]>(KEYS.REQS_AQP_SECOCHA, []);
   // Base de proveedores: para avisar al emitir un REQ con qué otros REQ se unificará (lista por proveedor)
   useStore<unknown[]>(KEYS.PROVEEDORES, []);
   const secocha = enSucursal();
   const porAtenderSecocha = reqsSecocha.filter((r) => r.estado === "PENDIENTE" || r.estado === "ACEPTADO").length;
+  const porAtenderDesdeAqp = reqsAqpSecocha.filter((r) => r.estado === "PENDIENTE" || r.estado === "ACEPTADO").length;
   // Al entrar solo se ve la lista: el formulario se abre con "Nuevo requerimiento" en la isla
   const [tab, setTab] = useState<Tab>("lista");
 
@@ -72,13 +79,15 @@ export default function AlmacenPage() {
     const t = new URLSearchParams(window.location.search).get("tab");
     if (t === "despacho") setTab("despacho");
     if (t === "secocha") setTab("secocha");
+    if (t === "desdeAqp") setTab("desdeAqp");
     const ir = () => setTab("despacho");
     window.addEventListener("erp:ir-despacho", ir);
     return () => window.removeEventListener("erp:ir-despacho", ir);
   }, []);
 
  // Secocha: sus REQ a ADM Secocha y al Almacén de Arequipa en una sola lista
- const todos = [...pendientes, ...procesados, ...(secocha ? reqsSecocha : [])].sort((a, b) => (b.numero || "").localeCompare(a.numero || ""));
+ // Arequipa ve también los REQ que envió al Almacén de Secocha; Secocha los atiende en su pestaña "REQ de Arequipa"
+ const todos = [...pendientes, ...procesados, ...(secocha ? reqsSecocha : reqsAqpSecocha)].sort((a, b) => (b.numero || "").localeCompare(a.numero || ""));
   const porVB = ordenes.filter((o) => o.estado === "EN_GUIA" && !guias.some((g) => g.ocId === o.id && g.estado === "OBSERVADA"));
   const observados = procesados.filter((r) => r.estado === "OBSERVADO").length;
 
@@ -103,7 +112,7 @@ export default function AlmacenPage() {
           { id: "nuevo", label: "Nuevo requerimiento", icon: <FilePlus2 size={16} /> },
           { id: "lista", label: "Requerimientos emitidos", icon: <ClipboardList size={16} />, count: observados },
           // Arequipa recibe los REQ que Secocha le envía (en Secocha esos REQ se ven en "Requerimientos emitidos")
-          ...(secocha ? [] : [{ id: "secocha" as const, label: "REQ de Secocha", icon: <Inbox size={16} />, count: porAtenderSecocha }]),
+          ...(secocha ? [{ id: "desdeAqp" as const, label: "REQ de Arequipa", icon: <Inbox size={16} />, count: porAtenderDesdeAqp }] : [{ id: "secocha" as const, label: "REQ de Secocha", icon: <Inbox size={16} />, count: porAtenderSecocha }]),
           { id: "ingresos", label: "Ingresos", icon: <PackageCheck size={16} />, count: porVB.length },
           { id: "equipos", label: "Equipos de producción", icon: <Factory size={16} /> },
           { id: "stock", label: "Stock", icon: <Boxes size={16} /> },
@@ -119,6 +128,15 @@ export default function AlmacenPage() {
       {tab === "nuevo" && <NuevoReq rol={rol} onCreado={() => setTab("lista")} onCancelar={() => setTab("lista")} />}
       {tab === "lista" && <ListaReq reqs={todos} rol={rol} />}
       {tab === "secocha" && !secocha && <ReqsDeSecocha reqs={reqsSecocha} rol={rol} />}
+      {tab === "desdeAqp" && secocha && (
+        <ReqsDeSecocha
+          reqs={reqsAqpSecocha}
+          rol={rol}
+          titulo="Requerimientos de Arequipa"
+          subtitulo={`${reqsAqpSecocha.filter((r) => r.estado === "PENDIENTE").length} por revisar · ${reqsAqpSecocha.filter((r) => r.estado === "ACEPTADO").length} en atención · Arequipa los emite desde Almacén › Nuevo requerimiento`}
+          responder={responderReqAqpSecocha}
+        />
+      )}
       {tab === "ingresos" && (
         <div className="space-y-6">
           <RegistrarIngreso rol={rol} stock={stock} ordenes={ordenes} />
@@ -202,8 +220,30 @@ function NuevoReq({ rol, onCreado, onCancelar }: { rol: Rol; onCreado: () => voi
       textoEnviar="Emitir y notificar a Logística"
       mensajeOk="Requerimiento enviado a Logística"
       conTipo
+      destinos={[
+        {
+          value: "Logística",
+          label: "Logística (compra / servicio)",
+          textoEnviar: "Emitir y notificar a Logística",
+          mensajeOk: "Requerimiento enviado a Logística",
+          hint: "Logística lo cotiza y compra (Orden de Compra) o lo atiende con una Orden de Servicio.",
+        },
+        {
+          value: DESTINO_ALMACEN_SEC,
+          label: "Sucursal Secocha (Almacén de Secocha)",
+          textoEnviar: "Emitir y notificar al Almacén de Secocha",
+          mensajeOk: "Requerimiento enviado al Almacén de Secocha",
+          soloBienes: true,
+          hint: "El Almacén de Secocha lo recibe y lo atiende con su stock. Secocha no ve otros datos de Arequipa.",
+        },
+      ]}
       {...prefill}
-      onEnviar={(d) => crearReqConAviso(d, rol)}
+      onEnviar={(d) => {
+        if (d.destino === DESTINO_ALMACEN_SEC) return crearReqAqpSecocha(d, rol);
+        // Los REQ a Logística no llevan destino guardado (igual que antes)
+        const { destino: _destino, ...aLogistica } = d;
+        return crearReqConAviso(aLogistica, rol);
+      }}
       onCreado={onCreado}
       onCancelar={onCancelar}
     />
@@ -229,21 +269,36 @@ async function crearReqConAviso(d: Parameters<typeof crearRequerimiento>[0], rol
 // REQ DE SECOCHA (Arequipa los recibe y atiende con su stock)
 // =====================================================================
 const esReqAqp = (r: Requerimiento) => r.destino === DESTINO_ALMACEN_AQP;
+/** REQ de Arequipa al Almacén de Secocha: Arequipa solo puede anularlo mientras Secocha no lo atiende. */
+const esReqAlmSec = (r: Requerimiento) => r.destino === DESTINO_ALMACEN_SEC;
 
-function ReqsDeSecocha({ reqs, rol }: { reqs: Requerimiento[]; rol: Rol }) {
+function ReqsDeSecocha({
+  reqs,
+  rol,
+  titulo = "Requerimientos de Secocha",
+  subtitulo,
+  responder = responderReqSecocha,
+}: {
+  reqs: Requerimiento[];
+  rol: Rol;
+  titulo?: string;
+  subtitulo?: string;
+  /** Respuesta del almacén que recibe (Arequipa para REQ de Secocha; Secocha para REQ de Arequipa). */
+  responder?: (id: string, accion: AccionReqAqp, nota: string, rol: Rol) => void;
+}) {
   const [accion, setAccion] = useState<{ req: Requerimiento; tipo: AccionReqAqp } | null>(null);
   const [nota, setNota] = useState("");
   const lista = [...reqs].sort((a, b) => Number(a.estado === "FINALIZADO") - Number(b.estado === "FINALIZADO") || (b.numero || "").localeCompare(a.numero || ""));
   const abrir = (req: Requerimiento, tipo: AccionReqAqp) => {
     setNota("");
-    if (tipo === "ACEPTAR") ejecutar(() => responderReqSecocha(req.id, "ACEPTAR", "", rol), `${req.numero} aceptado: Secocha ya lo ve en atención`);
+    if (tipo === "ACEPTAR") ejecutar(() => responder(req.id, "ACEPTAR", "", rol), `${req.numero} aceptado: queda en atención`);
     else setAccion({ req, tipo });
   };
   const confirmar = () => {
     if (!accion) return;
     const ok = ejecutar(
-      () => responderReqSecocha(accion.req.id, accion.tipo, nota, rol),
-      accion.tipo === "OBSERVAR" ? `${accion.req.numero} observado: Secocha lo corrige` : `${accion.req.numero} atendido`
+      () => responder(accion.req.id, accion.tipo, nota, rol),
+      accion.tipo === "OBSERVAR" ? `${accion.req.numero} observado: la otra sede lo corrige` : `${accion.req.numero} atendido`
     );
     if (ok) setAccion(null);
   };
@@ -251,8 +306,8 @@ function ReqsDeSecocha({ reqs, rol }: { reqs: Requerimiento[]; rol: Rol }) {
     <>
       <Card>
         <CardHeader
-          title="Requerimientos de Secocha"
-          subtitle={`${reqs.filter((r) => r.estado === "PENDIENTE").length} por revisar · ${reqs.filter((r) => r.estado === "ACEPTADO").length} en atención · Secocha › Almacén los envía al Almacén de Arequipa`}
+          title={titulo}
+          subtitle={subtitulo ?? `${reqs.filter((r) => r.estado === "PENDIENTE").length} por revisar · ${reqs.filter((r) => r.estado === "ACEPTADO").length} en atención · Secocha › Almacén los envía al Almacén de Arequipa`}
         />
         <ListaDocs
           tipo="requerimientos"
@@ -278,7 +333,7 @@ function ReqsDeSecocha({ reqs, rol }: { reqs: Requerimiento[]; rol: Rol }) {
                     <FileText size={15} />
                   </Button>
                   {r.estado === "PENDIENTE" && (
-                    <Button size="sm" onClick={() => abrir(r, "ACEPTAR")} title="Aceptar: Secocha lo ve en atención">
+                    <Button size="sm" onClick={() => abrir(r, "ACEPTAR")} title="Aceptar: queda en atención">
                       <CheckCircle2 size={14} /> Aceptar
                     </Button>
                   )}
@@ -395,7 +450,9 @@ function ListaReq({ reqs, rol }: { reqs: Requerimiento[]; rol: Rol }) {
               <span className="font-semibold text-fg">{r.numero}</span>
                 <span className="ml-2 inline-block align-middle"><Badge estado={r.estado} /></span>
                 {r.destino && (
-                  <p className={cn("mt-1 text-[11px] font-semibold", esReqAqp(r) ? "text-azul-700" : "text-plomo-500")}>→ {esReqAqp(r) ? "Almacén de Arequipa" : r.destino}</p>
+                  <p className={cn("mt-1 text-[11px] font-semibold", esReqAqp(r) || esReqAlmSec(r) ? "text-azul-700" : "text-plomo-500")}>
+                    → {esReqAqp(r) ? "Almacén de Arequipa" : esReqAlmSec(r) ? "Almacén de Secocha" : r.destino}
+                  </p>
                 )}
                 {r.observacion && (r.estado === "OBSERVADO" || (esReqAqp(r) && r.estado === "FINALIZADO")) && (
                   <p className={cn("mt-1 max-w-[320px] whitespace-normal text-xs", r.estado === "OBSERVADO" ? "text-orange-700" : "text-emerald-700")}>{r.observacion}</p>
@@ -406,7 +463,7 @@ function ListaReq({ reqs, rol }: { reqs: Requerimiento[]; rol: Rol }) {
           acciones: (
             <>
               <div className="flex gap-1">
-                  {!esReqAqp(r) && (
+                  {!esReqAqp(r) && !esReqAlmSec(r) && (
                     <Button size="sm" variant="ghost" onClick={() => abrirDoc({ tipo: "REQ", id: r.id })} title="Ver e historial">
                       <Eye size={15} />
                     </Button>
@@ -414,13 +471,16 @@ function ListaReq({ reqs, rol }: { reqs: Requerimiento[]; rol: Rol }) {
                   <Button size="sm" variant="ghost" onClick={() => pdfRequerimiento(r)} title="PDF">
                     <FileText size={15} />
                   </Button>
-                  {esReqAqp(r) ? (
+                  {esReqAqp(r) || esReqAlmSec(r) ? (
                     (r.estado === "PENDIENTE" || r.estado === "OBSERVADO") && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        title="Anular (Arequipa aún no lo atiende); emita uno nuevo si hace falta"
-                        onClick={() => confirm(`¿Anular ${r.numero}?`) && ejecutar(() => anularReqSecocha(r.id), `${r.numero} anulado`)}
+                        title="Anular (la otra sede aún no lo atiende); emita uno nuevo si hace falta"
+                        onClick={() =>
+                          confirm(`¿Anular ${r.numero}?`) &&
+                          ejecutar(() => (esReqAlmSec(r) ? anularReqAqpSecocha(r.id) : anularReqSecocha(r.id)), `${r.numero} anulado`)
+                        }
                       >
                         <Ban size={14} />
                       </Button>
