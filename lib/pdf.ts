@@ -8,7 +8,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import QRCode from "qrcode";
 import { EMPRESA } from "./empresa";
-import { CUENTAS_ORIGEN_PAGO, numeroDJ, codigoContratista, codigoGasto, cotizacionGasto, getFacturas, cuentaBancariaTxt, fechaPE, getTrabajadores, soles } from "./storage";
+import { enSucursal, CUENTAS_ORIGEN_PAGO, numeroDJ, codigoContratista, codigoGasto, cotizacionGasto, getFacturas, cuentaBancariaTxt, fechaPE, getTrabajadores, soles } from "./storage";
 import { codigoDesdeNumero, estadoDocumento } from "./utils/codigos";
 import { SEDE_PLANTA_PRINCIPAL, bloqueDocumento, sedeOrigenReq, type DocUnificado, type TipoDocumento } from "./plantillasDocumentos";
 import { equipoDeLinea, sedeEquipo } from "./equipos";
@@ -1177,8 +1177,14 @@ export function pdfActaIngreso(o: OrdenCompra, f?: Factura, g?: Guia): void {
 // VENTAS
 // =====================================================================
 
+/** Cuentas para pagos: Secocha usa sus cuentas BCP y Yape; Arequipa, Interbank (Caja General). */
 const lineasCuentas = (): string[] =>
-  EMPRESA.cuentas.map((c) => `${c.banco} ${c.moneda}: ${c.numero}  ·  CCI: ${c.cci}`);
+  enSucursal()
+    ? [
+        ...EMPRESA.cuentasSecocha.map((c) => `${c.banco} ${c.moneda}: ${c.numero}  ·  CCI: ${c.cci}`),
+        `Yape: ${EMPRESA.yapeSecocha}`,
+      ]
+    : EMPRESA.cuentas.map((c) => `${c.banco} ${c.moneda}: ${c.numero}  ·  CCI: ${c.cci}`);
 
 const medida = (l: LineaVenta) => (l.ancho > 0 && l.alto > 0 ? `${l.ancho} × ${l.alto} m` : "-");
 

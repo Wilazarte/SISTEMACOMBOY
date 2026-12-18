@@ -12,6 +12,13 @@ export const EMPRESA = {
     { banco: "Interbank", moneda: "Soles", numero: "3003008986156", cci: "00330000300898615618" },
     { banco: "Interbank", moneda: "Dólares", numero: "3003008986163", cci: "00330000300898616314" },
   ],
+  /** Cuentas de Secocha (Williams 2026-12-17): se imprimen en NP, cotizaciones y comprobantes de la sede Secocha. */
+  cuentasSecocha: [
+    { banco: "BCP", moneda: "Soles", numero: "2507082839077", cci: "00225000708283907796" },
+    { banco: "BCP", moneda: "Dólares", numero: "2507109534135", cci: "00225000710953413591" },
+  ],
+  /** Yape de Secocha (se imprime junto a las cuentas de Secocha). */
+  yapeSecocha: "983018576",
   /** Logo opcional en base64 (data:image/png;base64,...). Si queda vacío se dibuja un isotipo. */
   logoDataUrl: "",
 };
