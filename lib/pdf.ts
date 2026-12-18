@@ -21,7 +21,7 @@ import type { ComprobanteVenta, Cotizacion, CotizacionVenta, Factura, Guia, Guia
 import type { Traslado, VentaSucursal } from "./sucursal-modelos";
 import { COMPROBANTES } from "./comprobantes";
 import { imprimirPDF, mostrarPDF, registrarZonaFirma } from "./visorPdf";
-import { textoEquipo } from "./equipoDoc";
+import { descripcionLinea } from "./equipoDoc";
 import { montoEnLetras } from "./letras";
 import { DIAS_GARANTIA_SERVICIO, nombreEstadoServicio, nombreLugarServicio, nombreTipoServicio, totalesServicio } from "./servicioTecnico";
 import { cuadroDepreciacion, depreciacion, nombreCategoria, nombreModuloActivo, type Activo, type Depreciacion, type EntregaActivo } from "./activos";
@@ -1444,7 +1444,7 @@ function docA4Comprobante(c: ComprobanteVenta): jsPDF {
       ["Moneda", "Soles (PEN)"],
     ],
     head: ["#", "Descripción", "Medidas", "Cant.", "m²", c.preciosConIgv ? (c.conIgv ? "P. unit. inc. IGV" : "P. unit.") : "V. unit.", c.preciosConIgv ? "Importe" : "Valor venta"],
-    body: cuerpoVenta(c.items.map((l) => ({ ...l, descripcion: [l.productoNombre, l.descripcion, textoEquipo(l.equipo)].filter((x) => x && x.trim()).join(" - ") }))),
+    body: cuerpoVenta(c.items.map((l) => ({ ...l, descripcion: descripcionLinea(l) }))),
     alinearDerecha: [3, 4, 5, 6],
     totales: [
       ...(c.descuento > 0 ? ([["Descuento", `- ${soles(c.descuento)}`]] as [string, string][]) : []),
@@ -1584,7 +1584,7 @@ function ticketComprobante(c: ComprobanteVenta): Ticket {
       `Pago: ${c.formaPago === "CONTADO" ? "Contado" : `${c.condPagoNombre} (vence ${fechaPE(c.fechaVenc)})`}`,
     ],
     lineas: c.items.map((l) => ({
-      texto: `${l.cantidad} x ${[l.productoNombre, l.descripcion, textoEquipo(l.equipo)].filter((x) => x && x.trim()).join(" - ")}${l.m2 > 0 ? ` (${l.ancho}x${l.alto} m = ${l.m2.toFixed(2)} m²)` : ""}`,
+      texto: `${l.cantidad} x ${descripcionLinea(l)}${l.m2 > 0 ? ` (${l.ancho}x${l.alto} m = ${l.m2.toFixed(2)} m²)` : ""}`,
       izquierda: `${soles(l.precio)}${l.m2 > 0 ? "/m²" : ""}`,
       derecha: soles(l.total),
     })),
@@ -1803,7 +1803,7 @@ function docA4Guia(g: GuiaRemision): jsPDF {
     ],
     columnas: 2,
     head: ["#", "Código", "Descripción", "Unidad", "Cantidad"],
-    body: g.items.map((l, k) => [k + 1, l.codigo || String(k + 1).padStart(3, "0"), [l.descripcion, textoEquipo(l.equipo)].filter((x) => x && x.trim()).join(" | "), l.unidad, l.cantidad]),
+    body: g.items.map((l, k) => [k + 1, l.codigo || String(k + 1).padStart(3, "0"), descripcionLinea(l, " | "), l.unidad, l.cantidad]),
     alinearDerecha: [4],
     notas: [...(g.observaciones ? [`Observaciones: ${g.observaciones}`] : []), ...leyendaGuia(g), ...lineaCdr(g.sunat)],
     qr: qrGuia(g),
@@ -1827,7 +1827,7 @@ function ticketGuia(g: GuiaRemision): Ticket {
       `Llegada: ${g.llegadaDireccion} (${g.llegadaUbigeo})`,
       ...(g.comprobanteNumero ? [`Comprobante: ${g.comprobanteNumero}`] : []),
     ],
-    lineas: g.items.map((l, k) => ({ texto: `${l.codigo || String(k + 1).padStart(3, "0")} · ${[l.descripcion, textoEquipo(l.equipo)].filter((x) => x && x.trim()).join(" | ")}`, izquierda: l.unidad, derecha: String(l.cantidad) })),
+    lineas: g.items.map((l, k) => ({ texto: `${l.codigo || String(k + 1).padStart(3, "0")} · ${descripcionLinea(l, " | ")}`, izquierda: l.unidad, derecha: String(l.cantidad) })),
     totales: [
       { k: "Peso bruto total", v: `${g.pesoKg} kg` },
       { k: "N° de bultos", v: String(g.bultos), fuerte: true },

@@ -2,7 +2,7 @@
 // El ERP manda la guía (lib/types.ts › GuiaRemision); aquí se valida lo que exige SUNAT y se arma el JSON.
 // La serie viaja por NUBEFACT_SERIES igual que los comprobantes (cuenta DEMO: T005=TTT1).
 
-import { ErrorCpe, textoEquipo, UNIDAD_SUNAT, type DatosEquipo } from "../sunat-cpe/documento.ts";
+import { ErrorCpe, descripcionLinea, UNIDAD_SUNAT, type DatosEquipo } from "../sunat-cpe/documento.ts";
 
 export interface GuiaErp {
   id: string;
@@ -104,7 +104,7 @@ export function jsonGuia(g: GuiaErp): Record<string, unknown> {
       // SUNAT exige el código en cada línea de la GRE: el del producto (SKU) o, si no tiene, 001, 002…
       codigo: limpiar(l.codigo ?? "", 30) || String(i + 1).padStart(3, "0"),
       // Formato equipo: nombre, color, motor/marca, serie y capacidad van en la descripción de la guía
-      descripcion: limpiar(textoEquipo(l.equipo) ? `${l.descripcion} | ${textoEquipo(l.equipo)}` : l.descripcion, 250),
+      descripcion: limpiar(descripcionLinea(l, " | "), 250),
       cantidad: Number(l.cantidad),
     })),
   };

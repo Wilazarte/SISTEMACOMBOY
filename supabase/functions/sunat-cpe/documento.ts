@@ -81,6 +81,15 @@ export function textoEquipo(e?: DatosEquipo): string {
   return partes.filter(Boolean).join(" · ");
 }
 
+/** Descripción de la línea (igual que descripcionLinea en lib/equipoDoc.ts del ERP). */
+export function descripcionLinea(l: { productoNombre?: string; descripcion?: string; equipo?: DatosEquipo }, separador = " - "): string {
+  const eq = textoEquipo(l.equipo);
+  if (eq) return eq;
+  const prod = l.productoNombre?.trim() ?? "";
+  const desc = l.descripcion?.trim() ?? "";
+  return [prod, desc && desc.toUpperCase() !== prod.toUpperCase() ? desc : ""].filter(Boolean).join(separador);
+}
+
 // ---------------------------------------------------------------------
 // Tipos
 // ---------------------------------------------------------------------
@@ -272,8 +281,7 @@ export function armarDocumento(c: ComprobanteErp, emisor: Emisor, ref?: Comproba
       igv = r2(importe * IGV);
     }
     const medidas = conMedidas && l.ancho && l.alto ? ` (${l.cantidad} pza ${l.ancho} x ${l.alto} m)` : "";
-    const equipo = textoEquipo(l.equipo);
-    const descripcion = limpiarTexto([l.productoNombre, l.descripcion].filter((x) => x && x.trim()).join(" - ") + medidas + (equipo ? ` | ${equipo}` : ""), 500);
+    const descripcion = limpiarTexto(descripcionLinea(l) + medidas, 500);
     if (!descripcion) throw new ErrorCpe(`Ítem ${i + 1}: falta la descripción.`);
     const unidad = conMedidas ? "MTK" : !l.productoNombre?.trim() ? "ZZ" : UNIDAD_SUNAT[(l.unidad || "").toUpperCase()] ?? "NIU";
     return {
