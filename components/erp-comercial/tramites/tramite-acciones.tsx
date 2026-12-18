@@ -86,7 +86,8 @@ export function NuevoTramite({ cliente, trigger }: { cliente?: { id: string; nom
             const r = await enviar(() => api<{ id: string; codigo: string }>("/erp/api/tramites", "POST", { ...f, clienteId: cliente?.id }), (x) => `Trámite ${x.codigo} creado`);
             if (r) {
               setOpen(false);
-              router.push(`/erp/tramites/${r.id}`);
+              // Placa: al registrar se abre la carta poder lista para firmar (ver carta-poder.tsx)
+              router.push(`/erp/tramites/${r.id}${f.tipo === "PLACA" ? "?carta=1" : ""}`);
             }
           }}
         >
