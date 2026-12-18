@@ -337,7 +337,7 @@ export function PanelDocumento({ doc, rol, usuario, onCerrar, onCambio }: { doc:
         }}
       />
     </div>,
-    document.body
+    document.querySelector(".tema-planta") ?? document.body
   );
 }
 

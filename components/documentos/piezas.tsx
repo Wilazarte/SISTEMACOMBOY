@@ -69,6 +69,9 @@ export function VentanaGD({ abierta, titulo, onCerrar, children, ancha }: { abie
     return () => window.removeEventListener("keydown", esc);
   }, [abierta, onCerrar]);
   if (!abierta || typeof document === "undefined") return null;
+  // Se monta dentro de la raíz del tema (ErpLayout, .tema-planta): fuera de ella no existen las variables
+  // --tema-* ni la tipografía, y el formulario salía con texto blanco sobre blanco y letra serif.
+  const raiz = document.querySelector(".tema-planta") ?? document.body;
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto !bg-tema-fuerte/55 p-3 pb-24 pt-[5vh] sm:p-4" onMouseDown={onCerrar}>
       <div
@@ -87,7 +90,7 @@ export function VentanaGD({ abierta, titulo, onCerrar, children, ancha }: { abie
         <div className="p-5">{children}</div>
       </div>
     </div>,
-    document.body
+    raiz
   );
 }
 
