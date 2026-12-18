@@ -8,12 +8,13 @@ import { Badge } from "@/components/erp-comercial/ui/badge";
 import { Progress } from "@/components/erp-comercial/ui/progress";
 import { ArchivarTramite, CambiarEstado, DocumentoVigente, EditarDatos, SubirPdf } from "@/components/erp-comercial/tramites/tramite-acciones";
 import { EstadoTramite } from "@/components/erp-comercial/tramites/estado";
+import { CartaPoderPlaca } from "@/components/erp-comercial/tramites/carta-poder";
 import { celularMascara, celularPeru, estadoDesc, estadoLabel, esTipo, progreso, TIPOS_DOCUMENTO, TIPOS_TRAMITE, vehiculoTexto } from "@/lib/erp-comercial/tramites";
 import { fecha } from "@/lib/erp-comercial/utils";
 
 export const dynamic = "force-dynamic";
 
-export default async function TramiteDetalle({ params }: { params: { id: string } }) {
+export default async function TramiteDetalle({ params, searchParams }: { params: { id: string }; searchParams?: { carta?: string } }) {
   const t = await prisma.tramite.findUnique({
     where: { id: params.id },
     include: {
@@ -61,6 +62,17 @@ export default async function TramiteDetalle({ params }: { params: { id: string 
           </CardContent>
         </Card>
       </div>
+
+      {t.tipo === "PLACA" && (
+        <CartaPoderPlaca
+          codigo={t.codigo}
+          placa={t.placa}
+          clienteNombre={t.cliente.razonSocial}
+          clienteDocumento={t.cliente.documento}
+          fechaRegistro={t.createdAt.toISOString()}
+          abrirAlEntrar={searchParams?.carta === "1"}
+        />
+      )}
 
       <Card>
         <CardHeader><CardTitle>Documentos PDF</CardTitle></CardHeader>
