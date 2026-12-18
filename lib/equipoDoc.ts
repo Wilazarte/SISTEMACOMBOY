@@ -15,3 +15,16 @@ export function textoEquipo(e?: DatosEquipo): string {
   ];
   return partes.filter(Boolean).join(" · ");
 }
+
+/**
+ * Descripción de una línea para comprobante, guía y PDF (Williams 2026-12-18).
+ * - Línea de equipo: solo los datos del formulario de equipo (sin repetir el nombre del producto).
+ * - Otra línea: producto y descripción, sin repetir el mismo texto dos veces.
+ */
+export function descripcionLinea(l: { productoNombre?: string; descripcion?: string; equipo?: DatosEquipo }, separador = " - "): string {
+  const eq = textoEquipo(l.equipo);
+  if (eq) return eq;
+  const prod = l.productoNombre?.trim() ?? "";
+  const desc = l.descripcion?.trim() ?? "";
+  return [prod, desc && desc.toUpperCase() !== prod.toUpperCase() ? desc : ""].filter(Boolean).join(separador);
+}
