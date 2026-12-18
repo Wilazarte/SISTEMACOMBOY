@@ -1191,7 +1191,7 @@ const medida = (l: LineaVenta) => (l.ancho > 0 && l.alto > 0 ? `${l.ancho} × ${
 const cuerpoVenta = (items: LineaVenta[]) =>
   items.map((l, k) => [
     k + 1,
-    l.descripcion,
+    descripcionLinea(l),
     medida(l),
     l.cantidad,
     l.m2 > 0 ? l.m2.toFixed(2) : "-",
@@ -1444,7 +1444,7 @@ function docA4Comprobante(c: ComprobanteVenta): jsPDF {
       ["Moneda", "Soles (PEN)"],
     ],
     head: ["#", "Descripción", "Medidas", "Cant.", "m²", c.preciosConIgv ? (c.conIgv ? "P. unit. inc. IGV" : "P. unit.") : "V. unit.", c.preciosConIgv ? "Importe" : "Valor venta"],
-    body: cuerpoVenta(c.items.map((l) => ({ ...l, descripcion: descripcionLinea(l) }))),
+    body: cuerpoVenta(c.items),
     alinearDerecha: [3, 4, 5, 6],
     totales: [
       ...(c.descuento > 0 ? ([["Descuento", `- ${soles(c.descuento)}`]] as [string, string][]) : []),
