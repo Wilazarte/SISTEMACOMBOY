@@ -196,14 +196,14 @@ export function guardarCliente(data: Cliente): Cliente {
   const numDoc = data.numDoc.trim().toUpperCase();
   const err = validarDocumento(data.tipoDoc, numDoc);
   if (err) throw new ErpError(err);
-  if (data.tipoDoc === "CODIGO" && !enSucursal()) throw new ErpError("El cliente sin RUC (código) se registra en Secocha.");
   if (data.tipoDoc === "RUC") exigirRucSunat(numDoc, "del cliente", { sinSunat: sinSunatPorNombre({ nombreComercial: data.nombreComercial }) });
   // Persona con DNI: nombres y apellidos por separado (de RENIEC o a mano) y el nombre completo en razonSocial
   const persona = data.tipoDoc !== "RUC" && data.tipoDoc !== "CODIGO";
   const nombres = persona ? (data.nombres ?? "").trim().toUpperCase() : "";
   const apellidoPaterno = persona ? (data.apellidoPaterno ?? "").trim().toUpperCase() : "";
   const apellidoMaterno = persona ? (data.apellidoMaterno ?? "").trim().toUpperCase() : "";
-  const razonSocial = (data.razonSocial.trim() || [nombres, apellidoPaterno, apellidoMaterno].filter(Boolean).join(" ")).toUpperCase();
+  // Arequipa: con nombre comercial la razón social es opcional (si falta, queda el nombre comercial hasta validar el RUC)
+  const razonSocial = (data.razonSocial.trim() || [nombres, apellidoPaterno, apellidoMaterno].filter(Boolean).join(" ") || (sinSunatPorNombre(data) ? data.nombreComercial?.trim() ?? "" : "")).toUpperCase();
   if (!razonSocial) throw new ErpError(persona ? "Ingrese los nombres y apellidos." : "Ingrese la razón social o nombres.");
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) throw new ErpError("Email inválido.");
   if (!(Number(data.lineaCredito) >= 0)) throw new ErpError("La línea de crédito no puede ser negativa.");
