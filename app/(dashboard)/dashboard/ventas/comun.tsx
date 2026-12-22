@@ -329,7 +329,7 @@ export function FormCliente({
   const enSecocha = enSucursal();
   const opcionesTipoDoc: { value: string; label: string }[] = [
     ...TIPOS_DOCUMENTO,
-    ...(enSecocha || form.tipoDoc === "CODIGO" ? [{ value: "CODIGO", label: "Sin RUC: código interno" }] : []),
+    { value: "CODIGO", label: "Sin RUC: código interno" },
   ];
   // Un cliente con una clasificación que ya no está en la lista la conserva hasta que se cambie
   const opcionesClasif = form.clasificacion && !clasificaciones.includes(form.clasificacion) ? [...clasificaciones, form.clasificacion] : clasificaciones;
@@ -407,7 +407,11 @@ export function FormCliente({
           </Field>
         </>
       )}
-      <Field label={form.tipoDoc === "RUC" ? "Razón social *" : "Nombre completo *"} className={form.tipoDoc === "RUC" ? "sm:col-span-2" : undefined}>
+      <Field
+        label={form.tipoDoc === "RUC" ? (!enSecocha && form.nombreComercial?.trim() ? "Razón social" : "Razón social *") : "Nombre completo *"}
+        hint={form.tipoDoc === "RUC" && !enSecocha && form.nombreComercial?.trim() ? "Opcional con nombre comercial: si queda vacía, sale el nombre comercial" : undefined}
+        className={form.tipoDoc === "RUC" ? "sm:col-span-2" : undefined}
+      >
         <Input value={form.razonSocial} onChange={(e) => set("razonSocial", e.target.value)} />
       </Field>
       <Field label="Dirección fiscal" className="sm:col-span-2">
