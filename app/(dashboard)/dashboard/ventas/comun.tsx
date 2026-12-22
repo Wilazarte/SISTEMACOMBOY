@@ -361,6 +361,7 @@ export function FormCliente({
         {form.tipoDoc === "RUC" && (
           <EstadoRuc
             ruc={form.numDoc}
+            sinSunat={!enSecocha && !!form.nombreComercial?.trim()}
             onValidado={(r) =>
               onChange({ ...form, razonSocial: r.razon_social, direccionFiscal: r.direccion || form.direccionFiscal })
             }
@@ -388,8 +389,8 @@ export function FormCliente({
           <Input value={form.razonSocial} onChange={(e) => set("razonSocial", e.target.value.toUpperCase())} />
         </Field>
       )}
-      {form.tipoDoc === "RUC" && enSecocha && (
-        <Field label="Nombre comercial" hint="Opcional. Si lo llena, sale en cotización y nota de pedido en vez de la razón social">
+      {form.tipoDoc === "RUC" && (
+        <Field label="Nombre comercial" hint="Opcional. Si lo llena, sale en cotización y nota de pedido en vez de la razón social. Sin nombre comercial, el RUC se valida en SUNAT">
           <Input value={form.nombreComercial ?? ""} onChange={(e) => set("nombreComercial", e.target.value.toUpperCase())} />
         </Field>
       )}

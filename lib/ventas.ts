@@ -169,7 +169,10 @@ export const validarDocumento = (tipo: TipoDocCliente, num: string): string | nu
   tipo === "CODIGO" ? (CODIGO_CLIENTE.test(num) ? null : "El código debe tener de 3 a 20 letras, números o guion.") : validarDocumentoPersona(tipo, num);
 
 /** Nombre que sale en cotización y nota de pedido: en Secocha el nombre comercial, si lo tiene. */
-export const nombreEnDocumento = (c: Cliente): string => (enSucursal() && c.nombreComercial?.trim() ? c.nombreComercial : c.razonSocial);
+export const nombreEnDocumento = (c: Cliente): string => (c.nombreComercial?.trim() ? c.nombreComercial : c.razonSocial);
+
+/** Arequipa: un cliente con nombre comercial no necesita RUC validado en SUNAT para cotización y NP (el comprobante sí). */
+const sinSunatPorNombre = (c: Pick<Cliente, "nombreComercial">): boolean => !enSucursal() && !!c.nombreComercial?.trim();
 
 export const clienteVacio = (): Cliente => ({
   id: "",
@@ -194,7 +197,7 @@ export function guardarCliente(data: Cliente): Cliente {
   const err = validarDocumento(data.tipoDoc, numDoc);
   if (err) throw new ErpError(err);
   if (data.tipoDoc === "CODIGO" && !enSucursal()) throw new ErpError("El cliente sin RUC (código) se registra en Secocha.");
-  if (data.tipoDoc === "RUC") exigirRucSunat(numDoc, "del cliente");
+  if (data.tipoDoc === "RUC") exigirRucSunat(numDoc, "del cliente", { sinSunat: sinSunatPorNombre({ nombreComercial: data.nombreComercial }) });
   // Persona con DNI: nombres y apellidos por separado (de RENIEC o a mano) y el nombre completo en razonSocial
   const persona = data.tipoDoc !== "RUC" && data.tipoDoc !== "CODIGO";
   const nombres = persona ? (data.nombres ?? "").trim().toUpperCase() : "";
@@ -451,7 +454,7 @@ export function editarNotaPedido(id: string, data: DatosNP, rol: Rol): NotaPedid
 function armarNP(data: DatosNP): Omit<NotaPedido, "id" | "numero" | "vendedor" | "estado" | "historial"> {
   const cliente = getClientes().find((c) => c.id === data.clienteId);
   if (!cliente) throw new ErpError("Seleccione el cliente.");
-  if (cliente.tipoDoc === "RUC") exigirRucSunat(cliente.numDoc, `de ${cliente.razonSocial}`);
+  if (cliente.tipoDoc === "RUC") exigirRucSunat(cliente.numDoc, `de ${cliente.razonSocial}`, { sinSunat: sinSunatPorNombre(cliente) });
   const cond = getCondicionesPago().find((c) => c.id === data.condPagoId);
   if (!cond) throw new ErpError("Seleccione la condición de pago.");
   if (!cond.activo) throw new ErpError(`La condición ${cond.nombre} está desactivada.`);

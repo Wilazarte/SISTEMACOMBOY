@@ -16,6 +16,7 @@ export function EstadoRuc({
   ruc,
   onValidado,
   onDni,
+  sinSunat = false,
   className,
 }: {
   ruc: string | undefined | null;
@@ -23,6 +24,8 @@ export function EstadoRuc({
   onValidado?: (r: RucSunat) => void;
   /** En campos "DNI / RUC": con 8 dígitos muestra el botón Verificar de RENIEC y entrega nombres y apellidos. */
   onDni?: (r: DniReniec) => void;
+  /** Cliente con nombre comercial (Arequipa): cotización y NP no exigen validar en SUNAT; el comprobante sí. */
+  sinSunat?: boolean;
   className?: string;
 }) {
   const n = (ruc ?? "").replace(/\D/g, "");
@@ -81,7 +84,7 @@ export function EstadoRuc({
       ) : (
         <>
           <span className="inline-flex items-center gap-1 font-medium text-red-600">
-            <ShieldAlert size={13} /> {error || "RUC sin validar: obligatorio para guardar."}
+            <ShieldAlert size={13} /> {error || (sinSunat ? "Con nombre comercial no es obligatorio validar en SUNAT (sí para comprobante)." : "RUC sin validar: obligatorio para guardar.")}
           </span>
           {RUC_SIN_VALIDAR_TEMPORAL && (
             <span className="inline-flex items-center gap-1 font-medium text-amber-600">
