@@ -88,11 +88,12 @@ export function avisoRuc(r: RucSunat | undefined): string | null {
  * Corta el guardado si el RUC no está validado con SUNAT. DNI / vacío pasan (las reglas de cada formulario
  * deciden si el documento es obligatorio). `quien` nombra el campo en el mensaje: "del proveedor", "del cliente"…
  */
-export function exigirRucSunat(ruc: string | undefined | null, quien = ""): void {
+export function exigirRucSunat(ruc: string | undefined | null, quien = "", opciones: { sinSunat?: boolean } = {}): void {
   const n = limpiar(ruc ?? "");
   if (n.length !== 11) return;
   if (!rucValido(n)) throw new ErpError(`RUC ${quien ? `${quien} ` : ""}${n} inválido (dígito verificador).`);
-  if (!rucSunat(n) && !RUC_SIN_VALIDAR_TEMPORAL)
+  // sinSunat: cliente con nombre comercial en Arequipa (cotización y NP): basta el dígito verificador
+  if (!rucSunat(n) && !RUC_SIN_VALIDAR_TEMPORAL && !opciones.sinSunat)
     throw new ErpError(`El RUC ${quien ? `${quien} ` : ""}${n} no está validado con SUNAT. Pulse "Validar RUC" antes de guardar.`);
 }
 
