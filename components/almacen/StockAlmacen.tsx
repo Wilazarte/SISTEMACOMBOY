@@ -4,13 +4,14 @@ import { useMemo, useState } from "react";
 import { ListaDocs, type FilaDoc } from "@/components/ui/ListaDocs";
 import { EtiquetasTarjeta } from "@/components/erp/ErpTable";
 import { productoNormalizado, sedeNormalizada } from "@/lib/constantes";
-import { FileDown, FileSpreadsheet, FileText, History, PackageMinus, Truck, Upload } from "lucide-react";
+import { FileDown, FileSpreadsheet, FileText, History, PackageMinus, Pencil, Truck, Upload } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Modal, Select, cn, ejecutar, toast } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
+import { puedeEditarAlmacen } from "@/lib/permisos";
 import { SEDES_STOCK, SEDE_REPUESTOS } from "@/lib/empresa";
 import { AUTORIZA_DEFECTO, ETIQUETA_KARDEX, ETIQUETA_MOTIVO, MOTIVOS_RETIRO, errorChasis, kardexDe, requiereChasis, retiroProduccion, textoChasis, type MotivoRetiro } from "@/lib/inventario";
 import { prepararSaldos, type PlanSaldos } from "@/lib/reglasStock";
-import { KEYS, enSucursal, importarSaldosStock, planReemplazoStock, reemplazarStock, soles, useStore } from "@/lib/storage";
+import { KEYS, ajustarCantidadStock, enSucursal, importarSaldosStock, planReemplazoStock, reemplazarStock, soles, useStore } from "@/lib/storage";
 import { normalizarChasis } from "@/lib/utils/chasis";
 import { categoriaDe, useCatalogo } from "@/lib/productos";
 import { EtiquetaCategoria, FiltroCategoria, contarCategorias, pasaCategoria } from "@/components/productos/Categorias";
@@ -37,6 +38,9 @@ export function StockAlmacen({ stock, puedeOperar, onIrDespacho }: { stock: Stoc
   const [kardexDe_, setKardexDe] = useState<StockItem | null>(null);
   const [retiroDe, setRetiroDe] = useState<StockItem | null>(null);
   const [importar, setImportar] = useState(false);
+  const [ajusteDe, setAjusteDe] = useState<StockItem | null>(null);
+  // Logística (y Almacén, SOPORTE): corrige cantidades y edita productos del almacén (Williams 2026-12-23)
+  const puedeCorregir = puedeEditarAlmacen(getSesion());
   // Agrupa el mismo producto en sedes que son el mismo lugar (SEDE_MAP) y escrito distinto: 15 + 7 = 22
   const [agrupar, setAgrupar] = useState(true);
   const mismaSede = (a: string, b: string) => (agrupar ? sedeNormalizada(a) === sedeNormalizada(b) : a === b);
@@ -233,6 +237,11 @@ export function StockAlmacen({ stock, puedeOperar, onIrDespacho }: { stock: Stoc
                     <Button size="sm" variant="secondary" onClick={() => setKardexDe(base)} title={partes.length > 1 ? `Kardex de ${base.sede} (registro con más stock)` : "Ver Kardex"}>
                       <History size={14} /> Kardex
                     </Button>
+                    {puedeCorregir && (
+                      <Button size="sm" variant="secondary" onClick={() => setAjusteDe(base)} title="Corregir la cantidad (conteo físico). Queda en el kardex como AJUSTE.">
+                        <Pencil size={14} /> Editar cantidad
+                      </Button>
+                    )}
                     {/* Secocha no fabrica ni tiene Orden de Despacho (Williams 2026-12-08): sin Retiro Producción ni Retiro Despacho */}
                     {puedeOperar && !enSucursal() && (
                       <>
@@ -258,6 +267,7 @@ export function StockAlmacen({ stock, puedeOperar, onIrDespacho }: { stock: Stoc
         )}
       />
 
+      {ajusteDe && <AjustarCantidadModal item={stock.find((x) => x.id === ajusteDe.id) ?? ajusteDe} onClose={() => setAjusteDe(null)} />}
       {kardexDe_ && <KardexModal item={stock.find((x) => x.id === kardexDe_.id) ?? kardexDe_} onClose={() => setKardexDe(null)} />}
       {retiroDe && <RetiroProduccionModal item={stock.find((x) => x.id === retiroDe.id) ?? retiroDe} onClose={() => setRetiroDe(null)} />}
       {importar && <ImportarSaldosModal onClose={() => setImportar(false)} onRespaldo={exportarExcel} />}
@@ -325,6 +335,55 @@ function KardexModal({ item, onClose }: { item: StockItem; onClose: () => void }
 }
 
 /** Retiro para producción: Vale de Producción Interno (VPI-000001), sin OD ni guía. */
+/** Corrección de cantidad (conteo físico): fija la cantidad real y deja el AJUSTE en el kardex con su motivo. */
+function AjustarCantidadModal({ item, onClose }: { item: StockItem; onClose: () => void }) {
+  const [nueva, setNueva] = useState(String(item.cantidad));
+  const [motivo, setMotivo] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const n = Number(nueva);
+  const valida = Number.isFinite(n) && n >= 0 && n !== item.cantidad && motivo.trim().length > 0;
+
+  const guardar = async () => {
+    setGuardando(true);
+    try {
+      ajustarCantidadStock(item.id, n, motivo);
+      toast(`${item.nombre}: cantidad ${num(item.cantidad)} → ${num(n)} ${item.unidad} (AJUSTE en el kardex)`);
+      onClose();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo corregir la cantidad.", "error");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={() => !guardando && onClose()} title={`Editar cantidad · ${item.nombre}`}>
+      <div className="space-y-4 text-sm">
+        <p className="text-plomo-600">Use esto para corregir el saldo por conteo físico o error de ingreso. No reemplaza ingresos, retiros ni despachos: cada cambio queda en el kardex como AJUSTE, con su motivo y su usuario.</p>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field label="Sede / unidad">
+            <Input value={`${item.sede} · ${item.unidad}`} readOnly className="bg-plomo-50" />
+          </Field>
+          <Field label={`Cantidad real * (saldo actual ${num(item.cantidad)})`}>
+            <Input type="number" min={0} step="any" value={nueva} onChange={(e) => setNueva(e.target.value)} />
+          </Field>
+          <Field label="Motivo del ajuste *">
+            <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: conteo físico 23/12" />
+          </Field>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-plomo-100 pt-4">
+          <Button variant="secondary" onClick={onClose} disabled={guardando}>
+            Cancelar
+          </Button>
+          <Button onClick={guardar} disabled={guardando || !valida}>
+            <Pencil size={16} /> {guardando ? "Guardando…" : "Guardar cantidad"}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function RetiroProduccionModal({ item, onClose }: { item: StockItem; onClose: () => void }) {
   const ops = useStore<OrdenProduccion[]>(KEYS.PRODUCCION, []);
   const equipos = useStore<EquipoTerminado[]>(KEYS.EQUIPOS, []);
