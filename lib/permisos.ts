@@ -196,6 +196,18 @@ const ROLES_DE_MODULO: Record<string, string[]> = {
 };
 
 /**
+ * ¿Puede corregir el stock de almacén (cantidades) y editar productos del almacén? (Williams 2026-12-23: a los usuarios
+ * con acceso a Logística). Logística (principal o adicional) y Almacén; creador siempre. Solo lectura o "Ninguno" en
+ * Logística (Soporte, Usuarios y accesos) lo bloquea.
+ */
+export function puedeEditarAlmacen(sesion: Sesion | null): boolean {
+  if (!sesion || sesion.soloLectura) return false;
+  if (sesion.rol === "creador") return true;
+  if (rolesDe(sesion).includes("almacen")) return true;
+  return puedeEditarModulo(sesion, "logistica");
+}
+
+/**
  * ¿Puede EDITAR en este módulo? (Williams 2026-12-10: la única restricción es la que Soporte da en Usuarios y accesos).
  * Edición explícita en un submódulo = sí. Solo lectura / Ninguno configurado y sin Edición = no. Sin configurar = el rol
  * principal o adicional del módulo. Soporte (creador/admin) siempre. Sin el espejo SQL no hay regla única.

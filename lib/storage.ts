@@ -11,7 +11,7 @@ import { TOPE_OPERACION_SOLES, errorOperacionObligatoria, normalizarOperacion, r
 import { useEffect, useMemo, useState } from "react";
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { esSoporte, getSesion, rolNegocio } from "./auth";
-import { rolesDe } from "./permisos";
+import { puedeEditarAlmacen, rolesDe } from "./permisos";
 import { createClient } from "./supabase/client";
 import { errorCaja, nombreCaja } from "./cajas";
 import type {
@@ -2979,6 +2979,27 @@ export function fijarStockMinimo(stockId: string, minimo: number): void {
   if (minimo > 0) s.minimo = r2(minimo);
   else delete s.minimo;
   escribir(KEYS.STOCK, stock);
+}
+
+/**
+ * Corrección de cantidad (conteo físico): Logística, Almacén o SOPORTE fijan la cantidad real de un producto en su sede.
+ * Queda en el kardex como AJUSTE con su motivo y el usuario. No borra la fila ni el historial.
+ */
+export function ajustarCantidadStock(stockId: string, nueva: number, motivo: string): void {
+  if (!puedeEditarAlmacen(getSesion())) throw new ErpError("Su usuario no puede corregir las cantidades del almacén.");
+  if (!(Number.isFinite(nueva) && nueva >= 0)) throw new ErpError("La cantidad debe ser 0 o más.");
+  const texto = motivo.trim();
+  if (!texto) throw new ErpError("Escriba el motivo del ajuste (ej.: conteo físico, error de ingreso).");
+  const stock = getStock();
+  const e = stock.find((x) => x.id === stockId);
+  if (!e) throw new ErpError("Producto no encontrado en el stock.");
+  const antes = e.cantidad;
+  const cantidad = r2(nueva);
+  if (cantidad === antes) throw new ErpError("La cantidad no cambió.");
+  e.cantidad = cantidad;
+  e.actualizado = new Date().toISOString();
+  escribir(KEYS.STOCK, stock);
+  anotarKardex([{ sede: e.sede, stock_id: e.id, producto: e.nombre, unidad: e.unidad, tipo_movimiento: "AJUSTE", documento: "AJUSTE DE CANTIDAD", motivo: texto, cantidad: r2(cantidad - antes), saldo: cantidad }]);
 }
 
 /** Suma cantidades al stock de la sede (mismo producto + unidad) y actualiza el último costo sin IGV. */
