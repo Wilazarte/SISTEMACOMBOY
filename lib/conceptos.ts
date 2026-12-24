@@ -1,16 +1,28 @@
-// Planilla › Bonos y viáticos: conceptos que SUMAN al sueldo del periodo y aparecen en la boleta.
+// Planilla › Bonos y viáticos (y gratificación): conceptos que SUMAN al sueldo del periodo y aparecen en la boleta.
 // Tabla public.planilla_conceptos (ver supabase/migrations/20270204_planilla_conceptos.sql).
 // Pendiente -> al pagar la planilla pasa a PAGADO con planilla_id. Nunca se borra: se anula.
 
-import { ErpError, r2 } from "./storage";
+import { ErpError, TIPOS_SUELDO, r2 } from "./storage";
 import { createClient } from "./supabase/client";
+import type { Trabajador } from "./types";
 
-export type TipoConcepto = "BONO" | "VIATICO" | "OTRO";
+export type TipoConcepto = "BONO" | "VIATICO" | "GRATIFICACION" | "OTRO";
 export const TIPOS_CONCEPTO: { value: TipoConcepto; label: string }[] = [
   { value: "BONO", label: "Bono" },
   { value: "VIATICO", label: "Viático" },
+  { value: "GRATIFICACION", label: "Gratificación (medio sueldo)" },
   { value: "OTRO", label: "Otro" },
 ];
+
+/**
+ * Gratificación = medio sueldo (julio y diciembre). Sueldo mensual: el MENSUAL tal cual;
+ * en los demás tipos, el diario (sueldo / divisor de su tipo) × 30 días. Se propone; Planilla puede cambiarlo.
+ */
+export function medioSueldoGratificacion(t: Pick<Trabajador, "sueldo" | "tipoSueldo">): number {
+  const sueldo = Number(t.sueldo) || 0;
+  const mensual = t.tipoSueldo === "MENSUAL" ? sueldo : (sueldo / (TIPOS_SUELDO[t.tipoSueldo]?.divisor ?? 1)) * 30;
+  return r2(mensual / 2);
+}
 export const etiquetaTipo = (t: string): string => TIPOS_CONCEPTO.find((x) => x.value === String(t).toUpperCase())?.label ?? String(t);
 
 export type EstadoConcepto = "PENDIENTE" | "PAGADO" | "ANULADO";

@@ -60,7 +60,7 @@ import { LiquidacionCelda } from "@/components/planilla/LiquidacionCelda";
 import { useHistorialPlanilla } from "@/components/planilla/useHistorialPlanilla";
 import { useAdelantosPendientes } from "@/components/planilla/useAdelantosPendientes";
 import { adelantosADescontar, pendientesDe, type Adelanto, type PendientesTrabajador } from "@/lib/adelantos";
-import { conceptosDe, etiquetaTipo, type Concepto } from "@/lib/conceptos";
+import { conceptosDe, etiquetaTipo, medioSueldoGratificacion, type Concepto } from "@/lib/conceptos";
 import { useConceptosPendientes } from "@/components/planilla/useConceptosPendientes";
 import { ConceptosTrabajador } from "@/components/planilla/ConceptosTrabajador";
 import { detalleDeCierres, trabajadoresPagadosPeriodo, type FilaCierre, type HistorialDetalle, type HistorialPlanilla as CabeceraHistorial } from "@/lib/historial";
@@ -1372,6 +1372,7 @@ export default function PlanillaTab() {
       {conceptoDe && (
         <ConceptosTrabajador
           trabajador={conceptoDe}
+          medioSueldo={medioSueldoGratificacion(conceptoDe)}
           periodo={normalizarPeriodo(periodo)}
           pendientes={conceptosDe(conceptoDe, normalizarPeriodo(periodo), conceptos.lista)}
           editable={puedeEditar && !pagado(conceptoDe)}
