@@ -15,6 +15,7 @@ type Form = { id?: string; tipo: TipoConcepto; concepto: string; monto: string; 
  */
 export function ConceptosTrabajador({
   trabajador,
+  medioSueldo,
   periodo,
   pendientes,
   editable,
@@ -22,6 +23,8 @@ export function ConceptosTrabajador({
   onCambio,
 }: {
   trabajador: { id: string; nombre: string; dni?: string; sede?: string };
+  /** Gratificación propuesta (medio sueldo) para este trabajador. */
+  medioSueldo: number;
   periodo: string;
   pendientes: Concepto[];
   editable: boolean;
@@ -55,6 +58,18 @@ export function ConceptosTrabajador({
       setF(nuevo());
       onCambio();
     }
+  };
+
+  /** Al elegir Gratificación se propone el medio sueldo y el concepto del mes (se puede cambiar). */
+  const cambiarTipo = (tipo: TipoConcepto) => {
+    if (tipo !== "GRATIFICACION" || f.id) return setF({ ...f, tipo });
+    const mes = periodo.toUpperCase().includes("DICIEMBRE") ? "Diciembre" : periodo.toUpperCase().includes("JULIO") ? "Julio" : "";
+    setF({
+      ...f,
+      tipo,
+      monto: f.monto || (medioSueldo > 0 ? String(medioSueldo) : ""),
+      concepto: f.concepto || (mes ? `Gratificación de ${mes}` : "Gratificación (medio sueldo)"),
+    });
   };
 
   const anular = async (c: Concepto) => {
@@ -109,7 +124,7 @@ export function ConceptosTrabajador({
             <p className="text-xs font-semibold uppercase tracking-wide text-plomo-500">{f.id ? "Editar concepto" : "Nuevo bono o viático"}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Tipo *">
-                <Select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as TipoConcepto })} options={TIPOS_CONCEPTO.map((t) => ({ value: t.value, label: t.label }))} />
+                <Select value={f.tipo} onChange={(e) => cambiarTipo(e.target.value as TipoConcepto)} options={TIPOS_CONCEPTO.map((t) => ({ value: t.value, label: t.label }))} />
               </Field>
               <Field label="Monto S/ *">
                 <Input type="number" min={0} step="0.01" value={f.monto} onChange={(e) => setF({ ...f, monto: e.target.value })} placeholder="0.00" autoFocus />
@@ -124,6 +139,9 @@ export function ConceptosTrabajador({
                 <Select value={f.sede} onChange={(e) => setF({ ...f, sede: e.target.value })} options={SEDES.map((s) => ({ value: s, label: s }))} />
               </Field>
             </div>
+            {f.tipo === "GRATIFICACION" && (
+              <p className="text-xs text-plomo-500">Medio sueldo propuesto: {soles(medioSueldo)} (sueldo mensual / 2). Puede cambiar el monto si corresponde.</p>
+            )}
             <div className="flex justify-end gap-2 border-t border-plomo-100 pt-4">
               {f.id && (
                 <Button variant="ghost" onClick={() => setF(nuevo())} disabled={guardando}>
