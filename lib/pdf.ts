@@ -1512,7 +1512,7 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
   const pintar = (doc: jsPDF, alto: number): number => {
     let y = 8;
     const linea = (txt: string, size = 8.5, bold = false, align: "center" | "left" = "center") => {
-      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFont("times", bold ? "bold" : "normal");
       doc.setFontSize(f(size));
       const l = doc.splitTextToSize(txt, util) as string[];
       doc.text(l, align === "center" ? cx : m, y, { align });
@@ -1526,7 +1526,7 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
       y += 3.5;
     };
     const fila = (k: string, v: string, fuerte = false) => {
-      doc.setFont("helvetica", fuerte ? "bold" : "normal");
+      doc.setFont("times", fuerte ? "bold" : "normal");
       doc.setFontSize(f(fuerte ? 10 : 8.5));
       doc.text(k, m, y);
       doc.text(v, ancho - m, y, { align: "right" });
