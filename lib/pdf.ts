@@ -1563,7 +1563,7 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
       dibujarQR(doc, t.qr, cx - qrLado / 2, y, qrLado);
       y += qrLado + 3;
     }
-    t.leyenda.forEach((x) => linea(x, 6.5));
+    t.leyenda.forEach((x) => linea(x, 7.5));
     if (t.despedida) linea(t.despedida, 8, true);
     // Pie negro ÁREA INFORMÁTICA (al final del ticket)
     y = Math.max(y + 2, alto - pieAlto);
@@ -1574,12 +1574,12 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
     doc.setTextColor(255, 255, 255);
     y += 5;
     linea("ÁREA INFORMÁTICA - COMBOY VID", 8, true);
-    linea(`${EMPRESA.nombreComercial} • RUC ${EMPRESA.ruc}`, 5.5);
-    linea(`${EMPRESA.email} • Tel: ${EMPRESA.telefono}`, 5.5);
+    linea(`${EMPRESA.nombreComercial} • RUC ${EMPRESA.ruc}`, 6.5);
+    linea(`${EMPRESA.email} • Tel: ${EMPRESA.telefono}`, 6.5);
     doc.setTextColor(226, 232, 240);
-    linea(`Documento generado: ${new Date().toLocaleString("es-PE")}`, 5);
+    linea(`Documento generado: ${new Date().toLocaleString("es-PE")}`, 6);
     doc.setTextColor(160, 160, 160);
-    linea("DOCUMENTO OFICIAL • NO MODIFICABLE • REGISTRO HISTORIAL", 5);
+    linea("DOCUMENTO OFICIAL • NO MODIFICABLE • REGISTRO HISTORIAL", 6);
     doc.setTextColor(0, 0, 0);
     return y;
   };
