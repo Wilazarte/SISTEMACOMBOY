@@ -49,6 +49,7 @@ import { EquiposTerminados } from "@/components/almacen/EquiposTerminados";
 import { StockAlmacen } from "@/components/almacen/StockAlmacen";
 import { estadoOD } from "@/lib/ventas";
 import { textoAviso } from "@/lib/listasProveedor";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 type Tab = "nuevo" | "lista" | "secocha" | "desdeAqp" | "ingresos" | "equipos" | "stock" | "despacho";
 
@@ -101,7 +102,7 @@ export default function AlmacenPage() {
 
       {observados > 0 && (
         <button onClick={() => setTab("lista")} className="flex w-full items-center gap-3 rounded-xl border border-orange-300 bg-orange-50 px-5 py-3 text-left text-sm text-orange-800">
-          <MessageSquareWarning size={18} /> Tiene {observados} requerimiento(s) OBSERVADO(s) por {secocha ? "ADM Secocha" : "Tesorería"}. Corríjalos y reenvíe.
+          <MessageSquareWarning size={18} /> Tiene {observados} requerimiento(s) OBSERVADO(s) por {secocha ? `ADM ${getSucursalActual().nombre}` : "Tesorería"}. Corríjalos y reenvíe.
         </button>
       )}
 
@@ -156,7 +157,7 @@ export default function AlmacenPage() {
 /** Áreas de la Planta Principal que emiten requerimientos (sin Oficina Lima, Williams 2026-11-22). */
 const AREAS_PLANTA = SEDES_REQ.filter((s) => !/secocha/i.test(s));
 /** Secocha: las mismas áreas que Arequipa, con Sucursal Secocha primero. */
-const AREAS_SECOCHA = ["Sucursal Secocha", ...AREAS_PLANTA];
+const areasSucursal = (): string[] => [`Sucursal ${getSucursalActual().nombre}`, ...AREAS_PLANTA];
 
 /** Productos que Stock mínimo dejó para el REQ (se usan una sola vez). */
 function prefillReq(): { itemsIniciales?: ItemReq[]; motivoInicial?: string } {
@@ -179,21 +180,21 @@ function NuevoReq({ rol, onCreado, onCancelar }: { rol: Rol; onCreado: () => voi
   if (enSucursal())
     return (
       <RequerimientoForm
-        sedeOrigen="Sucursal Secocha"
-        areas={AREAS_SECOCHA}
-        sedeInicial="Sucursal Secocha"
+        sedeOrigen={`Sucursal ${getSucursalActual().nombre}`}
+        areas={areasSucursal()}
+        sedeInicial={`Sucursal ${getSucursalActual().nombre}`}
         destino={DESTINO_ADM_SECOCHA}
         numeroProbable="REQ-SEC-…"
-        modulo="Secocha · Almacén · Requerimiento"
+        modulo={`${getSucursalActual().nombre} · Almacén · Requerimiento`}
         textoEnviar={`Emitir y notificar a ${DESTINO_ADM_SECOCHA}`}
         mensajeOk={`Requerimiento enviado a ${DESTINO_ADM_SECOCHA}`}
         conTipo
         destinos={[
           {
             value: DESTINO_ADM_SECOCHA,
-            label: "ADM Secocha (compra / servicio)",
-            textoEnviar: "Emitir y notificar a ADM Secocha",
-            mensajeOk: "Requerimiento enviado a ADM Secocha",
+            label: `ADM ${getSucursalActual().nombre} (compra / servicio)`,
+            textoEnviar: `Emitir y notificar a ADM ${getSucursalActual().nombre}`,
+            mensajeOk: `Requerimiento enviado a ADM ${getSucursalActual().nombre}`,
             hint: "ADM Secocha lo cotiza y compra (Orden de Compra) o lo atiende con una Orden de Servicio.",
           },
           {
@@ -230,9 +231,9 @@ function NuevoReq({ rol, onCreado, onCancelar }: { rol: Rol; onCreado: () => voi
         },
         {
           value: DESTINO_ALMACEN_SEC,
-          label: "Sucursal Secocha (Almacén de Secocha)",
-          textoEnviar: "Emitir y notificar al Almacén de Secocha",
-          mensajeOk: "Requerimiento enviado al Almacén de Secocha",
+          label: `Sucursal ${getSucursalActual().nombre} (Almacén de ${getSucursalActual().nombre})`,
+          textoEnviar: `Emitir y notificar al Almacén de ${getSucursalActual().nombre}`,
+          mensajeOk: `Requerimiento enviado al Almacén de ${getSucursalActual().nombre}`,
           soloBienes: true,
           hint: "El Almacén de Secocha lo recibe y lo atiende con su stock. Secocha no ve otros datos de Arequipa.",
         },

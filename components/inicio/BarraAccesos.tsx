@@ -43,6 +43,7 @@ import { enSucursal } from "@/lib/storage";
 import { irA } from "@/lib/navegacion";
 import { useNotifFlujo } from "@/lib/notificacionesFlujo";
 import { iconoAccion } from "@/lib/iconosFunciones";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 // Barra de accesos rápidos (pedido de Williams 2026-11-16, estilo de su imagen de referencia): píldora vertical azul
 // marino fija a la DERECHA (la izquierda es del chat rojo), íconos de línea blancos, el activo en un círculo claro con
@@ -137,7 +138,7 @@ function seccionesSecocha(sesion: Sesion): Seccion[] {
     // Logística y Almacén (2026-12-07): las funciones de Almacén ya están dentro de Logística, sin sección aparte
     { id: "logistica", label: "Logística y Almacén", icono: Truck, modulo: "logistica", grupos: de("logistica") },
     // En Secocha la Tesorería se llama ADM Secocha (Williams 2026-11-22)
-    { id: "tesoreria", label: "ADM Secocha", icono: Landmark, modulo: "finanzas", grupos: finanzas.filter(([g]) => g !== "Planilla y personal") },
+    { id: "tesoreria", label: `ADM ${getSucursalActual().nombre}`, icono: Landmark, modulo: "finanzas", grupos: finanzas.filter(([g]) => g !== "Planilla y personal") },
     { id: "planilla", label: "Planilla", icono: Users, modulo: "finanzas", grupos: finanzas.filter(([g]) => g === "Planilla y personal") },
   ];
   const secciones = lista.filter((x) => x.grupos.length > 0);
