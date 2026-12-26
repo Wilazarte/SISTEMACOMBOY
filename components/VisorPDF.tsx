@@ -12,6 +12,7 @@ import { FirmaPad } from "@/components/FirmaPad";
 import { getSesion } from "@/lib/auth";
 import { guardarArchivo } from "@/lib/guardarArchivo";
 import { EV_PDF, descargarBytes, marcarHostVisor, type PdfVista, type ZonaFirma } from "@/lib/visorPdf";
+import { anchoTicketPx, binarizar, imprimirTicketNitido } from "@/lib/ticketNitido";
 
 /** Firma estampada: centro de la línea (mm) como las de lib/pdf.ts › firmas(). */
 interface Firma {
@@ -81,11 +82,17 @@ async function renderizar(bytes: Uint8Array): Promise<Pagina[]> {
     const base = p.getViewport({ scale: 1 });
     // Ticket (≤100 mm): más resolución, para que la impresora térmica no lo salga borroso
     const esTicket = base.width / MM <= 100;
-    const vp = p.getViewport({ scale: esTicket ? 4 : 2 });
+    const vp = p.getViewport({ scale: esTicket ? anchoTicketPx(base.width / MM) / base.width : 2 });
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(vp.width);
     canvas.height = Math.ceil(vp.height);
-    await p.render({ canvasContext: canvas.getContext("2d")!, viewport: vp }).promise;
+    const ctx = canvas.getContext("2d")!;
+    if (esTicket) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    await p.render({ canvasContext: ctx, viewport: vp }).promise;
+    if (esTicket) binarizar(canvas);
     paginas.push({ url: canvas.toDataURL("image/png"), w: base.width / MM, h: base.height / MM });
   }
   void doc.destroy();
@@ -211,6 +218,7 @@ export function VisorPDF() {
   const imprimir = () => {
     if (!bytes) return;
     if (esMovil() || esAppEscritorio()) return imprimirImagenes(paginas);
+    if ((paginas[0]?.w ?? 999) <= 100) return void imprimirTicketNitido(bytes, vista.nombre).catch(() => imprimirImagenes(paginas));
     try {
       iframe.current?.remove();
       const f = document.createElement("iframe");

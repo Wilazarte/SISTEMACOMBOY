@@ -8,6 +8,7 @@
 
 import type { jsPDF } from "jspdf";
 import { descargaDirecta } from "./guardarArchivo";
+import { imprimirTicketNitido } from "./ticketNitido";
 
 /** Línea de firma de un PDF (mm, desde la esquina superior izquierda). x = centro de la línea. */
 export interface ZonaFirma {
@@ -84,6 +85,11 @@ export function imprimirPDF(doc: jsPDF, nombre: string): void {
   const app = "__TAURI_INTERNALS__" in window || "__TAURI__" in window || "comboyEscritorio" in window;
   if (movil || app || !hayVisor()) {
     mostrarPDF(doc, nombre);
+    return;
+  }
+  // Ticket (≤100 mm): imagen en blanco y negro al ancho de la ticketera, para que no salga borroso
+  if (doc.internal.pageSize.getWidth() <= 100) {
+    void imprimirTicketNitido(new Uint8Array(doc.output("arraybuffer")), limpiarNombre(nombre)).catch(() => mostrarPDF(doc, nombre));
     return;
   }
   const n = limpiarNombre(nombre);
