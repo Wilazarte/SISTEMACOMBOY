@@ -1505,13 +1505,13 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
   const m = chico ? 3 : 4;
   const util = ancho - 2 * m;
   const cx = ancho / 2;
-  const f = (n: number) => (chico ? n - 0.8 : n); // tipografía un poco menor en 58 mm
+  const f = (n: number) => (chico ? n - 0.5 : n); // tipografía un poco menor en 58 mm
   const qrLado = chico ? 24 : 28;
   const pieAlto = 22;
 
   const pintar = (doc: jsPDF, alto: number): number => {
     let y = 8;
-    const linea = (txt: string, size = 7.5, bold = false, align: "center" | "left" = "center") => {
+    const linea = (txt: string, size = 8.5, bold = false, align: "center" | "left" = "center") => {
       doc.setFont("helvetica", bold ? "bold" : "normal");
       doc.setFontSize(f(size));
       const l = doc.splitTextToSize(txt, util) as string[];
@@ -1527,7 +1527,7 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
     };
     const fila = (k: string, v: string, fuerte = false) => {
       doc.setFont("helvetica", fuerte ? "bold" : "normal");
-      doc.setFontSize(f(fuerte ? 9 : 7.5));
+      doc.setFontSize(f(fuerte ? 10 : 8.5));
       doc.text(k, m, y);
       doc.text(v, ancho - m, y, { align: "right" });
       y += fuerte ? 5 : 4;
@@ -1541,13 +1541,13 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
     linea(EMPRESA.telefono);
     y += 1;
     sep();
-    linea(t.titulo, 8.5, true);
-    linea(t.numero, 10, true);
+    linea(t.titulo, 9.5, true);
+    linea(t.numero, 11, true);
     sep();
-    t.cabecera.forEach((x) => linea(x, 7.5, false, "left"));
+    t.cabecera.forEach((x) => linea(x, 8.5, false, "left"));
     sep();
     t.lineas.forEach((l) => {
-      linea(l.texto, 7.5, false, "left");
+      linea(l.texto, 8.5, false, "left");
       if (l.derecha) fila(`   ${l.izquierda ?? ""}`, l.derecha);
     });
     if (t.totales.length) {
@@ -1556,31 +1556,27 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
     }
     if (t.pie.length) {
       sep();
-      t.pie.forEach((x) => linea(x, 7, false, "left"));
+      t.pie.forEach((x) => linea(x, 8, false, "left"));
     }
     sep();
     if (t.qr) {
       dibujarQR(doc, t.qr, cx - qrLado / 2, y, qrLado);
       y += qrLado + 3;
     }
-    t.leyenda.forEach((x) => linea(x, 7.5));
+    t.leyenda.forEach((x) => linea(x, 8));
     if (t.despedida) linea(t.despedida, 8, true);
-    // Pie negro ÁREA INFORMÁTICA (al final del ticket)
+    // Pie del ticket en negro sobre blanco (sin fondo negro, para que imprima nítido)
     y = Math.max(y + 2, alto - pieAlto);
-    doc.setFillColor(...ROJO);
-    doc.rect(0, y, ancho, 3 * PT, "F");
-    doc.setFillColor(...NEGRO);
-    doc.rect(0, y + 3 * PT, ancho, Math.max(pieAlto, alto - y), "F");
-    doc.setTextColor(255, 255, 255);
-    y += 5;
-    linea("ÁREA INFORMÁTICA - COMBOY VID", 8, true);
-    linea(`${EMPRESA.nombreComercial} • RUC ${EMPRESA.ruc}`, 6.5);
-    linea(`${EMPRESA.email} • Tel: ${EMPRESA.telefono}`, 6.5);
-    doc.setTextColor(226, 232, 240);
-    linea(`Documento generado: ${new Date().toLocaleString("es-PE")}`, 6);
-    doc.setTextColor(160, 160, 160);
-    linea("DOCUMENTO OFICIAL • NO MODIFICABLE • REGISTRO HISTORIAL", 6);
+    doc.setDrawColor(0);
+    doc.setLineWidth(0.4);
+    doc.line(m, y, ancho - m, y);
+    y += 4;
     doc.setTextColor(0, 0, 0);
+    linea("ÁREA INFORMÁTICA - COMBOY VID", 8.5, true);
+    linea(`${EMPRESA.nombreComercial} • RUC ${EMPRESA.ruc}`, 7);
+    linea(`${EMPRESA.email} • Tel: ${EMPRESA.telefono}`, 7);
+    linea(`Documento generado: ${new Date().toLocaleString("es-PE")}`, 6.5);
+    linea("DOCUMENTO OFICIAL • NO MODIFICABLE • REGISTRO HISTORIAL", 6.5, true);
     return y;
   };
 
