@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "./supabase/client";
 import { fijarVistaSede } from "./storage";
+import { fijarSucursalActual } from "./sucursalActual";
 
 export interface Sede {
   id: string;
@@ -67,6 +68,9 @@ export async function cargarSedes(vista?: "sucursal" | "central"): Promise<void>
   // Usuario de sede: la suya. ERP central (Taller, Tesorería): Secocha, la única sucursal
   const actualId = asignada?.sedeId ?? sedeSucursal(sedes)?.id ?? "";
   estado = { listo: true, error: "", sedes, asignada, actualId };
+  // Sucursal en pantalla: código y nombre de la sede (series y textos de documentos)
+  const enPantalla = sedes.find((x) => x.id === actualId);
+  if (enPantalla && !enPantalla.es_central) fijarSucursalActual({ codigo: enPantalla.codigo, nombre: enPantalla.nombre });
   // ERP: un usuario de Secocha (o SOPORTE que eligió Secocha) trabaja el ERP completo en modo Secocha
   const erpEnSucursal = vista === "central" && !!actualId && (!!asignada || (sedeElegida() === "sucursal" && !!sedeSucursal(sedes)));
   if ((vista === "sucursal" || erpEnSucursal) && actualId) fijarVistaSede({ modo: "sucursal", propia: actualId });
@@ -108,7 +112,10 @@ export function olvidarSedes(): void {
 
 /** La sucursal (Secocha): tipo SUCURSAL o, sin la columna tipo, la sede que no es central. Nunca Arequipa. */
 export const sedeSucursal = (sedes: Sede[]): Sede | undefined =>
-  sedes.find((s) => s.tipo?.toUpperCase() === "SUCURSAL") ?? sedes.find((s) => !s.es_central && s.tipo?.toUpperCase() !== "PLANTA_PRINCIPAL");
+  // Secocha primero: con varias sucursales (Abancay, código ABA) el ERP central en modo sucursal sigue en Secocha
+  sedes.find((s) => s.codigo?.toUpperCase() === "SEC" && !s.es_central) ??
+  sedes.find((s) => s.tipo?.toUpperCase() === "SUCURSAL") ??
+  sedes.find((s) => !s.es_central && s.tipo?.toUpperCase() !== "PLANTA_PRINCIPAL");
 
 /** Usuario asignado a una sede (usuarios_sedes): jefe de Secocha o usuario de un submódulo de Secocha. */
 export const esUsuarioDeSede = (): boolean => !!estado.asignada;

@@ -148,7 +148,7 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
                 <Image src="/logo-login.png" alt="COMBOY VID" width={900} height={334} priority className="h-16 w-auto max-w-full object-contain md:h-[84px]" />
               </div>
               <h1 className="mt-3 text-center text-[26px] font-extrabold leading-tight tracking-tight md:text-[30px]">Iniciar sesión</h1>
-              <p className="mt-1 text-center text-sm text-[#4b5b78]">{esSecocha ? "Sucursal Secocha" : "Con su correo y contraseña personal"}</p>
+              <p className="mt-1 text-center text-sm text-[#4b5b78]">{esSecocha ? "Sucursal" : "Con su correo y contraseña personal"}</p>
 
               <ul className="mt-6 hidden space-y-2.5 md:block">
                 <Paso icon={ShieldCheck} titulo="Una cuenta por persona" texto="Soporte crea su usuario con su correo y le asigna su módulo." />

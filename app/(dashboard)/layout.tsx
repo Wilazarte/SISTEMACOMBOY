@@ -302,7 +302,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     !esInicio && moduloNav
       ? [
           { label: "INICIO", href: RUTA_INICIO[moduloNav] },
-          { label: modoSecocha && moduloNav === "finanzas" ? "ADM SECOCHA" : TITULO_INICIO[moduloNav], href: RUTA_INICIO[moduloNav] },
+          { label: modoSecocha && moduloNav === "finanzas" ? `ADM ${(getSedeActual()?.nombre ?? "SECOCHA").toUpperCase()}` : TITULO_INICIO[moduloNav], href: RUTA_INICIO[moduloNav] },
           { label: pantalla },
         ]
       : null;
@@ -310,7 +310,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <ModuloLayout
       // Secocha: la Tesorería / Finanzas de la sede se llama ADM Secocha (Williams 2026-11-22)
-      moduleName={modoSecocha ? (["TESORERIA", "FINANZAS"].includes(nombreModulo) ? "ADM SECOCHA" : `${nombreModulo} · SECOCHA`) : nombreModulo}
+      moduleName={modoSecocha ? (["TESORERIA", "FINANZAS"].includes(nombreModulo) ? `ADM ${(getSedeActual()?.nombre ?? "SECOCHA").toUpperCase()}` : `${nombreModulo} · ${(getSedeActual()?.nombre ?? "SECOCHA").toUpperCase()}`) : nombreModulo}
       sinMapa={esInicio}
       // Barra azul de accesos rápidos a la derecha: deja su espacio en PC
       mainClassName={moduloNav ? "lg:pr-24" : ""}
@@ -333,13 +333,13 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               aria-label={modoSecocha ? "Cambiar a sede Arequipa" : "Cambiar a sede Secocha"}
             >
               <ArrowLeftRight size={14} />
-              <span className="hidden sm:inline">{modoSecocha ? "Sede Secocha" : "Sede Arequipa"}</span>
+              <span className="hidden sm:inline">{modoSecocha ? `Sede ${getSedeActual()?.nombre ?? "Secocha"}` : "Sede Arequipa"}</span>
             </button>
           ) : (
             modoSecocha && (
               <span className="flex h-9 items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-2.5 text-[12px] font-semibold text-amber-200">
                 <MapPin size={14} />
-                <span className="hidden sm:inline">Sede Secocha</span>
+                <span className="hidden sm:inline">Sede {getSedeActual()?.nombre ?? "Secocha"}</span>
               </span>
             )
           )}
