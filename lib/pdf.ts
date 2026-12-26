@@ -70,11 +70,12 @@ export async function cargarLogo(): Promise<void> {
 void cargarLogo();
 
 /** Logo con object-fit: contain dentro de la caja (x, y, w, h). */
-function dibujarLogo(doc: jsPDF, x: number, y: number, w: number, h: number): void {
+function dibujarLogo(doc: jsPDF, x: number, y: number, w: number, h: number, centrado = false): void {
   const src = logo ?? (EMPRESA.logoDataUrl ? { data: EMPRESA.logoDataUrl, w: 4, h: 1 } : null);
   if (src) {
     const k = Math.min(w / src.w, h / src.h);
-    doc.addImage(src.data, "PNG", x, y + (h - src.h * k) / 2, src.w * k, src.h * k, "logo-comboy", "FAST");
+    const lx = centrado ? x + (w - src.w * k) / 2 : x;
+    doc.addImage(src.data, "PNG", lx, y + (h - src.h * k) / 2, src.w * k, src.h * k, "logo-comboy", "FAST");
     return;
   }
   doc.setFont("helvetica", "bold");
@@ -1532,7 +1533,7 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
       doc.text(v, ancho - m, y, { align: "right" });
       y += fuerte ? 5 : 4;
     };
-    dibujarLogo(doc, chico ? 6 : 8, 4, ancho - (chico ? 12 : 16), chico ? 13 : 16);
+    dibujarLogo(doc, chico ? 6 : 8, 4, ancho - (chico ? 12 : 16), chico ? 13 : 16, true);
     doc.setTextColor(0, 0, 0);
     y = chico ? 21 : 24;
     linea(EMPRESA.razonSocial, 8, true);
