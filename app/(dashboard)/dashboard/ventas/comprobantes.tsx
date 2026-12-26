@@ -30,7 +30,7 @@ import { CUENTAS_COBRO, DatosDespachoForm, medioCobro, LineasEditor, SelectorCli
 import { enviarSunat, sunatValido, useSunat } from "@/lib/sunat";
 import { AccionesSunat, EstadoSunatChip, ModalBaja, ModalNota } from "./sunat";
 import { ArchivosSunat } from "./archivosSunat";
-import { BotonesPdf } from "./botonesPdf";
+import { BotonesPdf } from "@/components/ventas/BotonesPdf";
 import { getSucursalActual } from "@/lib/sucursalActual";
 
 type Filtro = "TODOS" | TipoComprobanteVenta;

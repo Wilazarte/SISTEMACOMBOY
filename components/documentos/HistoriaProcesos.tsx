@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Clock3, Eye, FileText, Paperclip, Plus, Printer, RefreshCw, Route, Search } from "lucide-react";
 import { abrirDoc } from "@/components/doc-viewer";
 import { toast } from "@/components/ui";
+import { BotonesPdf } from "@/components/ventas/BotonesPdf";
 import { abrirArchivo, soles } from "@/lib/storage";
 import { quienHizo } from "@/lib/quien";
 import {
@@ -448,7 +449,14 @@ function Nodo({ d }: { d: DocHistoria }) {
                 <Eye size={12} /> Ver
               </button>
             )}
-            {d.pdf && (
+            {d.pdf && d.imprimir && (
+              <BotonesPdf
+                numero={d.codigo}
+                ver={(t) => void d.pdf!(t).catch((e) => toast((e as Error).message, "error"))}
+                imprimir={(t) => void d.imprimir!(t).catch((e) => toast((e as Error).message, "error"))}
+              />
+            )}
+            {d.pdf && !d.imprimir && (
               <button
                 onClick={() => void d.pdf!().catch((e) => toast((e as Error).message, "error"))}
                 className="inline-flex items-center gap-1 rounded-md border border-tema-texto/20 px-2 py-0.5 text-[11px] font-semibold text-tema-texto hover:bg-tema-borde/40"

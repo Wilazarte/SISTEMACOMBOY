@@ -24,7 +24,7 @@ import {
 import { KEYS, previewNumero, puede, useRol, useStore } from "@/lib/storage";
 import type { ComprobanteVenta, GuiaRemision } from "@/lib/types";
 import { ArchivosSunat } from "./archivosSunat";
-import { BotonesPdf } from "./botonesPdf";
+import { BotonesPdf } from "@/components/ventas/BotonesPdf";
 import { SelectorCliente, useVentas } from "./comun";
 import { textoEquipo } from "@/lib/equipoDoc";
 

@@ -27,6 +27,7 @@ import { getOrdenesProduccion, type OrdenProduccion } from "./produccion";
 import { consumosDeChasis } from "./inventario";
 import { codigoDesdeNumero } from "./utils/codigos";
 import type { DocRef } from "@/components/doc-viewer";
+import type { TamanoPdf } from "./pdf";
 import { responsableDe } from "./quien";
 import type { Compra, ComprobanteVenta, ConstanciaNoAdeudo, CotizacionVenta, Cotizacion, EventoHistorial, Factura, NotaPedido, OrdenCompra, OrdenDespacho, OrdenMantenimiento, OrdenServicio, Requerimiento } from "./types";
 
@@ -74,7 +75,8 @@ export interface DocHistoria {
   hecho: boolean; // false = etapa aún pendiente
   critico?: boolean; // anulado / observado / rechazado
   ver?: DocRef; // visor de documentos del ERP
-  pdf?: () => Promise<void>; // PDF del documento (vista previa del ERP)
+  pdf?: (tam?: TamanoPdf) => Promise<void>; // PDF del documento (vista previa del ERP), A4 o ticket
+  imprimir?: (tam: TamanoPdf) => Promise<void>; // imprimir directo en A4 o ticket
   adjuntos: AdjuntoHistoria[];
   bitacora: EventoHistorial[];
 }
@@ -100,10 +102,16 @@ const ultimo = (h?: EventoHistorial[]) => (h?.length ? h[h.length - 1] : undefin
 const quien = (h?: EventoHistorial[]) => responsableDe(h?.[0]);
 const conAccion = (h: EventoHistorial[] | undefined, re: RegExp) => h?.find((e) => re.test(`${e.accion} ${e.detalle ?? ""}`));
 const pdfDe =
-  <T>(fn: (m: typeof import("./pdf")) => (x: T) => void, x: T) =>
-  async () => {
+  <T>(fn: (m: typeof import("./pdf")) => (x: T, tam?: TamanoPdf) => void, x: T) =>
+  async (tam?: TamanoPdf) => {
     const m = await import("./pdf");
-    fn(m)(x);
+    fn(m)(x, tam);
+  };
+const imprimirDe =
+  <T>(fn: (m: typeof import("./pdf")) => (x: T, tam: TamanoPdf) => void, x: T) =>
+  async (tam: TamanoPdf) => {
+    const m = await import("./pdf");
+    fn(m)(x, tam);
   };
 
 function cerrar(
@@ -205,7 +213,7 @@ function docFactura(f: Factura, etapa = "Comprobante"): DocHistoria {
     monto: f.total,
     hecho: true,
     ver: { tipo: "FACTURA", id: f.id },
-    pdf: dj || f.djNumero ? pdfDe((m) => m.pdfDeclaracionJurada, f) : pdfDe((m) => m.pdfFactura, f),
+    pdf: dj || f.djNumero ? pdfDe((m) => m.pdfDeclaracionJurada, f) : pdfDe((m) => (x: Factura) => m.pdfFactura(x), f),
     adjuntos: adjuntosFactura(f),
     bitacora: f.historial ?? [],
   };
@@ -704,6 +712,7 @@ function docComprobante(c: ComprobanteVenta): DocHistoria {
     hecho: c.estado === "EMITIDO",
     critico: c.estado === "ANULADO" || c.estadoSunat === "RECHAZADO",
     pdf: pdfDe((m) => m.pdfComprobanteVenta, c),
+    imprimir: imprimirDe((m) => m.imprimirComprobanteVenta, c),
     adjuntos: [],
     bitacora: c.historial ?? [],
   };
@@ -805,6 +814,7 @@ function historiaNP(np: NotaPedido): HistoriaProceso {
     hecho: true,
     critico: np.estado === "ANULADA",
     pdf: pdfDe((m) => m.pdfNotaPedido, np),
+    imprimir: imprimirDe((m) => m.imprimirNotaPedido, np),
     adjuntos: [],
     bitacora: np.historial ?? [],
   });
@@ -992,6 +1002,7 @@ function historiaOP(op: OrdenProduccion, equipos: EquipoTerminado[]): HistoriaPr
           monto: np.total,
           hecho: true,
           pdf: pdfDe((m) => m.pdfNotaPedido, np),
+          imprimir: imprimirDe((m) => m.imprimirNotaPedido, np),
           adjuntos: [],
           bitacora: np.historial ?? [],
         });
