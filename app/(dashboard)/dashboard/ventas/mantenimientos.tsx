@@ -27,6 +27,7 @@ import {
 } from "@/lib/mantenimientos";
 import type { Cliente, NotaPedido, OrdenMantenimiento } from "@/lib/types";
 import { FormCliente, LineasEditor, SelectorCliente, useCargaCondiciones, useVentas } from "./comun";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 const ESTADOS = ["ABIERTA", "TERMINADA", "CERRADA", "ANULADA"] as const;
 
@@ -111,7 +112,7 @@ export function Mantenimientos({ onFacturar }: { onFacturar: (npId: string) => v
   return (
     <Card>
       <CardHeader
-        title="Mantenimientos de Secocha"
+        title={`Mantenimientos de ${getSucursalActual().nombre}`}
         subtitle="Orden de mantenimiento, reparación o garantía de fábrica, en taller o en labor minera. El cobro pasa a Cuentas por cobrar y a la factura o boleta electrónica."
         action={
           habilitado && (

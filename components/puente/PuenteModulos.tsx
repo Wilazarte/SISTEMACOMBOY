@@ -23,6 +23,7 @@ import {
   type ModuloPuente,
   type NuevoEnvio,
 } from "@/lib/puente";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 // Puente entre módulos (Williams, 2026-12-07): bandeja única de solicitudes, órdenes y avisos entre Comercial,
 // Logística y Almacén, Producción y Finanzas, con los límites de lib/puente.ts (la base los vuelve a validar).
@@ -198,7 +199,7 @@ export function PuenteModulos() {
               {esSoporte ? (
                 <Select value={origen} onChange={(e) => setOrigen(e.target.value as ModuloPuente)} options={MODULOS_ORIGEN.map((m) => ({ value: m, label: NOMBRE_MODULO_PUENTE[m] }))} />
               ) : (
-                <Input value={miOrigen ? `${NOMBRE_MODULO_PUENTE[miOrigen]}${enSede ? " · Secocha" : ""}` : "Sin módulo asignado"} disabled />
+                <Input value={miOrigen ? `${NOMBRE_MODULO_PUENTE[miOrigen]}${enSede ? ` · ${getSucursalActual().nombre}` : ""}` : "Sin módulo asignado"} disabled />
               )}
             </Field>
             <Field label="Para">

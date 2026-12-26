@@ -9,6 +9,7 @@ import { homeAsignado } from "@/lib/permisosPlanta";
 import { olvidarSedes } from "@/lib/sedes";
 import { validarEntradaSecocha } from "@/lib/loginSecocha";
 import { guardarCredencial, leerCredencial, moduloRecordado, olvidarCredencial, recordarDisponible } from "@/lib/recordarCredenciales";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 /**
  * Inicio de sesión (Williams, 2026-12-07): ya no se elige módulo. Cada persona entra con su CORREO y su
@@ -113,7 +114,7 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
       const v = await validarEntradaSecocha(s);
       if (!v.destino) {
         olvidarSedes();
-        return negar(v.error ?? "Este usuario no tiene acceso a Secocha.");
+        return negar(v.error ?? "Este usuario no tiene acceso a esta sucursal.");
       }
       await recordarAhora();
       router.replace(v.destino);

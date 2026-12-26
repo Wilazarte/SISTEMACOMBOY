@@ -31,6 +31,7 @@ import { enviarSunat, sunatValido, useSunat } from "@/lib/sunat";
 import { AccionesSunat, EstadoSunatChip, ModalBaja, ModalNota } from "./sunat";
 import { ArchivosSunat } from "./archivosSunat";
 import { BotonesPdf } from "./botonesPdf";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 type Filtro = "TODOS" | TipoComprobanteVenta;
 
@@ -184,7 +185,7 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
             emitido = c;
             if (enSucursal()) guardarPrefillGuia(guiaDesdeComprobante(c)); // Secocha: la guía sale del comprobante
           },
-          enSucursal() ? "Comprobante emitido en Secocha: ahora emita la guía de remisión" : "Comprobante emitido: asiento contable y orden de despacho generados"
+          enSucursal() ? `Comprobante emitido en ${getSucursalActual().nombre}: ahora emita la guía de remisión` : "Comprobante emitido: asiento contable y orden de despacho generados"
         )
       : secocha && cotsSel.length
         ? (toast("Las cotizaciones se juntan al emitir: emita el comprobante o quite las cotizaciones para guardar el borrador.", "error"), false)
