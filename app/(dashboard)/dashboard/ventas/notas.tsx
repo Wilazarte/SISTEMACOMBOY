@@ -17,6 +17,7 @@ import type { Cliente, CondicionPago, CostosNP, CotizacionVenta, DatosDespacho, 
 import { AvisoCondiciones, CUENTAS_COBRO, DatosDespachoForm, FormCliente, LineasEditor, SelectorCliente, TotalesVenta, useCargaCondiciones, useVentas, medioCobro } from "./comun";
 import { FormCondicion, condVacia } from "./maestros";
 import { ModalComprobanteExterno } from "./cobrar";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 const npVacia = (): DatosNP => ({
   fecha: hoy(),
@@ -628,7 +629,7 @@ function ListaCotizacionesSec({
   };
   return (
     <Card>
-      <CardHeader title="Cotizaciones de Secocha" subtitle="Una cotización pasa a nota de pedido o se factura. Una nota de pedido nunca vuelve a cotización." />
+      <CardHeader title={`Cotizaciones de ${getSucursalActual().nombre}`} subtitle="Una cotización pasa a nota de pedido o se factura. Una nota de pedido nunca vuelve a cotización." />
       {cotizaciones.length === 0 ? (
         <p className="p-4 text-sm text-plomo-500">Sin cotizaciones registradas.</p>
       ) : (

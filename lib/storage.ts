@@ -1,6 +1,7 @@
 "use client";
 
 import { PIN_ERP } from "./pin";
+import { getSucursalActual, sufijoSerieSucursal } from "./sucursalActual";
 import { TOPE_OPERACION_SOLES, errorOperacionObligatoria, normalizarOperacion, requiereOperacion } from "./operacion";
 
 // =====================================================================
@@ -472,8 +473,9 @@ export function serieSede<S extends string>(serie: S): S {
   if (!enSucursal()) return serie;
   const m = serie.match(/^([A-Z]{1,2})(\d)(\d)(\d)$|^([A-Z]{2})(\d{2})$/);
   if (!m) return serie;
-  if (m[1]) return `${m[1]}${m[2]}${m[3]}5` as S; // F006 -> F005, B006 -> B005, T006 -> T005
-  return `${m[5]}05` as S; // FC06 -> FC05, BD06 -> BD05
+  const suf = sufijoSerieSucursal();
+  if (m[1]) return `${m[1]}${m[2]}${m[3]}${suf}` as S; // F006 -> F005 (Secocha) / F008 (Abancay), T006 -> T005
+  return `${m[5]}${suf}` as S; // FC06 -> FC05, BD06 -> BD05
 }
 
 /** Número formateado de la sucursal: NP-0001 -> NP-SEC-0001, F006-0001 -> F005-0001, REQ-ALM-001 -> REQ-SEC-001. */
@@ -481,7 +483,7 @@ function marcarSede(texto: string): string {
   if (!enSucursal()) return texto;
   const f = texto.match(/^([A-Z]{1,2}\d{3}|[A-Z]{2}\d{2})-(.*)$/);
   if (f) return `${serieSede(f[1])}-${f[2]}`;
-  return texto.replace(/^([A-Z]+)-(?:ALM-)?/, "$1-SEC-");
+  return texto.replace(/^([A-Z]+)-(?:ALM-)?/, `$1-${getSucursalActual().codigo.toUpperCase()}-`);
 }
 
 /** Fila de public.condiciones_pago <-> CondicionPago. */

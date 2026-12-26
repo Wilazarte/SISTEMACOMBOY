@@ -79,7 +79,7 @@ export interface DocumentoGD {
   hash_sha256: string;
   es_confidencial: boolean;
   referencia_externa: string | null;
-  sede: "AREQUIPA" | "SECOCHA";
+  sede: "AREQUIPA" | "SECOCHA" | "ABANCAY";
   archivo_nombre: string | null;
   archivo_tipo: string | null;
   archivo_bytes: number | null;

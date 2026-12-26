@@ -10,6 +10,7 @@ import { enSucursal } from "@/lib/storage";
 import { usePresencia } from "@/lib/presencia";
 import { guardarArchivo } from "@/lib/guardarArchivo";
 import { useNotifFlujo, abrirAviso, abiertoPor, type NotifFlujo } from "@/lib/notificacionesFlujo";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 /** Pestañas del chat: conversación, contactos (alias), solicitudes entre módulos y avisos del sistema. */
 type Vista = "chat" | "contactos" | "solicitudes" | "avisos";
@@ -70,7 +71,7 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
   const verCanales = puedeChatLogisticaSedes(sesion) && !contacto;
   /** Dónde va lo que se escribe: al contacto (privado) o al grupo. */
   const destinoEnvio: Partial<MensajeChat> = contacto ? { canal: "PRIVADO", destinatario_id: contacto.id } : {};
-  const nombreGeneral = enSucursal() ? "Secocha" : "Arequipa";
+  const nombreGeneral = enSucursal() ? getSucursalActual().nombre : "Arequipa";
   const { items: avisos } = useNotifFlujo(true);
   const avisosSinLeer = avisos.filter((a) => !a.leida).length;
   const conectados = usePresencia(sesion, modulo, "erp-chat-presencia");

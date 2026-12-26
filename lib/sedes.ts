@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "./supabase/client";
 import { fijarVistaSede } from "./storage";
+import { fijarSucursalActual } from "./sucursalActual";
 
 export interface Sede {
   id: string;
@@ -65,10 +66,15 @@ export async function cargarSedes(vista?: "sucursal" | "central"): Promise<void>
   const sedes = (s.data ?? []) as Sede[];
   const asignada = u.data ? { sedeId: u.data.sede_id as string, rol: u.data.rol as RolSede } : null;
   // Usuario de sede: la suya. ERP central (Taller, Tesorería): Secocha, la única sucursal
-  const actualId = asignada?.sedeId ?? sedeSucursal(sedes)?.id ?? "";
+  // Soporte elige la sucursal: Secocha ("sucursal") o Abancay ("abancay")
+  const sedeEleg = sedeElegida() === "abancay" ? sedes.find((x) => x.codigo?.toUpperCase() === "ABA") : sedeSucursal(sedes);
+  const actualId = asignada?.sedeId ?? sedeEleg?.id ?? "";
   estado = { listo: true, error: "", sedes, asignada, actualId };
+  // Sucursal en pantalla: código y nombre de la sede (series y textos de documentos)
+  const enPantalla = sedes.find((x) => x.id === actualId);
+  if (enPantalla && !enPantalla.es_central) fijarSucursalActual({ codigo: enPantalla.codigo, nombre: enPantalla.nombre });
   // ERP: un usuario de Secocha (o SOPORTE que eligió Secocha) trabaja el ERP completo en modo Secocha
-  const erpEnSucursal = vista === "central" && !!actualId && (!!asignada || (sedeElegida() === "sucursal" && !!sedeSucursal(sedes)));
+  const erpEnSucursal = vista === "central" && !!actualId && (!!asignada || (sedeElegida() !== "central" && !!sedeEleg));
   if ((vista === "sucursal" || erpEnSucursal) && actualId) fijarVistaSede({ modo: "sucursal", propia: actualId });
   else if (vista === "central" && !asignada && sedeCentral(sedes))
     fijarVistaSede({ modo: "central", ajenas: sedes.filter((x) => x.id !== sedeCentral(sedes)!.id).map((x) => x.id), secocha: sedeSucursal(sedes)?.id });
@@ -80,14 +86,15 @@ export async function cargarSedes(vista?: "sucursal" | "central"): Promise<void>
  * Se recuerda en este navegador. Los usuarios de Secocha siempre trabajan en Secocha.
  */
 const CLAVE_SEDE_ERP = "erp_sede_trabajo";
-export function sedeElegida(): "central" | "sucursal" {
+export function sedeElegida(): "central" | "sucursal" | "abancay" {
   try {
-    return window.localStorage.getItem(CLAVE_SEDE_ERP) === "sucursal" ? "sucursal" : "central";
+    const v = window.localStorage.getItem(CLAVE_SEDE_ERP);
+    return v === "sucursal" || v === "abancay" ? v : "central";
   } catch {
     return "central";
   }
 }
-export async function elegirSedeErp(v: "central" | "sucursal"): Promise<void> {
+export async function elegirSedeErp(v: "central" | "sucursal" | "abancay"): Promise<void> {
   try {
     window.localStorage.setItem(CLAVE_SEDE_ERP, v);
   } catch {
@@ -108,7 +115,10 @@ export function olvidarSedes(): void {
 
 /** La sucursal (Secocha): tipo SUCURSAL o, sin la columna tipo, la sede que no es central. Nunca Arequipa. */
 export const sedeSucursal = (sedes: Sede[]): Sede | undefined =>
-  sedes.find((s) => s.tipo?.toUpperCase() === "SUCURSAL") ?? sedes.find((s) => !s.es_central && s.tipo?.toUpperCase() !== "PLANTA_PRINCIPAL");
+  // Secocha primero: con varias sucursales (Abancay, código ABA) el ERP central en modo sucursal sigue en Secocha
+  sedes.find((s) => s.codigo?.toUpperCase() === "SEC" && !s.es_central) ??
+  sedes.find((s) => s.tipo?.toUpperCase() === "SUCURSAL") ??
+  sedes.find((s) => !s.es_central && s.tipo?.toUpperCase() !== "PLANTA_PRINCIPAL");
 
 /** Usuario asignado a una sede (usuarios_sedes): jefe de Secocha o usuario de un submódulo de Secocha. */
 export const esUsuarioDeSede = (): boolean => !!estado.asignada;

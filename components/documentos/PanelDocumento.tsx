@@ -55,6 +55,7 @@ import {
 import { ConfirmarDescarga, NuevaVersion, PedirMotivo } from "./Formularios";
 import { Boton, ChipEstado, Vacio, claseInput, cx } from "./piezas";
 import { VistaPrevia } from "./VistaPrevia";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 type Pestana = "detalle" | "historial" | "permisos" | "auditoria";
 
@@ -359,7 +360,7 @@ function Detalle({ doc, usuario, versionPrevia }: { doc: DocumentoGD; usuario: s
         <Dato label="Módulo">{et(doc.modulo)}</Dato>
         <Dato label="Categoría">{et(doc.categoria)}</Dato>
         <Dato label="Dueño">{doc.dueno_nombre}</Dato>
-        <Dato label="Sede">{doc.sede === "SECOCHA" ? "Secocha" : "Arequipa"}</Dato>
+        <Dato label="Sede">{doc.sede === "SECOCHA" ? "Secocha" : doc.sede === "ABANCAY" ? "Abancay" : "Arequipa"}</Dato>
         <Dato label="Creado">{fechaHora(doc.fecha_creacion)}</Dato>
         <Dato label="Vence">{fechaCorta(doc.fecha_vencimiento)}</Dato>
         <Dato label="Archivo">

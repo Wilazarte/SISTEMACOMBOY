@@ -9,6 +9,7 @@ import { Card, CardHeader, Field, Input, Select, Table, Td, Textarea } from "@/c
 import { createClient } from "@/lib/supabase/client";
 import { enSucursal, getVistaSede, hoy, subirComprobanteGasto } from "@/lib/storage";
 import { altaSedeVacia, validarAltaSede, type AltaSede } from "@/lib/productos-modelos";
+import { getSucursalActual } from "@/lib/sucursalActual";
 
 /** ¿Las pantallas trabajan para Secocha? Ahí el alta de productos va con ficha y sin permiso de catálogo. */
 export const altaConFicha = (): boolean => enSucursal();
@@ -123,7 +124,7 @@ export function ListaAltasSede() {
   const m = (moneda: string, v: number) => `${moneda === "USD" ? "$" : "S/"} ${Number(v).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return (
     <Card>
-      <CardHeader title="Fichas de creación de productos" subtitle="Productos creados en Secocha con fecha, precios, motivo y factura de compra. No se editan ni se borran." />
+      <CardHeader title="Fichas de creación de productos" subtitle={`Productos creados en ${getSucursalActual().nombre} con fecha, precios, motivo y factura de compra. No se editan ni se borran.`} />
       {error && <p className="px-5 py-3 text-sm text-amber-700">{error}</p>}
       <Table head={["Fecha", "Sede", "Producto", "P. compra", "P. venta", "Factura", "Proveedor", "Motivo", "Creado por"]} empty={!error && filas.length === 0}>
         {filas.map((f) => (

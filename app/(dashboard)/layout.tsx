@@ -302,7 +302,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     !esInicio && moduloNav
       ? [
           { label: "INICIO", href: RUTA_INICIO[moduloNav] },
-          { label: modoSecocha && moduloNav === "finanzas" ? "ADM SECOCHA" : TITULO_INICIO[moduloNav], href: RUTA_INICIO[moduloNav] },
+          { label: modoSecocha && moduloNav === "finanzas" ? `ADM ${(getSedeActual()?.nombre ?? "SECOCHA").toUpperCase()}` : TITULO_INICIO[moduloNav], href: RUTA_INICIO[moduloNav] },
           { label: pantalla },
         ]
       : null;
@@ -310,7 +310,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <ModuloLayout
       // Secocha: la Tesorería / Finanzas de la sede se llama ADM Secocha (Williams 2026-11-22)
-      moduleName={modoSecocha ? (["TESORERIA", "FINANZAS"].includes(nombreModulo) ? "ADM SECOCHA" : `${nombreModulo} · SECOCHA`) : nombreModulo}
+      moduleName={modoSecocha ? (["TESORERIA", "FINANZAS"].includes(nombreModulo) ? `ADM ${(getSedeActual()?.nombre ?? "SECOCHA").toUpperCase()}` : `${nombreModulo} · ${(getSedeActual()?.nombre ?? "SECOCHA").toUpperCase()}`) : nombreModulo}
       sinMapa={esInicio}
       // Barra azul de accesos rápidos a la derecha: deja su espacio en PC
       mainClassName={moduloNav ? "lg:pr-24" : ""}
@@ -324,22 +324,22 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           {/* Sede de trabajo: fija para los usuarios de Secocha; SOPORTE cambia entre Arequipa y Secocha */}
           {isAdmin(sesion) && !esAdminSede(sesion) && !esUsuarioDeSede() && sedes.sedes.length > 1 ? (
             <button
-              onClick={() => void elegirSedeErp(modoSecocha ? "central" : "sucursal")}
+              onClick={() => void elegirSedeErp(!modoSecocha ? "sucursal" : getSedeActual()?.codigo?.toUpperCase() === "SEC" ? "abancay" : "central")}
               className={
                 "tip flex h-9 items-center gap-2 rounded-lg border px-2.5 text-[12px] font-semibold transition " +
                 (modoSecocha ? "border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25" : "border-white/[0.08] glass-card text-[#d4d4d8] hover-cian hover:text-white")
               }
-              data-tip={modoSecocha ? "Volver al ERP de Arequipa" : "Trabajar el ERP en modo Secocha"}
+              data-tip={!modoSecocha ? "Trabajar el ERP en modo Secocha" : getSedeActual()?.codigo?.toUpperCase() === "SEC" ? "Pasar a la sede Abancay" : "Volver al ERP de Arequipa"}
               aria-label={modoSecocha ? "Cambiar a sede Arequipa" : "Cambiar a sede Secocha"}
             >
               <ArrowLeftRight size={14} />
-              <span className="hidden sm:inline">{modoSecocha ? "Sede Secocha" : "Sede Arequipa"}</span>
+              <span className="hidden sm:inline">{modoSecocha ? `Sede ${getSedeActual()?.nombre ?? "Secocha"}` : "Sede Arequipa"}</span>
             </button>
           ) : (
             modoSecocha && (
               <span className="flex h-9 items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-2.5 text-[12px] font-semibold text-amber-200">
                 <MapPin size={14} />
-                <span className="hidden sm:inline">Sede Secocha</span>
+                <span className="hidden sm:inline">Sede {getSedeActual()?.nombre ?? "Secocha"}</span>
               </span>
             )
           )}

@@ -10,6 +10,7 @@ import QRCode from "qrcode";
 import { EMPRESA } from "./empresa";
 import { enSucursal, CUENTAS_ORIGEN_PAGO, numeroDJ, codigoContratista, codigoGasto, cotizacionGasto, getFacturas, cuentaBancariaTxt, fechaPE, getTrabajadores, soles } from "./storage";
 import { codigoDesdeNumero, estadoDocumento } from "./utils/codigos";
+import { getSucursalActual } from "./sucursalActual";
 import { SEDE_PLANTA_PRINCIPAL, bloqueDocumento, sedeOrigenReq, type DocUnificado, type TipoDocumento } from "./plantillasDocumentos";
 import { equipoDeLinea, sedeEquipo } from "./equipos";
 import { ESTADOS_OD, LUGARES_ENTREGA, estadoOD, origenOD, type DatosConstancia, type EstadoAlmacen, type FilaCxC, type GrupoDeuda } from "./ventas";
@@ -1625,7 +1626,7 @@ export function imprimirComprobanteVenta(c: ComprobanteVenta, tam: TamanoPdf): v
 
 /**
  * Constancia de no adeudo (Williams 2026-12-08): con el formato de los comprobantes (cabecera de empresa, datos,
- * tabla y totales) y una línea de firma para Administración Secocha. Se emite al cancelar el total del documento.
+ * tabla y totales) y una línea de firma para la administración de la sucursal. Se emite al cancelar el total del documento.
  */
 export function pdfConstanciaNoAdeudo(d: DatosConstancia): void {
   const pagado = Math.round(d.pagos.reduce((a, p) => a + p.monto, 0) * 100) / 100;
@@ -1645,7 +1646,7 @@ export function pdfConstanciaNoAdeudo(d: DatosConstancia): void {
       ...(d.npNumero ? ([["Nota de pedido", d.npNumero]] as [string, string][]) : []),
       ...(d.externo ? ([["Comprobante", d.externo.numero]] as [string, string][]) : []),
       ["Fecha de cancelación", fechaPE(d.constancia.fecha)],
-      ["Sede", "Secocha"],
+      ["Sede", getSucursalActual().nombre],
     ],
     columnas: 2,
     head: ["#", "Fecha de pago", "Caja / medio de pago", "N° operación", "Monto"],
@@ -1662,7 +1663,7 @@ export function pdfConstanciaNoAdeudo(d: DatosConstancia): void {
         `(${montoEnLetras(d.total)}) fue cancelado en su totalidad al ${fechaPE(d.constancia.fecha)}.`,
       "Se expide la presente a solicitud del interesado para los fines que estime conveniente.",
     ],
-    firmas: ["Administración Secocha"],
+    firmas: [`Administración ${getSucursalActual().nombre}`],
   });
   guardar(doc, d.constancia.numero);
 }
@@ -1699,7 +1700,7 @@ export function pdfOrdenMantenimiento(o: OrdenMantenimiento): void {
       ["Mecánico(s)", o.mecanicos || "-"],
       ["Autorizado por", o.autorizadoPor || "-"],
       ...(o.npNumero ? ([["Nota de pedido (cobro)", o.npNumero]] as [string, string][]) : []),
-      ["Sede", "Secocha"],
+      ["Sede", getSucursalActual().nombre],
     ],
     columnas: 2,
     head: ["#", "Repuesto usado", "Und", "Cant.", "P. unit.", "Importe"],

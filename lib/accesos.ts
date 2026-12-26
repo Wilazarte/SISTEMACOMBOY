@@ -34,6 +34,7 @@ export const MODULOS_ACCESO: { value: string; label: string }[] = [
   { value: "almacen", label: "Logística › solo Almacén" },
   { value: "planilla", label: "Finanzas › solo Planilla" },
   { value: "secocha", label: "Secocha (administrador de sede)" },
+  { value: "abancay", label: "Abancay (administrador de sede)" },
   { value: "gerencia", label: "Gerencia (solo lectura)" },
 ];
 
@@ -41,7 +42,7 @@ export const MODULOS_ACCESO: { value: string; label: string }[] = [
  * Módulos que se pueden sumar como ADICIONALES al principal (Williams 2026-12-07: un usuario puede entrar a más de un
  * módulo). Secocha y Gerencia no se suman. Debe coincidir con EXTRA_PERMITIDOS en gestionar-acceso.
  */
-export const MODULOS_EXTRA_ACCESO = MODULOS_ACCESO.filter((m) => !["secocha", "gerencia"].includes(m.value));
+export const MODULOS_EXTRA_ACCESO = MODULOS_ACCESO.filter((m) => !["secocha", "abancay", "gerencia"].includes(m.value));
 
 /** Nombre visible del área asignada (también para cuentas antiguas). */
 export const nombreModuloAcceso = (value: string): string => MODULOS_ACCESO.find((m) => m.value === value)?.label ?? value;
@@ -131,7 +132,7 @@ export function validarAcceso(d: DatosAcceso): string[] {
   if (!d.fecha_inicio) e.push("Falta la fecha de inicio.");
   if (d.fecha_cese && d.fecha_inicio && d.fecha_cese < d.fecha_inicio) e.push("La fecha de cese no puede ser anterior al inicio.");
   if (!d.modulo) e.push("Elija el módulo que se le asigna.");
-  if ((d.modulos_extra ?? []).length > 0 && ["secocha", "gerencia"].includes(d.modulo)) e.push("Secocha y Gerencia no llevan módulos adicionales.");
+  if ((d.modulos_extra ?? []).length > 0 && ["secocha", "abancay", "gerencia"].includes(d.modulo)) e.push("Secocha y Gerencia no llevan módulos adicionales.");
   return e;
 }
 
