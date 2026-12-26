@@ -2,7 +2,7 @@
 
 import { BotonFiltros } from "@/components/ui/BotonFiltros";
 import { useState } from "react";
-import { BadgeCheck, BarChart3, FileCheck2, FileSpreadsheet, FileText, Lock, Pencil, Trash2, Wallet, X } from "lucide-react";
+import { BarChart3, FileCheck2, FileSpreadsheet, FileText, Lock, Pencil, Trash2, Wallet, X } from "lucide-react";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Textarea, cn, ejecutar } from "@/components/ui";
 import { esSoporte, getSesion } from "@/lib/auth";
@@ -28,7 +28,8 @@ import {
 } from "@/lib/ventas";
 import type { CobroVenta, ComprobanteExterno, ComprobanteVenta, NotaPedido, TipoComprobanteExterno } from "@/lib/types";
 import { CUENTAS_COBRO, medioCobro } from "./comun";
-import { pdfConstanciaNoAdeudo, pdfNotaPedidoActualizada, pdfReporteDeuda } from "@/lib/pdf";
+import { imprimirConstanciaNoAdeudo, pdfConstanciaNoAdeudo, pdfNotaPedidoActualizada, pdfReporteDeuda, type TamanoPdf } from "@/lib/pdf";
+import { BotonesPdf } from "@/components/ventas/BotonesPdf";
 import { guardarExcel } from "@/lib/guardarArchivo";
 import { CampoAdjuntoOperacion } from "@/components/operacion/CampoAdjuntoOperacion";
 import { esCuentaDolares, requiereOperacion } from "@/lib/operacion";
@@ -173,9 +174,13 @@ export function CuentasPorCobrar() {
   };
 
   // Constancia de no adeudo (Secocha): documento cancelado por completo
-  const verConstancia = (fila: FilaCxC, n = notas, c = comprobantes, cb = cobros) => {
+  const verConstancia = (fila: FilaCxC, n = notas, c = comprobantes, cb = cobros, tam: TamanoPdf = "A4") => {
     const d = datosConstancia(fila, n, c, cb);
-    if (d) pdfConstanciaNoAdeudo(d);
+    if (d) pdfConstanciaNoAdeudo(d, tam);
+  };
+  const imprimirConstancia = (fila: FilaCxC, tam: TamanoPdf) => {
+    const d = datosConstancia(fila, notas, comprobantes, cobros);
+    if (d) imprimirConstanciaNoAdeudo(d, tam);
   };
 
   const abrir = (f: FilaCxC) => {
@@ -382,9 +387,7 @@ export function CuentasPorCobrar() {
                   </span>
                   {secocha && f.saldo <= 0.001 && (
                     <span className="tip" data-tip="Constancia de no adeudo">
-                      <Button size="sm" variant="secondary" onClick={() => verConstancia(f)} aria-label="Constancia de no adeudo">
-                        <BadgeCheck size={14} />
-                      </Button>
+                      <BotonesPdf numero={`Constancia · ${f.cliente}`} ver={(t) => verConstancia(f, undefined, undefined, undefined, t)} imprimir={(t) => imprimirConstancia(f, t)} />
                     </span>
                   )}
                   {habilitado && f.saldo > 0 && (

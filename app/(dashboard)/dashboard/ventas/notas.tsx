@@ -9,7 +9,8 @@ import type { AdjuntoOperacion } from "@/lib/types";
 import { Ban, Banknote, Calculator, CalendarClock, Check, Copy, FileCheck2, FileText, Pencil, Plus, Receipt, Trash2, Truck } from "lucide-react";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Textarea, ejecutar, ejecutarAsync } from "@/components/ui";
 import { esSoporte, getSesion } from "@/lib/auth";
-import { pdfCotizacionSec, pdfNotaPedido } from "@/lib/pdf";
+import { imprimirCotizacionSec, imprimirNotaPedido, pdfCotizacionSec, pdfNotaPedido } from "@/lib/pdf";
+import { BotonesPdf } from "@/components/ventas/BotonesPdf";
 import { codigoDesdeNumero } from "@/lib/utils/codigos";
 import { KEYS, enSucursal, fechaPE, hoy, puede, soles, useRol, useStore } from "@/lib/storage";
 import { registrarCobroNP, TIPOS_COMPROBANTE_EXTERNO, npPorCobrar, saldoNP, costosDeNP, guardarCostosNP, totalCostos, anularNP, eliminarNPSoporte, aprobarNP, aprobarNPSinDespacho, anularCotizacionSec, cotizacionANotaPedido, cotizacionAFacturar, crearCotizacionSec, despachoVacio, faltaDespacho, generarDespachoNP, odDeNP, clienteVacio, clonarNP, crearNotaPedido, editarNotaPedido, permisoEditarNP, getCondicionesPago, guardarCliente, guardarCondicion, lineaVacia, pideDias, sumarDias, type DatosNP } from "@/lib/ventas";
@@ -219,9 +220,7 @@ export function NotasPedido({ onFacturar }: { onFacturar: (npId: string) => void
                     </span>
                   );
                 })()}
-                <Button size="sm" variant="secondary" onClick={() => pdfNotaPedido(n)} title="Ver / PDF cotización">
-                  <FileText size={14} /> PDF
-                </Button>
+                <BotonesPdf numero={n.numero} ver={(t) => pdfNotaPedido(n, t)} imprimir={(t) => imprimirNotaPedido(n, t)} />
                 {habilitado && n.origen === "SECOCHA" && (n.estado === "PENDIENTE_COSTEO" || n.estado === "PENDIENTE") && (
                   <Button size="sm" variant={n.estado === "PENDIENTE_COSTEO" ? "warning" : "ghost"} onClick={() => setCostear({ np: n, costos: costosDeNP(n) })}>
                     <Calculator size={14} /> {n.estado === "PENDIENTE_COSTEO" ? "Poner costos" : "Costos"}
@@ -641,9 +640,7 @@ function ListaCotizacionesSec({
                 <span className="ml-2 text-xs text-plomo-500">{c.estado}</span>
               </div>
               <div className="flex flex-wrap gap-1">
-                <Button size="sm" variant="secondary" onClick={() => pdfCotizacionSec(c)} title="Vista previa: Ver, Imprimir, Descargar y WhatsApp">
-                  <FileText size={14} /> Vista previa
-                </Button>
+                <BotonesPdf numero={c.numero} ver={(t) => pdfCotizacionSec(c, undefined, t)} imprimir={(t) => imprimirCotizacionSec(c, t)} />
                 {habilitado && c.estado === "VIGENTE" && (
                   <>
                     <Button

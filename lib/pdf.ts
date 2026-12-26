@@ -1203,17 +1203,25 @@ const cuerpoVenta = (items: LineaVenta[]) =>
 /** Código SUNAT del tipo de documento del cliente: 6 RUC, 1 DNI, 4 CE. */
 const tipoDocSunat = (doc: string) => (doc.startsWith("RUC") ? "6" : doc.startsWith("DNI") ? "1" : "4");
 
-export function pdfNotaPedido(n: NotaPedido): void {
-  guardar(construir(bloqueNotaPedido(n)), codigoDesdeNumero("NP", n.numero, n.fecha));
+export function docNotaPedido(n: NotaPedido, tam: TamanoPdf = "A4"): jsPDF {
+  return docBloque(bloqueNotaPedido(n), tam);
+}
+
+export function pdfNotaPedido(n: NotaPedido, tam: TamanoPdf = "A4"): void {
+  guardar(docNotaPedido(n, tam), `${codigoDesdeNumero("NP", n.numero, n.fecha)}${sufijo(tam)}`);
+}
+
+export function imprimirNotaPedido(n: NotaPedido, tam: TamanoPdf): void {
+  imprimirPDF(docNotaPedido(n, tam), `${codigoDesdeNumero("NP", n.numero, n.fecha)}${sufijo(tam)}`);
 }
 
 /**
  * Cotización de Secocha (COT-SEC): mismo diseño que la nota de pedido, con título COTIZACIÓN y sin QR de pago.
  * Pasa por mostrarPDF (vista previa con Ver, Imprimir, Descargar y WhatsApp).
  */
-export function pdfCotizacionSec(c: CotizacionVenta, whatsapp?: { numero?: string; texto?: string }): void {
+function bloqueCotizacionSec(c: CotizacionVenta): Bloque {
   const b = bloqueNotaPedido(c as NotaPedido);
-  const bloque: Bloque = {
+  return {
     ...b,
     titulo: "COTIZACIÓN",
     numero: c.numero,
@@ -1221,7 +1229,18 @@ export function pdfCotizacionSec(c: CotizacionVenta, whatsapp?: { numero?: strin
     qr: undefined,
     qrTexto: undefined,
   };
-  mostrarPDF(construir(bloque), c.numero, whatsapp ?? { texto: `Cotización ${c.numero} - COMBOY VID` });
+}
+
+export function docCotizacionSec(c: CotizacionVenta, tam: TamanoPdf = "A4"): jsPDF {
+  return docBloque(bloqueCotizacionSec(c), tam);
+}
+
+export function pdfCotizacionSec(c: CotizacionVenta, whatsapp?: { numero?: string; texto?: string }, tam: TamanoPdf = "A4"): void {
+  mostrarPDF(docCotizacionSec(c, tam), `${c.numero}${sufijo(tam)}`, whatsapp ?? { texto: `Cotización ${c.numero} - COMBOY VID` });
+}
+
+export function imprimirCotizacionSec(c: CotizacionVenta, tam: TamanoPdf): void {
+  imprimirPDF(docCotizacionSec(c, tam), `${c.numero}${sufijo(tam)}`);
 }
 
 function bloqueNotaPedido(n: NotaPedido): Bloque {
@@ -1476,7 +1495,7 @@ interface Ticket {
   lineas: { texto: string; derecha?: string; izquierda?: string }[];
   totales: { k: string; v: string; fuerte?: boolean }[];
   pie: string[];
-  qr: string;
+  qr?: string;
   leyenda: string[];
   despedida?: string;
 }
@@ -1540,8 +1559,10 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
       t.pie.forEach((x) => linea(x, 7, false, "left"));
     }
     sep();
-    dibujarQR(doc, t.qr, cx - qrLado / 2, y, qrLado);
-    y += qrLado + 3;
+    if (t.qr) {
+      dibujarQR(doc, t.qr, cx - qrLado / 2, y, qrLado);
+      y += qrLado + 3;
+    }
     t.leyenda.forEach((x) => linea(x, 6.5));
     if (t.despedida) linea(t.despedida, 8, true);
     // Pie negro ÁREA INFORMÁTICA (al final del ticket)
@@ -1570,6 +1591,33 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: [ancho, alto] });
   pintar(doc, alto);
   return doc;
+}
+
+/** Pasa un bloque (NP, cotización, constancia…) a ticket: datos, líneas, totales, QR y notas. Las firmas no van en el ticket. */
+function ticketDesdeBloque(b: Bloque): Ticket {
+  return {
+    titulo: b.titulo,
+    numero: b.numero,
+    cabecera: [...(b.estado ? [`Estado: ${b.estado}`] : []), ...b.datos.map(([k, v]) => `${k}: ${v}`)],
+    lineas: b.body.map((fila) => {
+      const celdas = fila.map((x) => String(x ?? "").trim());
+      const ultima = celdas.length > 2 ? celdas[celdas.length - 1] : "";
+      const medio = celdas.slice(2, -1).filter((x) => x && x !== "-");
+      return {
+        texto: `${celdas[0] ?? ""} ${celdas[1] ?? ""}`.trim(),
+        ...(ultima ? { izquierda: medio.join(" · "), derecha: ultima } : {}),
+      };
+    }),
+    totales: (b.totales ?? []).map(([k, v]) => ({ k, v, fuerte: /^(TOTAL|SALDO)/.test(k) })),
+    pie: [],
+    qr: b.qr,
+    leyenda: [...(b.qrTexto ?? []), ...(b.notas ?? [])],
+  };
+}
+
+/** PDF de un bloque en A4 (firmas y pie de hoja) o en ticket 80 / 58 mm. */
+export function docBloque(b: Bloque, tam: TamanoPdf = "A4"): jsPDF {
+  return tam === "A4" ? construir(b) : docTicket(ticketDesdeBloque(b), tam === "58" ? 58 : 80);
 }
 
 function ticketComprobante(c: ComprobanteVenta): Ticket {
@@ -1628,13 +1676,13 @@ export function imprimirComprobanteVenta(c: ComprobanteVenta, tam: TamanoPdf): v
  * Constancia de no adeudo (Williams 2026-12-08): con el formato de los comprobantes (cabecera de empresa, datos,
  * tabla y totales) y una línea de firma para la administración de la sucursal. Se emite al cancelar el total del documento.
  */
-export function pdfConstanciaNoAdeudo(d: DatosConstancia): void {
+export function docConstanciaNoAdeudo(d: DatosConstancia, tam: TamanoPdf = "A4"): jsPDF {
   const pagado = Math.round(d.pagos.reduce((a, p) => a + p.monto, 0) * 100) / 100;
   // Cobros antiguos sin detalle: se muestran juntos para que cuadre con el total
   const sinDetalle = Math.round((d.total - pagado) * 100) / 100;
   const body: (string | number)[][] = d.pagos.map((p, k) => [k + 1, fechaPE(p.fecha), p.cuenta, p.referencia || "-", soles(p.monto)]);
   if (sinDetalle > 0.009) body.push([body.length + 1, "-", "Pagos anteriores (sin detalle)", "-", soles(sinDetalle)]);
-  const doc = construir({
+  const bloque: Bloque = {
     titulo: "CONSTANCIA DE NO ADEUDO",
     numero: d.constancia.numero,
     estado: "CANCELADO",
@@ -1664,8 +1712,16 @@ export function pdfConstanciaNoAdeudo(d: DatosConstancia): void {
       "Se expide la presente a solicitud del interesado para los fines que estime conveniente.",
     ],
     firmas: [`Administración ${getSucursalActual().nombre}`],
-  });
-  guardar(doc, d.constancia.numero);
+  };
+  return docBloque(bloque, tam);
+}
+
+export function pdfConstanciaNoAdeudo(d: DatosConstancia, tam: TamanoPdf = "A4"): void {
+  guardar(docConstanciaNoAdeudo(d, tam), `${d.constancia.numero}${sufijo(tam)}`);
+}
+
+export function imprimirConstanciaNoAdeudo(d: DatosConstancia, tam: TamanoPdf): void {
+  imprimirPDF(docConstanciaNoAdeudo(d, tam), `${d.constancia.numero}${sufijo(tam)}`);
 }
 
 // --------------------------- Secocha: orden de mantenimiento ---------------------------
