@@ -17,6 +17,7 @@ const ICONO: Record<string, LucideIcon> = {
   produccion: Cog,
   ventas: Receipt,
   secocha: Store,
+  abancay: Store,
   gerencia: BarChart3,
 };
 
@@ -29,6 +30,7 @@ const CABECERA: Record<string, { fondo: string; texto: string }> = {
   produccion: { fondo: "#C6601F", texto: "#FFFFFF" },
   ventas: { fondo: "#7FB3B8", texto: "#06141B" },
   secocha: { fondo: "#06141B", texto: "#FFFFFF" },
+  abancay: { fondo: "#253745", texto: "#FFFFFF" },
   gerencia: { fondo: "#9BA8AB", texto: "#06141B" },
 };
 
