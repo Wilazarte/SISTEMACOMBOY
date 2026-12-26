@@ -325,7 +325,7 @@ function firmas(doc: jsPDF, y: number, nombres: string[], huellaEn?: number, img
   });
 }
 
-/** Footer negro con borde rojo: ÁREA INFORMÁTICA - COMBOY VID (todas las páginas). */
+/** Footer negro con borde rojo: ÁREA COMERCIAL - COMBOY VID (todas las páginas). */
 function pie(doc: jsPDF): void {
   const n = doc.getNumberOfPages();
   const W = doc.internal.pageSize.getWidth();
@@ -343,7 +343,7 @@ function pie(doc: jsPDF): void {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(255, 255, 255);
-    doc.text("ÁREA INFORMÁTICA - COMBOY VID", cx, y, { align: "center", charSpace: 0.5 * PT });
+    doc.text("ÁREA COMERCIAL - COMBOY VID", cx, y, { align: "center", charSpace: 0.5 * PT });
     y += 4 * PT + 2.6;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.5);
@@ -1572,7 +1572,7 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
     doc.line(m, y, ancho - m, y);
     y += 4;
     doc.setTextColor(0, 0, 0);
-    linea("ÁREA INFORMÁTICA - COMBOY VID", 8.5, true);
+    linea("ÁREA COMERCIAL - COMBOY VID", 8.5, true);
     linea(`${EMPRESA.nombreComercial} • RUC ${EMPRESA.ruc}`, 7);
     linea(`${EMPRESA.email} • Tel: ${EMPRESA.telefono}`, 7);
     linea(`Documento generado: ${new Date().toLocaleString("es-PE")}`, 6.5);
