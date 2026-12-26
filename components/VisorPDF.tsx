@@ -79,7 +79,9 @@ async function renderizar(bytes: Uint8Array): Promise<Pagina[]> {
   for (let i = 1; i <= doc.numPages; i++) {
     const p = await doc.getPage(i);
     const base = p.getViewport({ scale: 1 });
-    const vp = p.getViewport({ scale: 2 });
+    // Ticket (≤100 mm): más resolución, para que la impresora térmica no lo salga borroso
+    const esTicket = base.width / MM <= 100;
+    const vp = p.getViewport({ scale: esTicket ? 4 : 2 });
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(vp.width);
     canvas.height = Math.ceil(vp.height);
