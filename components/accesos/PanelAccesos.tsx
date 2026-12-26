@@ -209,7 +209,7 @@ export function PanelAccesos() {
               ))}
             </select>
           </Field>
-          {form.modulo && !["secocha", "gerencia"].includes(form.modulo) && (
+          {form.modulo && !["secocha", "abancay", "gerencia"].includes(form.modulo) && (
             <Field label="Módulos adicionales (opcional: también podrá entrar a estos)" className="md:col-span-2">
               <div className="flex flex-wrap gap-2">
                 {MODULOS_EXTRA_ACCESO.filter((m) => m.value !== form.modulo).map((m) => {

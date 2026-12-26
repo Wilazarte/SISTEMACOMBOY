@@ -41,6 +41,8 @@ const MODULOS: Record<string, { rol: string; modulos: string[]; moduloAsignado: 
   // Secocha (2026-12-08): administrador de la sede, el ERP completo en modo Secocha (como sucsecocha). Con solo
   // "/secocha" la cuenta no tenía pantallas (la antigua /secocha ya no existe). SQL 20270129 corrige las ya creadas.
   secocha: { rol: "sucursal", modulos: ["*"], moduloAsignado: "SECOCHA" },
+  // Abancay (2026-12-25): misma cuenta de administrador de sede. La sede la pone el trigger por correo (20270301: abancay*).
+  abancay: { rol: "sucursal", modulos: ["*"], moduloAsignado: "ABANCAY" },
   gerencia: { rol: "gerencia", modulos: ["/gerencia"], moduloAsignado: "GERENCIA" },
 };
 
@@ -128,7 +130,7 @@ Deno.serve(async (req) => {
   const mod = MODULOS[datos.modulo];
   if (!mod) errores.push("Elija el módulo que se le asigna.");
   if (mod && modulosExtra.length && !EXTRA_PERMITIDOS.includes(datos.modulo))
-    errores.push("Secocha y Gerencia no llevan módulos adicionales.");
+    errores.push("Secocha, Abancay y Gerencia no llevan módulos adicionales.");
   // Rutas y roles de todos los módulos del usuario (principal + adicionales)
   const rolesExtra = mod ? [...new Set(modulosExtra.map((k) => MODULOS[k].rol))].filter((r) => r !== mod.rol) : [];
   const rutasTodas = mod ? [...new Set([...mod.modulos, ...modulosExtra.flatMap((k) => MODULOS[k].modulos)])] : [];

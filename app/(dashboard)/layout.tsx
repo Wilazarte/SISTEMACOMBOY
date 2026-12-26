@@ -324,12 +324,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           {/* Sede de trabajo: fija para los usuarios de Secocha; SOPORTE cambia entre Arequipa y Secocha */}
           {isAdmin(sesion) && !esAdminSede(sesion) && !esUsuarioDeSede() && sedes.sedes.length > 1 ? (
             <button
-              onClick={() => void elegirSedeErp(modoSecocha ? "central" : "sucursal")}
+              onClick={() => void elegirSedeErp(!modoSecocha ? "sucursal" : getSedeActual()?.codigo?.toUpperCase() === "SEC" ? "abancay" : "central")}
               className={
                 "tip flex h-9 items-center gap-2 rounded-lg border px-2.5 text-[12px] font-semibold transition " +
                 (modoSecocha ? "border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25" : "border-white/[0.08] glass-card text-[#d4d4d8] hover-cian hover:text-white")
               }
-              data-tip={modoSecocha ? "Volver al ERP de Arequipa" : "Trabajar el ERP en modo Secocha"}
+              data-tip={!modoSecocha ? "Trabajar el ERP en modo Secocha" : getSedeActual()?.codigo?.toUpperCase() === "SEC" ? "Pasar a la sede Abancay" : "Volver al ERP de Arequipa"}
               aria-label={modoSecocha ? "Cambiar a sede Arequipa" : "Cambiar a sede Secocha"}
             >
               <ArrowLeftRight size={14} />

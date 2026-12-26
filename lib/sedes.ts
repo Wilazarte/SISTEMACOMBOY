@@ -66,13 +66,15 @@ export async function cargarSedes(vista?: "sucursal" | "central"): Promise<void>
   const sedes = (s.data ?? []) as Sede[];
   const asignada = u.data ? { sedeId: u.data.sede_id as string, rol: u.data.rol as RolSede } : null;
   // Usuario de sede: la suya. ERP central (Taller, Tesorería): Secocha, la única sucursal
-  const actualId = asignada?.sedeId ?? sedeSucursal(sedes)?.id ?? "";
+  // Soporte elige la sucursal: Secocha ("sucursal") o Abancay ("abancay")
+  const sedeEleg = sedeElegida() === "abancay" ? sedes.find((x) => x.codigo?.toUpperCase() === "ABA") : sedeSucursal(sedes);
+  const actualId = asignada?.sedeId ?? sedeEleg?.id ?? "";
   estado = { listo: true, error: "", sedes, asignada, actualId };
   // Sucursal en pantalla: código y nombre de la sede (series y textos de documentos)
   const enPantalla = sedes.find((x) => x.id === actualId);
   if (enPantalla && !enPantalla.es_central) fijarSucursalActual({ codigo: enPantalla.codigo, nombre: enPantalla.nombre });
   // ERP: un usuario de Secocha (o SOPORTE que eligió Secocha) trabaja el ERP completo en modo Secocha
-  const erpEnSucursal = vista === "central" && !!actualId && (!!asignada || (sedeElegida() === "sucursal" && !!sedeSucursal(sedes)));
+  const erpEnSucursal = vista === "central" && !!actualId && (!!asignada || (sedeElegida() !== "central" && !!sedeEleg));
   if ((vista === "sucursal" || erpEnSucursal) && actualId) fijarVistaSede({ modo: "sucursal", propia: actualId });
   else if (vista === "central" && !asignada && sedeCentral(sedes))
     fijarVistaSede({ modo: "central", ajenas: sedes.filter((x) => x.id !== sedeCentral(sedes)!.id).map((x) => x.id), secocha: sedeSucursal(sedes)?.id });
@@ -84,14 +86,15 @@ export async function cargarSedes(vista?: "sucursal" | "central"): Promise<void>
  * Se recuerda en este navegador. Los usuarios de Secocha siempre trabajan en Secocha.
  */
 const CLAVE_SEDE_ERP = "erp_sede_trabajo";
-export function sedeElegida(): "central" | "sucursal" {
+export function sedeElegida(): "central" | "sucursal" | "abancay" {
   try {
-    return window.localStorage.getItem(CLAVE_SEDE_ERP) === "sucursal" ? "sucursal" : "central";
+    const v = window.localStorage.getItem(CLAVE_SEDE_ERP);
+    return v === "sucursal" || v === "abancay" ? v : "central";
   } catch {
     return "central";
   }
 }
-export async function elegirSedeErp(v: "central" | "sucursal"): Promise<void> {
+export async function elegirSedeErp(v: "central" | "sucursal" | "abancay"): Promise<void> {
   try {
     window.localStorage.setItem(CLAVE_SEDE_ERP, v);
   } catch {
