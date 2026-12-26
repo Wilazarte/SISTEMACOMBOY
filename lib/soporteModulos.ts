@@ -36,6 +36,7 @@ export const TARJETAS_MODULOS: DefinicionTarjeta[] = [
   { id: "produccion", nombre: "Producción", resumen: "Órdenes de producción, expedientes 26W, costos de fabricación y tiempos por etapa.", home: "/produccion", peso: 1 },
   { id: "ventas", nombre: "Comercial", resumen: "Ventas, precios de venta, clientes, CRM, cotizaciones y facturación electrónica.", home: "/ventas", peso: 1 },
   { id: "secocha", nombre: "Secocha", resumen: "Sede Secocha: administrador de sede con ventas, tesorería y almacén propios.", home: "/secocha", peso: 2 },
+  { id: "abancay", nombre: "Abancay", resumen: "Sede Abancay: administrador de sede con ventas, tesorería y almacén propios. Empieza sin stock ni documentos.", home: "/abancay", peso: 2 },
   { id: "gerencia", nombre: "Gerencia", resumen: "Indicadores y estados financieros en solo lectura. No registra operaciones.", home: "/gerencia", peso: 0 },
 ];
 
