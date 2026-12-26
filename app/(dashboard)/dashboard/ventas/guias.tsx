@@ -25,6 +25,7 @@ import { KEYS, previewNumero, puede, useRol, useStore } from "@/lib/storage";
 import type { ComprobanteVenta, GuiaRemision } from "@/lib/types";
 import { ArchivosSunat } from "./archivosSunat";
 import { BotonesPdf } from "@/components/ventas/BotonesPdf";
+import { VerificarDni } from "@/components/VerificarDni";
 import { SelectorCliente, useVentas } from "./comun";
 import { textoEquipo } from "@/lib/equipoDoc";
 
@@ -310,6 +311,15 @@ export function GuiasRemision() {
                 <>
                   <Field label="DNI del conductor *">
                     <Input value={form.conductorDni} maxLength={8} onChange={(e) => set("conductorDni", e.target.value.replace(/\D/g, ""))} />
+                    {/* Con 8 dígitos consulta RENIEC (Decolecta) y llena nombres y apellidos solos */}
+                    <VerificarDni
+                      dni={form.conductorDni}
+                      onVerificado={(r) =>
+                        setForm((f) =>
+                          f ? { ...f, conductorNombres: r.nombres, conductorApellidos: [r.apellidoPaterno, r.apellidoMaterno].filter(Boolean).join(" ") } : f,
+                        )
+                      }
+                    />
                   </Field>
                   <Field label="Nombres del conductor *">
                     <Input value={form.conductorNombres} onChange={(e) => set("conductorNombres", e.target.value)} />
