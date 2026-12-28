@@ -53,8 +53,8 @@ function PlantillaForm({ plantilla, trigger }: { plantilla?: Plantilla; trigger:
   async function guardar() {
     try {
       if (plantilla) await api(`/erp/api/plantillas/${plantilla.id}`, "PUT", f);
-      else await api("/erp/api/plantillas", "POST", f);
-      toast.success("Plantilla guardada");
+      else await api("/erp/api/whatsapp/templates", "POST", f);
+      toast.success(plantilla ? "Plantilla guardada" : "Plantilla enviada a Meta para revisión");
       setOpen(false);
       router.refresh();
     } catch (e) {
@@ -74,13 +74,13 @@ function PlantillaForm({ plantilla, trigger }: { plantilla?: Plantilla; trigger:
               <button key={v} type="button" onClick={() => setF({ ...f, contenido: f.contenido + `{${v}}` })} className="rounded border px-2 py-0.5 font-mono text-xs hover:bg-accent">{`{${v}}`}</button>
             ))}
           </div>
-          <Field label="Nombre plantilla aprobada en Meta (opcional)"><Input value={f.metaTemplateName} onChange={(e) => setF({ ...f, metaTemplateName: e.target.value })} placeholder="oferta_equipo_v1" /></Field>
+          {!plantilla && <Field label="Nombre interno en Meta (opcional)"><Input value={f.metaTemplateName} onChange={(e) => setF({ ...f, metaTemplateName: e.target.value })} placeholder="Si lo dejas vacío, uso el nombre" /></Field>}
           <Field label="Idioma Meta"><Input value={f.idioma} onChange={(e) => setF({ ...f, idioma: e.target.value })} placeholder="es / es_PE" /></Field>
           <p className="text-xs text-muted-foreground sm:col-span-2">
-            Para escribir a clientes fuera de la ventana de 24h, Meta exige una plantilla aprobada. Si indicas su nombre, las variables se envían en orden como {"{{1}}, {{2}}…"}.
+            Al guardar una plantilla nueva, el sistema la envía a Meta para revisión. Meta tarda minutos u horas en aprobarla; solo las aprobadas se pueden usar fuera de la ventana de 24h. Las variables se convierten solas en {"{{1}}, {{2}}…"}.
           </p>
         </div>
-        <div className="flex justify-end"><Button onClick={guardar}>Guardar</Button></div>
+        <div className="flex justify-end"><Button onClick={guardar}>{plantilla ? "Guardar" : "Enviar a Meta"}</Button></div>
       </DialogContent>
     </Dialog>
   );
