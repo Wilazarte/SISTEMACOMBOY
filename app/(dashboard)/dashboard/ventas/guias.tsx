@@ -28,6 +28,7 @@ import { BotonesPdf } from "@/components/ventas/BotonesPdf";
 import { VerificarDni } from "@/components/VerificarDni";
 import { SelectorCliente, useVentas } from "./comun";
 import { textoEquipo } from "@/lib/equipoDoc";
+import { EstadoRuc } from "@/components/EstadoRuc";
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : "Error inesperado");
 
@@ -302,6 +303,7 @@ export function GuiasRemision() {
                 <>
                   <Field label="RUC del transportista *">
                     <Input value={form.transportistaRuc} maxLength={11} onChange={(e) => set("transportistaRuc", e.target.value.replace(/\D/g, ""))} />
+                    <EstadoRuc ruc={form.transportistaRuc} onValidado={(r) => set("transportistaNombre", r.razon_social)} />
                   </Field>
                   <Field label="Transportista (razón social) *" className="md:col-span-3">
                     <Input value={form.transportistaNombre} onChange={(e) => set("transportistaNombre", e.target.value)} />
