@@ -10,7 +10,7 @@ import QRCode from "qrcode";
 import { EMPRESA } from "./empresa";
 import { enSucursal, CUENTAS_ORIGEN_PAGO, numeroDJ, codigoContratista, codigoGasto, cotizacionGasto, getFacturas, cuentaBancariaTxt, fechaPE, getTrabajadores, soles } from "./storage";
 import { codigoDesdeNumero, estadoDocumento } from "./utils/codigos";
-import { getSucursalActual } from "./sucursalActual";
+import { direccionSucursal, getSucursalActual } from "./sucursalActual";
 import { SEDE_PLANTA_PRINCIPAL, bloqueDocumento, sedeOrigenReq, type DocUnificado, type TipoDocumento } from "./plantillasDocumentos";
 import { equipoDeLinea, sedeEquipo } from "./equipos";
 import { ESTADOS_OD, LUGARES_ENTREGA, estadoOD, origenOD, type DatosConstancia, type EstadoAlmacen, type FilaCxC, type GrupoDeuda } from "./ventas";
@@ -147,7 +147,7 @@ function cabecera(doc: jsPDF, titulo: string, subtitulo: string, estado?: string
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(...NEGRO);
-  for (const l of [`RUC ${EMPRESA.ruc}`, `Dirección: ${EMPRESA.direccion}`, `Tel: ${EMPRESA.telefono} • Email: ${EMPRESA.email}`]) {
+  for (const l of [`RUC ${EMPRESA.ruc}`, `Dirección: ${direccionSucursal() ?? EMPRESA.direccion}`, `Tel: ${EMPRESA.telefono} • Email: ${EMPRESA.email}`]) {
     y += 3.1;
     doc.text(l, M, y);
   }
@@ -1518,7 +1518,7 @@ function docTicket(t: Ticket, ancho: 80 | 58): jsPDF {
     y = chico ? 21 : 24;
     linea(EMPRESA.razonSocial, 8, true);
     linea(`RUC ${EMPRESA.ruc}`, 7.5, true);
-    linea(EMPRESA.direccion);
+    linea(direccionSucursal() ?? EMPRESA.direccion);
     linea(EMPRESA.telefono);
     y += 1;
     sep();
