@@ -17,6 +17,7 @@ import { buscarActualizacion } from "@/lib/offline/actualizador";
 import { localDb } from "@/lib/offline/localDb";
 import { esAppNativa, esCapacitor, esTauri } from "@/lib/offline/plataforma";
 import { FotoGuiaFlotante } from "./FotoGuia";
+import { AvisoActualizacionApk } from "./AvisoActualizacionApk";
 
 export function AppNativa() {
   const [app, setApp] = useState(false);
@@ -26,6 +27,7 @@ export function AppNativa() {
     <>
       <Insignia />
       {esCapacitor() && <FotoGuiaFlotante />}
+      {esCapacitor() && <AvisoActualizacionApk />}
     </>
   );
 }
