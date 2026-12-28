@@ -18,8 +18,9 @@ export async function GET(req: Request) {
   const mode = p.get("hub.mode");
   const token = limpiar(p.get("hub.verify_token"));
   const challenge = p.get("hub.challenge") ?? "";
-  const VERIFY_TOKEN = limpiar(process.env.WHATSAPP_VERIFY_TOKEN) || "comboy-verify-2026";
-  const ok = mode === "subscribe" && token === VERIFY_TOKEN;
+  // Sin WHATSAPP_VERIFY_TOKEN en el entorno no hay verificacion: nunca se usa un valor de respaldo en el codigo
+  const VERIFY_TOKEN = limpiar(process.env.WHATSAPP_VERIFY_TOKEN);
+  const ok = Boolean(VERIFY_TOKEN) && mode === "subscribe" && token === VERIFY_TOKEN;
   console.log("[webhook] verificacion", {
     mode, tokenRecibido: token, envDefinida: !!process.env.WHATSAPP_VERIFY_TOKEN,
     envLargo: process.env.WHATSAPP_VERIFY_TOKEN?.length ?? 0, ok,
