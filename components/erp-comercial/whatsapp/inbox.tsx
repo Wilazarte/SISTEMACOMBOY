@@ -159,17 +159,17 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
   const filtrados = chats.filter((c) => !q || `${c.razonSocial} ${c.contacto} ${c.telefono}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] overflow-hidden rounded-xl border bg-wa-panel shadow-2xl">
+    <div className="flex h-[calc(100vh-8.5rem)] overflow-hidden rounded-xl border bg-[#e5e7eb] shadow-2xl">
       {/* Lista de chats */}
-      <div className={cn("flex w-full flex-col border-r border-white/5 md:w-80 lg:w-96", activo && "hidden md:flex")}>
-        <div className="space-y-2 border-b border-white/5 bg-[#202c33] p-3">
+      <div className={cn("flex w-full flex-col border-r border-[#d1d5db] md:w-80 lg:w-96", activo && "hidden md:flex")}>
+        <div className="space-y-2 border-b border-[#d1d5db] bg-white p-3">
           <div className="flex items-center justify-between">
-            <div className="font-semibold">Chats</div>
+            <div className="font-bold text-[#111827]">Chats</div>
             {simulacion && <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-300">Modo simulación</span>}
           </div>
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input className="border-0 bg-[#111b21] pl-8" placeholder="Buscar cliente o número" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input className="border-0 bg-[#f3f4f6] pl-8" placeholder="Buscar cliente o número" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
         <div className="flex-1 overflow-y-auto">
@@ -177,7 +177,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
             <button
               key={c.id}
               onClick={() => { setActivo(c.id); ultimoLen.current = 0; router.replace(`/erp/whatsapp?c=${c.id}`, { scroll: false }); }}
-              className={cn("flex w-full items-center gap-3 border-b border-white/5 px-3 py-3 text-left transition-colors hover:bg-[#202c33]", activo === c.id && "bg-[#2a3942]")}
+              className={cn("flex w-full items-center gap-3 border-b border-[#d1d5db] px-3 py-3 text-left transition-colors hover:bg-[#f3f4f6]", activo === c.id && "bg-[#fde8ea]")}
             >
               <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-sm font-bold">
                 {c.razonSocial.split(" ").slice(0, 2).map((w) => w[0]).join("")}
@@ -212,7 +212,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-3 border-b border-white/5 bg-[#202c33] px-4 py-2.5">
+            <div className="flex items-center gap-3 border-b border-[#d1d5db] bg-white px-4 py-2.5">
               <button className="md:hidden" onClick={() => setActivo(undefined)}><X className="h-5 w-5" /></button>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{conv.cliente.razonSocial}</div>
@@ -258,7 +258,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
             </div>
 
             {modoPlantilla && (
-              <div className="space-y-2 border-t border-white/5 bg-amber-500/10 px-4 py-2.5 text-xs">
+              <div className="space-y-2 border-t border-[#d1d5db] bg-amber-500/10 px-4 py-2.5 text-xs">
                 <div className="flex items-center gap-2 text-amber-200">
                   <Info className="h-3.5 w-3.5 shrink-0" />
                   {conv.ventanaAbierta
@@ -289,7 +289,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
                             <label key={k} className="flex items-center gap-1.5">
                               <span className="font-mono text-muted-foreground">{`{{${k}}}`}</span>
                               <Input
-                                className="h-8 w-44 border-0 bg-[#2a3942]"
+                                className="h-8 w-44 border-0 bg-[#fde8ea]"
                                 placeholder={i === 0 ? "Nombre del cliente" : `Valor ${k}`}
                                 value={tplVals[k] ?? ""}
                                 onChange={(e) => setTplVals({ ...tplVals, [k]: e.target.value })}
@@ -318,7 +318,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
             )}
 
             {panel === "equipo" && (
-              <div className="grid gap-2 border-t border-white/5 bg-[#202c33] p-3 sm:grid-cols-[1fr_auto_auto]">
+              <div className="grid gap-2 border-t border-[#d1d5db] bg-white p-3 sm:grid-cols-[1fr_auto_auto]">
                 <Select value={eq.equipoId} onChange={(e) => setEq({ ...eq, equipoId: e.target.value })}>
                   {equipos.map((e) => <option key={e.id} value={e.id}>{e.codigo} — {e.nombre}</option>)}
                 </Select>
@@ -344,7 +344,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
               </div>
             )}
             {panel === "plantilla" && (
-              <div className="flex flex-wrap gap-2 border-t border-white/5 bg-[#202c33] p-3">
+              <div className="flex flex-wrap gap-2 border-t border-[#d1d5db] bg-white p-3">
                 {plantillas.map((p) => (
                   <button key={p.id} onClick={() => { setTexto(p.contenido); setPanel(null); }} className="rounded-full border border-white/10 px-3 py-1 text-xs hover:bg-white/5">
                     {p.nombre}
@@ -354,7 +354,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
               </div>
             )}
 
-            <div className="flex items-end gap-2 border-t border-white/5 bg-[#202c33] px-3 py-2.5">
+            <div className="flex items-end gap-2 border-t border-[#d1d5db] bg-white px-3 py-2.5">
               <Button size="icon" variant="ghost" disabled={modoPlantilla} title="Enviar material de equipo (foto, ficha PDF, video)" onClick={() => setPanel(panel === "equipo" ? null : "equipo")}><Package className={panel === "equipo" ? "text-wa" : ""} /></Button>
               <Button size="icon" variant="ghost" disabled={modoPlantilla} title="Plantillas" onClick={() => setPanel(panel === "plantilla" ? null : "plantilla")}><FileText className={panel === "plantilla" ? "text-wa" : ""} /></Button>
               <label className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md", modoPlantilla ? "pointer-events-none opacity-50" : "cursor-pointer hover:bg-accent")} title="Adjuntar foto, video o PDF">
@@ -364,7 +364,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
               <Textarea
                 rows={1}
                 disabled={modoPlantilla}
-                className="max-h-36 min-h-[40px] flex-1 resize-none border-0 bg-[#2a3942] disabled:opacity-50"
+                className="max-h-36 min-h-[40px] flex-1 resize-none border-0 bg-[#fde8ea] disabled:opacity-50"
                 placeholder={modoPlantilla ? "Texto libre deshabilitado fuera de la ventana de 24h — usa una plantilla" : "Escribe un mensaje"}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
