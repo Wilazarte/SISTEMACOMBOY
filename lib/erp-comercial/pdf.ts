@@ -105,3 +105,80 @@ export async function generarFichaPDF(equipo: Equipo, opts: { precio?: number; e
   });
   return Buffer.from(await pdf.save());
 }
+
+/** PDF real de una cotizacion del CRM (cabecera, cliente, lineas y total). Precios sin IGV, como en la ficha. */
+export async function generarCotizacionPDF(cot: {
+  numero: number;
+  createdAt: Date;
+  total: number;
+  notas: string | null;
+  cliente: { razonSocial: string; contacto: string; documento: string; tipoDocumento: string };
+  items: { cantidad: number; precioUnitario: number; subtotal: number; equipo: { codigo: string; nombre: string } }[];
+}) {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`Cotizacion ${cot.numero}`);
+  pdf.setAuthor("COMBOY VID");
+  const page: PDFPage = pdf.addPage([595.28, 841.89]); // A4
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const { width, height } = page.getSize();
+  const M = 48;
+  const money = (n: number) => `S/ ${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  page.drawRectangle({ x: 0, y: height - 90, width, height: 90, color: AZUL });
+  page.drawText("COMBOY VID", { x: M, y: height - 52, size: 24, font: bold, color: rgb(1, 1, 1) });
+  page.drawText("COTIZACION", { x: width - M - bold.widthOfTextAtSize("COTIZACION", 12), y: height - 46, size: 12, font: bold, color: rgb(1, 1, 1) });
+  const nro = `N° ${cot.numero}`;
+  page.drawText(nro, { x: width - M - font.widthOfTextAtSize(nro, 11), y: height - 64, size: 11, font, color: rgb(0.85, 0.9, 1) });
+
+  let y = height - 130;
+  page.drawText("Cliente", { x: M, y, size: 10, font: bold, color: GRIS });
+  y -= 16;
+  page.drawText(safe(cot.cliente.razonSocial), { x: M, y, size: 12, font: bold, color: NEGRO });
+  y -= 15;
+  page.drawText(safe(`${cot.cliente.tipoDocumento} ${cot.cliente.documento}  •  Contacto: ${cot.cliente.contacto}`), { x: M, y, size: 10, font, color: GRIS });
+  y -= 15;
+  page.drawText(safe(`Fecha: ${cot.createdAt.toLocaleDateString("es-PE")}`), { x: M, y, size: 10, font, color: GRIS });
+  y -= 30;
+
+  // Encabezado de tabla
+  page.drawRectangle({ x: M, y: y - 6, width: width - 2 * M, height: 20, color: rgb(0.9, 0.93, 0.98) });
+  page.drawText("Código", { x: M + 6, y, size: 10, font: bold, color: NEGRO });
+  page.drawText("Descripción", { x: M + 110, y, size: 10, font: bold, color: NEGRO });
+  page.drawText("Cant.", { x: width - M - 200, y, size: 10, font: bold, color: NEGRO });
+  page.drawText("P. unit.", { x: width - M - 130, y, size: 10, font: bold, color: NEGRO });
+  page.drawText("Subtotal", { x: width - M - 60, y, size: 10, font: bold, color: NEGRO });
+  y -= 26;
+
+  for (const it of cot.items) {
+    page.drawText(safe(it.equipo.codigo), { x: M + 6, y, size: 9.5, font, color: NEGRO });
+    page.drawText(safe(it.equipo.nombre).slice(0, 48), { x: M + 110, y, size: 9.5, font, color: NEGRO });
+    page.drawText(String(it.cantidad), { x: width - M - 194, y, size: 9.5, font, color: NEGRO });
+    page.drawText(safe(money(it.precioUnitario)), { x: width - M - 130, y, size: 9.5, font, color: NEGRO });
+    page.drawText(safe(money(it.subtotal)), { x: width - M - 60, y, size: 9.5, font, color: NEGRO });
+    y -= 20;
+  }
+
+  y -= 10;
+  page.drawLine({ start: { x: M, y }, end: { x: width - M, y }, thickness: 0.8, color: GRIS });
+  y -= 22;
+  const tot = `Total: ${money(cot.total)}`;
+  page.drawText(safe(tot), { x: width - M - bold.widthOfTextAtSize(safe(tot), 13), y, size: 13, font: bold, color: NEGRO });
+  y -= 16;
+  page.drawText("Precios en soles, sin IGV.", { x: width - M - font.widthOfTextAtSize("Precios en soles, sin IGV.", 9), y, size: 9, font, color: GRIS });
+
+  if (cot.notas) {
+    y -= 34;
+    page.drawText("Observaciones", { x: M, y, size: 10, font: bold, color: GRIS });
+    y -= 14;
+    for (const linea of wrap(cot.notas, font, 10, width - 2 * M).slice(0, 8)) {
+      page.drawText(linea, { x: M, y, size: 10, font, color: NEGRO });
+      y -= 13;
+    }
+  }
+
+  page.drawText(safe("Documento generado el " + new Date().toLocaleDateString("es-PE") + "  •  Precios sujetos a validez de la cotización"), {
+    x: M, y: 30, size: 8, font, color: GRIS,
+  });
+  return Buffer.from(await pdf.save());
+}

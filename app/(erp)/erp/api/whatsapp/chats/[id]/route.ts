@@ -15,3 +15,13 @@ export const GET = handler(async (_req: Request, { params }: Ctx) => {
   const ventanaAbierta = ultimoIn ? Date.now() - new Date(ultimoIn.createdAt).getTime() < 24 * 3600_000 : false;
   return { cliente, mensajes, ventanaAbierta };
 });
+
+// PATCH { iaPausada: boolean }: pausar o reactivar la IA en un chat
+export const PATCH = handler(async (req: Request, { params }: Ctx) => {
+  const b = await req.json();
+  return prisma.cliente.update({
+    where: { id: params.id },
+    data: { iaPausada: !!b.iaPausada, iaPausadaMotivo: b.iaPausada ? "Pausada por el equipo" : null },
+    select: { id: true, iaPausada: true, iaPausadaMotivo: true },
+  });
+});
