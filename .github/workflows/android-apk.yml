@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["android/**", "capacitor.config.ts", "movil/**", ".github/workflows/android-apk.yml"]
+    paths: ["android/**", "capacitor.config.ts", "movil/**", "package.json", ".github/workflows/android-apk.yml"]
   # En los PR solo se compila (prueba), no se publica
   pull_request:
-    paths: ["android/**", "capacitor.config.ts", "movil/**", ".github/workflows/android-apk.yml"]
+    paths: ["android/**", "capacitor.config.ts", "movil/**", "package.json", ".github/workflows/android-apk.yml"]
 
 permissions:
   contents: write
