@@ -6,7 +6,7 @@ import { Button, Field, Input, Modal, Select, Textarea, cn, ejecutarAsync, toast
 import { UNIDADES } from "@/lib/empresa";
 import { RUTA_SUCURSAL, getSesion, puedeVer } from "@/lib/auth";
 import { KEYS, r2, useStore } from "@/lib/storage";
-import { buscarProducto, crearProducto, normalizarNombre, solicitarProducto, sugerencias, sugerirCategoriaVigente, useCatalogo, type ProductoMaestro } from "@/lib/productos";
+import { buscarProducto, crearProducto, equivalentesDe, normalizarNombre, solicitarProducto, sugerencias, sugerirCategoriaVigente, useCatalogo, type ProductoMaestro } from "@/lib/productos";
 import { puedeCrearProductos } from "@/lib/productos-modelos";
 import { SelectCategoria } from "@/components/productos/Categorias";
 import { CamposAltaSede, altaConFicha, sedeDeFicha, useAltaSede } from "@/components/productos/AltaSede";
@@ -79,6 +79,8 @@ export function ProductoInput({
   const p = texto.trim() ? buscarProducto(texto) : undefined;
   const invalido = disponible && !!texto.trim() && !p && !libre?.(texto);
   const sug = invalido ? sugerencias(texto, 2) : [];
+  /** Misma función con otro nombre: no se puede crear (Williams 2026-12-28). */
+  const igual = invalido ? equivalentesDe({ nombre: texto })[0] : undefined;
 
   /** Al escribir: si ya es el nombre oficial (elegido de la lista) se fija con su producto. */
   const escribir = (t: string) => {
@@ -108,14 +110,21 @@ export function ProductoInput({
       {invalido && (
         <div className="mt-0.5 space-y-0.5 text-[11px]">
           <p className="text-rojo">No está en el catálogo maestro.</p>
+          {igual && (
+            <p className="text-amber-400">
+              Ya existe {igual.producto.nombre_normalizado} ({igual.producto.sku}) con la misma función. Elíjalo de la lista; no se crea con otro nombre.
+            </p>
+          )}
           {sug.map((s) => (
             <button key={s.p.id} type="button" onClick={() => onChange(s.p.nombre_normalizado, s.p)} className="block text-left text-blue-400 hover:underline">
               ¿Quisiste decir {s.p.nombre_normalizado} ({s.p.sku})?
             </button>
           ))}
-          <button type="button" onClick={() => setSolicitar(true)} className="flex items-center gap-1 text-amber-400 hover:underline">
-            <PackagePlus size={12} /> {puedeCrearProductos(getSesion()) || altaConFicha() ? "Crear producto nuevo" : "Solicitar nuevo producto maestro"}
-          </button>
+          {!igual && (
+            <button type="button" onClick={() => setSolicitar(true)} className="flex items-center gap-1 text-amber-400 hover:underline">
+              <PackagePlus size={12} /> {puedeCrearProductos(getSesion()) || altaConFicha() ? "Crear producto nuevo" : "Solicitar nuevo producto maestro"}
+            </button>
+          )}
         </div>
       )}
       {solicitar && <SolicitarProducto nombre={texto} modulo={modulo} onClose={() => setSolicitar(false)} onCreado={(nuevo) => onChange(nuevo.nombre_normalizado, nuevo)} />}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { UMBRAL_DUPLICADO, normalizarNombre, puedeCrearProductos, validarAltaSede, type AltaSede, type ProductoMaestro } from "@/lib/productos-modelos";
+import { buscarFuncionSimilar } from "@/lib/productos-funcion";
 
 type Similar = Pick<ProductoMaestro, "id" | "sku" | "nombre_display" | "nombre_normalizado" | "unidad"> & { similitud: number };
 
@@ -21,6 +22,7 @@ export async function GET(req: Request) {
  * POST /api/productos  { nombre, unidad, marca?, categoria?, descripcion?, forzar?, solicitudId? }
  * Alta en el catálogo maestro (quien tiene permiso de edición en Catálogo de productos, o creador / admin).
  * 409 PRODUCTO_YA_EXISTE  -> mismo nombre normalizado (o alias): se devuelve el producto a usar.
+ * 409 PRODUCTO_EQUIVALENTE -> misma función y medidas con otro nombre: no se crea (sin forzar).
  * 409 PRODUCTO_SIMILAR    -> parecido > 80 % (pg_trgm): "¿Quisiste decir…?"; se crea igual con forzar: true.
  */
 export async function POST(req: Request) {
@@ -66,6 +68,20 @@ export async function POST(req: Request) {
       { status: 409 }
     );
   }
+
+  // Misma función y medidas con otro nombre (Williams 2026-12-28): no se crea, aunque se fuerce.
+  const { data: catalogo, error: eCatalogo } = await sb.from("productos_maestro").select("id, sku, nombre_display, nombre_normalizado, descripcion, marca, categoria, unidad, activo").range(0, 9999);
+  if (eCatalogo) return NextResponse.json(faltaCatalogo(eCatalogo) ? SIN_CATALOGO : { error: eCatalogo.message }, { status: faltaCatalogo(eCatalogo) ? 501 : 400 });
+  const igual = buscarFuncionSimilar({ nombre, descripcion: txt(b.descripcion), marca: txt(b.marca), categoria: txt(b.categoria), unidad: txt(b.unidad) || "UND" }, catalogo ?? []).find((x) => x.resultado.nivel === "EQUIVALENTE");
+  if (igual)
+    return NextResponse.json(
+      {
+        error: "PRODUCTO_EQUIVALENTE",
+        sugerencia: igual.producto,
+        mensaje: `No se crea: ya existe ${igual.producto.nombre_display} (${igual.producto.sku}) con la misma función${igual.resultado.motivos.length > 1 ? ` (${igual.resultado.motivos.slice(1).join("; ")})` : ""}. Use ese producto; no se registra el mismo artículo con otro nombre.`,
+      },
+      { status: 409 }
+    );
 
   // Parecido > 80 %: "¿Quisiste decir…?"
   if (b.forzar !== true) {
