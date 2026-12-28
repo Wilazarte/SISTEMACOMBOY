@@ -88,6 +88,8 @@ model Cliente {
   fechaGanado     DateTime?
   encuestaEnviada Boolean   @default(false)
   optIn           Boolean   @default(true) // acepta recibir WhatsApp
+  iaPausada       Boolean   @default(false) // true: la IA no responde en su chat de WhatsApp (lo atiende una persona)
+  iaPausadaMotivo String?   // "Respuesta manual" | "Pidió humano" | "IA no sabe responder"
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -247,7 +249,7 @@ model Mensaje {
   estado      String        @default("PENDIENTE") // PENDIENTE | ENVIADO | ENTREGADO | LEIDO | FALLIDO | SIMULADO | RECIBIDO
   error       String?
   leido       Boolean       @default(false) // para mensajes IN: leido por el agente
-  origen      String        @default("MANUAL") // MANUAL | OFERTA | CAMPANA | AUTOMATIZACION | WEBHOOK
+  origen      String        @default("MANUAL") // MANUAL | OFERTA | CAMPANA | AUTOMATIZACION | WEBHOOK | IA
   envio       CampanaEnvio?
   createdAt   DateTime      @default(now())
 }

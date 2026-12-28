@@ -2,6 +2,7 @@
 // Docs: https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages
 import { readFile } from "fs/promises";
 import path from "path";
+import { createHmac, timingSafeEqual } from "crypto";
 import { prisma } from "./prisma";
 import { normalizarTelefono } from "./utils";
 import { renderPlantilla, variablesUsadas, type Vars } from "./templates";
@@ -9,16 +10,37 @@ import { renderPlantilla, variablesUsadas, type Vars } from "./templates";
 const API_VERSION = process.env.WHATSAPP_API_VERSION || "v21.0";
 
 export function waConfigurado() {
-  return Boolean(process.env.WHATSAPP_TOKEN && process.env.PHONE_NUMBER_ID);
+  return Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 }
 
 function baseUrl() {
-  return `https://graph.facebook.com/${API_VERSION}/${process.env.PHONE_NUMBER_ID}`;
+  return `https://graph.facebook.com/${API_VERSION}/${process.env.WHATSAPP_PHONE_NUMBER_ID}`;
 }
 
 /** Codigo de Meta: mensaje fuera de la ventana de 24h (solo se permiten plantillas aprobadas) */
 export const ERROR_VENTANA = 131047;
 export const MSG_VENTANA = `${ERROR_VENTANA}: Fuera de la ventana de 24h. Envía una plantilla aprobada.`;
+
+/** Verifica la firma X-Hub-Signature-256 que Meta envia en cada webhook (usa WHATSAPP_APP_SECRET). */
+export function firmaMetaValida(cuerpoCrudo: string, cabecera: string | null): boolean {
+  const secreto = (process.env.WHATSAPP_APP_SECRET ?? "").trim();
+  if (!secreto) return false;
+  if (!cabecera?.startsWith("sha256=")) return false;
+  const esperada = createHmac("sha256", secreto).update(cuerpoCrudo, "utf8").digest("hex");
+  const a = Buffer.from(cabecera.slice("sha256=".length), "utf8");
+  const b = Buffer.from(esperada, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Ventana de 24 h: WhatsApp solo deja texto libre si el cliente escribio en las ultimas 24 h. */
+export async function ventanaAbierta(clienteId: string): Promise<boolean> {
+  const ultimoIn = await prisma.mensaje.findFirst({
+    where: { clienteId, direccion: "IN" },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  return ultimoIn ? Date.now() - new Date(ultimoIn.createdAt).getTime() < 24 * 3600_000 : false;
+}
 
 export class WaApiError extends Error {
   constructor(message: string, public code?: number) {
@@ -29,7 +51,7 @@ export class WaApiError extends Error {
 async function graphUrl(url: string, init: RequestInit = {}) {
   const res = await fetch(url, {
     ...init,
-    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, ...(init.headers || {}) },
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`, ...(init.headers || {}) },
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -132,7 +154,7 @@ export interface EnviarOpts {
   clienteId: string;
   texto?: string;
   media?: MediaInput;
-  origen?: "MANUAL" | "OFERTA" | "CAMPANA" | "AUTOMATIZACION";
+  origen?: "MANUAL" | "OFERTA" | "CAMPANA" | "AUTOMATIZACION" | "IA";
   /** Si la plantilla tiene metaTemplateName, se envia como template aprobado (fuera de ventana 24h) */
   plantilla?: { contenido: string; metaTemplateName: string | null; idioma: string } | null;
   vars?: Vars;
@@ -144,7 +166,9 @@ export interface EnviarOpts {
 export async function enviarWhatsApp(o: EnviarOpts) {
   const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: o.clienteId } });
   const to = normalizarTelefono(cliente.telefono);
-  const usaTemplate = Boolean(o.plantilla?.metaTemplateName) && !o.media;
+  // Dentro de 24 h va texto libre (con la plantilla ya renderizada); fuera de 24 h, plantilla aprobada de Meta
+  const dentroVentana = await ventanaAbierta(cliente.id);
+  const usaTemplate = Boolean(o.plantilla?.metaTemplateName) && !o.media && !dentroVentana;
   const mt = o.metaTemplate;
   const texto =
     o.texto ??

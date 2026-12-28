@@ -7,7 +7,7 @@
 //
 // Secretos (Supabase → Edge Functions → Secrets):
 //   RESEND_API_KEY, AVISOS_FROM (ej. "ERP COMBOY VID <avisos@comboyvid.com>")   -> correo (resend.com)
-//   WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE (opcional)              -> WhatsApp Cloud API (Meta)
+//   WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TEMPLATE (opcional)              -> WhatsApp Cloud API (Meta)
 //   WEBHOOK_SECRET  -> mismo valor en la cabecera "x-webhook-secret" del Database Webhook
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
 // Sin RESEND_* o WHATSAPP_* ese canal se salta (no falla).
@@ -43,7 +43,7 @@ async function enviarCorreo(para: string, asunto: string, html: string): Promise
 }
 
 async function enviarWhatsApp(telefono: string, texto: string, modulo: string, autor: string): Promise<string> {
-  if (!env("WHATSAPP_TOKEN") || !env("WHATSAPP_PHONE_ID")) return "whatsapp: sin configurar";
+  if (!env("WHATSAPP_ACCESS_TOKEN") || !env("WHATSAPP_PHONE_NUMBER_ID")) return "whatsapp: sin configurar";
   const numero = telefono.replace(/\D/g, "");
   // Fuera de la ventana de 24 h Meta exige una plantilla aprobada (WHATSAPP_TEMPLATE con 3 variables: módulo, autor, texto)
   const cuerpo = env("WHATSAPP_TEMPLATE")
@@ -58,9 +58,9 @@ async function enviarWhatsApp(telefono: string, texto: string, modulo: string, a
         },
       }
     : { messaging_product: "whatsapp", to: numero, type: "text", text: { body: `ERP COMBOY VID · Observación de Gerencia en ${modulo} (${autor}):\n${texto}` } };
-  const r = await fetch(`https://graph.facebook.com/v20.0/${env("WHATSAPP_PHONE_ID")}/messages`, {
+  const r = await fetch(`https://graph.facebook.com/v20.0/${env("WHATSAPP_PHONE_NUMBER_ID")}/messages`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${env("WHATSAPP_TOKEN")}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${env("WHATSAPP_ACCESS_TOKEN")}`, "Content-Type": "application/json" },
     body: JSON.stringify(cuerpo),
   });
   return r.ok ? `whatsapp ok ${numero}` : `whatsapp ${numero}: ${r.status} ${await r.text()}`;

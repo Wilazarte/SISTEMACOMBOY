@@ -3,9 +3,12 @@
 // Token de verificacion = WHATSAPP_VERIFY_TOKEN. Suscribir campo "messages".
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/erp-comercial/prisma";
-import { ERROR_VENTANA, MSG_VENTANA } from "@/lib/erp-comercial/whatsapp";
+import { ERROR_VENTANA, MSG_VENTANA, firmaMetaValida } from "@/lib/erp-comercial/whatsapp";
+import { responderConIA } from "@/lib/erp-comercial/ia";
 
 export const dynamic = "force-dynamic";
+// La IA puede tardar varios segundos (llamada a Claude + herramientas)
+export const maxDuration = 60;
 
 // Limpia comillas/espacios/saltos de linea tipicos al pegar la variable en Vercel
 const limpiar = (v?: string | null) => (v ?? "").trim().replace(/^['"]+|['"]+$/g, "").trim();
@@ -15,8 +18,9 @@ export async function GET(req: Request) {
   const mode = p.get("hub.mode");
   const token = limpiar(p.get("hub.verify_token"));
   const challenge = p.get("hub.challenge") ?? "";
-  const VERIFY_TOKEN = limpiar(process.env.WHATSAPP_VERIFY_TOKEN) || "comboy-verify-2026";
-  const ok = mode === "subscribe" && token === VERIFY_TOKEN;
+  // Sin WHATSAPP_VERIFY_TOKEN en el entorno no hay verificacion: nunca se usa un valor de respaldo en el codigo
+  const VERIFY_TOKEN = limpiar(process.env.WHATSAPP_VERIFY_TOKEN);
+  const ok = Boolean(VERIFY_TOKEN) && mode === "subscribe" && token === VERIFY_TOKEN;
   console.log("[webhook] verificacion", {
     mode, tokenRecibido: token, envDefinida: !!process.env.WHATSAPP_VERIFY_TOKEN,
     envLargo: process.env.WHATSAPP_VERIFY_TOKEN?.length ?? 0, ok,
@@ -38,7 +42,18 @@ type WaMsg = {
 };
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => null);
+  // Firma de Meta (X-Hub-Signature-256) con WHATSAPP_APP_SECRET. Sin el secreto no se puede verificar: se avisa y se acepta.
+  const crudo = await req.text();
+  if (process.env.WHATSAPP_APP_SECRET) {
+    if (!firmaMetaValida(crudo, req.headers.get("x-hub-signature-256"))) {
+      console.warn("[webhook] firma invalida, se descarta el evento");
+      return NextResponse.json({ ok: true });
+    }
+  } else {
+    console.warn("[webhook] falta WHATSAPP_APP_SECRET: no se verifica la firma");
+  }
+  const body = (() => { try { return JSON.parse(crudo); } catch { return null; } })();
+  const clientesConMensajeNuevo = new Set<string>();
   try {
     for (const entry of body?.entry ?? []) {
       for (const change of entry.changes ?? []) {
@@ -90,7 +105,14 @@ export async function POST(req: Request) {
           });
           // La ventana de 24h se calcula desde el ultimo mensaje IN (createdAt = hora real de Meta), ver chats/[id]
           await prisma.cliente.update({ where: { id: cliente.id }, data: { ultimoContacto: new Date(Number(m.timestamp) * 1000) } });
+          if (m.type === "text" || m.interactive || m.button) clientesConMensajeNuevo.add(cliente.id);
         }
+      }
+    }
+    // IA: responde una vez por cliente con los mensajes nuevos (si esta activa y el chat no esta pausado)
+    if (process.env.IA_WHATSAPP_ACTIVA === "true") {
+      for (const clienteId of clientesConMensajeNuevo) {
+        await responderConIA(clienteId).catch((e) => console.error("[IA] error", e));
       }
     }
   } catch (e) {

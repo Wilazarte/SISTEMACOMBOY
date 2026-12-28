@@ -7,6 +7,8 @@ import { enviarOferta } from "@/lib/erp-comercial/ofertas";
 export const POST = handler(async (req: Request) => {
   const b = await req.json();
   if (!b.clienteId) throw new Error("Falta clienteId");
+  // Si una persona responde a mano, la IA se pausa en esa conversacion
+  await prisma.cliente.update({ where: { id: b.clienteId }, data: { iaPausada: true, iaPausadaMotivo: "Respuesta manual" } });
 
   // Plantilla aprobada en Meta: { metaTemplate: { name, idioma, cuerpo, valores: { "1": "Juan" } } }
   if (b.metaTemplate?.name) {
