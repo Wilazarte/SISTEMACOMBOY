@@ -11,6 +11,8 @@ import { Button, toast } from "@/components/ui";
 import { FirmaPad } from "@/components/FirmaPad";
 import { getSesion } from "@/lib/auth";
 import { guardarArchivo } from "@/lib/guardarArchivo";
+import { esCapacitor } from "@/lib/offline/plataforma";
+import { compartirPdfNativo } from "@/lib/movil/compartirPdf";
 import { EV_PDF, descargarBytes, marcarHostVisor, type PdfVista, type ZonaFirma } from "@/lib/visorPdf";
 import { anchoTicketPx, binarizar, imprimirTicketNitido } from "@/lib/ticketNitido";
 
@@ -215,8 +217,23 @@ export function VisorPDF() {
   const archivo = `${vista.nombre}.pdf`;
   const listo = !!bytes && !cargando;
 
+  // App Android: el WebView no imprime (window.print no hace nada). El PDF va al menú Compartir del
+  // celular, desde donde se imprime con la app de PDF o la impresora.
+  const imprimirNativo = async () => {
+    if (!bytes) return;
+    setOcupado(true);
+    try {
+      await compartirPdfNativo(bytes, archivo, { titulo: `Imprimir ${vista.nombre}` });
+    } catch {
+      toast("No se pudo preparar el PDF para imprimir", "error");
+    } finally {
+      setOcupado(false);
+    }
+  };
+
   const imprimir = () => {
     if (!bytes) return;
+    if (esCapacitor()) return void imprimirNativo();
     if (esMovil() || esAppEscritorio()) return imprimirImagenes(paginas);
     if ((paginas[0]?.w ?? 999) <= 100) return void imprimirTicketNitido(bytes, vista.nombre).catch(() => imprimirImagenes(paginas));
     try {
@@ -250,8 +267,19 @@ export function VisorPDF() {
     if (!bytes) return;
     const texto = vista.whatsapp?.texto || `Le envío el documento ${vista.nombre} - COMBOY VID`;
     const numero = vista.whatsapp?.numero ?? "";
-    const file = new File([bytes as BlobPart], archivo, { type: "application/pdf" });
     setOcupado(true);
+    // App Android: el WebView no tiene navigator.share ni descargas; el PDF va en el menú Compartir (elegir WhatsApp)
+    if (esCapacitor()) {
+      try {
+        await compartirPdfNativo(bytes, archivo, { texto, titulo: vista.nombre });
+      } catch {
+        toast("No se pudo compartir el PDF", "error");
+      } finally {
+        setOcupado(false);
+      }
+      return;
+    }
+    const file = new File([bytes as BlobPart], archivo, { type: "application/pdf" });
     try {
       // Celular / Windows: menú Compartir del sistema con el PDF adjunto (elegir WhatsApp)
       if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
