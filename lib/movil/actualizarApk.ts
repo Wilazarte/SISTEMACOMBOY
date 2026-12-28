@@ -45,8 +45,9 @@ interface ReleaseGh {
 /** Busca el APK más nuevo publicado. Devuelve null si no hay uno más nuevo o si no hay red. */
 export async function buscarActualizacionApk(): Promise<ActualizacionApk | null> {
   if (!esCapacitor()) return null;
-  const actual = await buildInstalado();
-  if (actual === null) return null;
+  // Sin el plugin de versión, la app instalada es anterior a este aviso: se trata como build 0
+  // (ofrece la última versión publicada una vez).
+  const actual = (await buildInstalado()) ?? 0;
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, {
       headers: { Accept: "application/vnd.github+json" },
