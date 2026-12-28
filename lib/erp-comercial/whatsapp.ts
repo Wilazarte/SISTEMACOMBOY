@@ -238,3 +238,30 @@ export async function enviarWhatsApp(o: EnviarOpts) {
     return prisma.mensaje.update({ where: { id: msg.id }, data: { estado: "FALLIDO", error } });
   }
 }
+
+export interface NuevaPlantillaMeta {
+  /** nombre interno de Meta: minusculas, numeros y guion bajo */
+  nombre: string;
+  idioma: string;
+  /** UTILITY (informativa) o MARKETING (ofertas) */
+  categoria: "UTILITY" | "MARKETING";
+  /** texto con variables {{1}}, {{2}}... en orden */
+  cuerpo: string;
+  /** ejemplo de cada variable, Meta lo exige para revisar la plantilla */
+  ejemplos: string[];
+}
+
+/** Crea una plantilla en la cuenta de WhatsApp Business. Meta la revisa antes de aprobarla. */
+export async function crearPlantillaMeta(p: NuevaPlantillaMeta): Promise<{ id: string; status: string }> {
+  const waba = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID;
+  if (!waba) throw new Error("Falta WHATSAPP_BUSINESS_ACCOUNT_ID en Vercel (Meta > WhatsApp Manager > ID de la cuenta)");
+  const vars = variablesMeta(p.cuerpo);
+  const body: Record<string, unknown> = { type: "BODY", text: p.cuerpo };
+  if (vars.length) body.example = { body_text: [p.ejemplos.slice(0, vars.length)] };
+  const url = `https://graph.facebook.com/${API_VERSION}/${waba}/message_templates`;
+  return graphUrl(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: p.nombre, language: p.idioma, category: p.categoria, components: [body] }),
+  });
+}
