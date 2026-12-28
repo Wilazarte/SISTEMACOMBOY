@@ -64,6 +64,9 @@ export const SERIE_NOTA = {
   NOTA_DEBITO: { FACTURA: "FD06", BOLETA: "BD06" },
 } as const;
 
+/** Abancay (Nubefact): la nota de débito de factura es FB08, las demás series siguen igual. */
+export const serieNotaSede = (s: string): string => (s === "FD08" ? "FB08" : s);
+
 /** Catálogo 09 (notas de crédito) y 10 (notas de débito): los motivos que emite el ERP. */
 export const MOTIVOS_NOTA = {
   NOTA_CREDITO: [
@@ -419,7 +422,8 @@ export async function crearNota(d: DatosNota, vendedor: string, rol: Rol): Promi
     items = [{ id: uid(), productoNombre: "", descripcion: `${sustento} (${orig.numero})`, unidad: "UND", ancho: 0, alto: 0, m2: 0, cantidad: 1, precio: monto, total: monto }];
   }
   const t = totalesVenta(items, conIgv, descuento, preciosConIgv);
-  const serie = serieSede(SERIE_NOTA[d.tipo][orig.tipo]); // Secocha: FC02, BC02, FD02, BD02
+  // Abancay: la nota de débito de factura se registró en Nubefact como FB08 (no FD08)
+  const serie = serieNotaSede(serieSede(SERIE_NOTA[d.tipo][orig.tipo])); // Secocha: FC02, BC02, FD02, BD02
   const numero = await correlativoNota(serie);
   const ahora = new Date().toISOString();
   const nota: ComprobanteVenta = {

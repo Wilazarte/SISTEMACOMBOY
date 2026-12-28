@@ -17,5 +17,11 @@ export const fijarSucursalActual = (s: SucursalActual): void => {
   actual = s;
 };
 export const getSucursalActual = (): SucursalActual => actual;
+
+/** Dirección del establecimiento de la sede (la que registró Nubefact). Sin entrada = dirección de Arequipa. */
+const DIRECCION_SUCURSAL: Record<string, string> = {
+  ABA: "Av. Panamericana s/n (a una cuadra de Marvisur), Abancay, Apurímac",
+};
+export const direccionSucursal = (): string | null => DIRECCION_SUCURSAL[actual.codigo.toUpperCase()] ?? null;
 /** Sufijo de serie de la sucursal en pantalla: "05" Secocha, "08" Abancay. Sede desconocida: "05". */
 export const sufijoSerieSucursal = (): string => SUFIJO_SERIE[actual.codigo.toUpperCase()] ?? "05";
