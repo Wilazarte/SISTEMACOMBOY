@@ -21,7 +21,7 @@ detecta al subir y lo deja en `conflictos`.
    supabase functions deploy notificar-observacion --no-verify-jwt
    supabase secrets set WEBHOOK_SECRET=<una clave larga>
    supabase secrets set RESEND_API_KEY=<clave de resend.com> AVISOS_FROM="ERP COMBOY VID <avisos@comboyvid.com>"
-   supabase secrets set WHATSAPP_TOKEN=<token de Meta> WHATSAPP_PHONE_ID=<id del número> WHATSAPP_TEMPLATE=<plantilla aprobada>
+   supabase secrets set WHATSAPP_ACCESS_TOKEN=<token de Meta> WHATSAPP_PHONE_NUMBER_ID=<id del número> WHATSAPP_TEMPLATE=<plantilla aprobada>
    ```
    (o desde el panel: Edge Functions → Deploy new function, pegando el archivo).
 3. Supabase → Database → Webhooks → Create: tabla `observaciones`, evento INSERT, tipo "Supabase Edge

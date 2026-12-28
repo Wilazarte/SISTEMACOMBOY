@@ -1,6 +1,6 @@
 // Proxy para descargar media entrante de WhatsApp (requiere token)
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  const token = process.env.WHATSAPP_TOKEN;
+  const token = process.env.WHATSAPP_ACCESS_TOKEN;
   if (!token) return new Response("WhatsApp no configurado", { status: 404 });
   const v = process.env.WHATSAPP_API_VERSION || "v21.0";
   const meta = await fetch(`https://graph.facebook.com/${v}/${params.id}`, { headers: { Authorization: `Bearer ${token}` } });

@@ -86,7 +86,7 @@ export function AutoClient({
               <>
                 <Badge variant="warning">{wa.modo === "SIMULACION" ? "Modo simulación" : "Error"}</Badge>
                 <p className="text-muted-foreground">
-                  {wa.error ?? "Configura WHATSAPP_TOKEN y PHONE_NUMBER_ID en el archivo .env y reinicia el servidor. Mientras tanto los mensajes se registran como SIMULADO."}
+                  {wa.error ?? "Configura WHATSAPP_ACCESS_TOKEN y WHATSAPP_PHONE_NUMBER_ID en el archivo .env y reinicia el servidor. Mientras tanto los mensajes se registran como SIMULADO."}
                 </p>
               </>
             )}

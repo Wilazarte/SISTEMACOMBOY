@@ -10,11 +10,11 @@ import { renderPlantilla, variablesUsadas, type Vars } from "./templates";
 const API_VERSION = process.env.WHATSAPP_API_VERSION || "v21.0";
 
 export function waConfigurado() {
-  return Boolean(process.env.WHATSAPP_TOKEN && process.env.PHONE_NUMBER_ID);
+  return Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 }
 
 function baseUrl() {
-  return `https://graph.facebook.com/${API_VERSION}/${process.env.PHONE_NUMBER_ID}`;
+  return `https://graph.facebook.com/${API_VERSION}/${process.env.WHATSAPP_PHONE_NUMBER_ID}`;
 }
 
 /** Codigo de Meta: mensaje fuera de la ventana de 24h (solo se permiten plantillas aprobadas) */
@@ -51,7 +51,7 @@ export class WaApiError extends Error {
 async function graphUrl(url: string, init: RequestInit = {}) {
   const res = await fetch(url, {
     ...init,
-    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, ...(init.headers || {}) },
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`, ...(init.headers || {}) },
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
