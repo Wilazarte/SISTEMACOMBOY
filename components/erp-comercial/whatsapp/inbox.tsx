@@ -39,11 +39,11 @@ function hora(d: string | Date) {
 
 export function Ticks({ estado }: { estado: string }) {
   if (estado === "LEIDO") return <CheckCheck className="h-3.5 w-3.5 text-sky-400" />;
-  if (estado === "ENTREGADO") return <CheckCheck className="h-3.5 w-3.5 text-slate-400" />;
-  if (estado === "ENVIADO") return <Check className="h-3.5 w-3.5 text-slate-400" />;
+  if (estado === "ENTREGADO") return <CheckCheck className="h-3.5 w-3.5 text-[#AEBAC1]" />;
+  if (estado === "ENVIADO") return <Check className="h-3.5 w-3.5 text-[#AEBAC1]" />;
   if (estado === "SIMULADO") return <span title="Modo simulación"><FlaskConical className="h-3.5 w-3.5 text-amber-300" /></span>;
   if (estado === "FALLIDO") return <AlertCircle className="h-3.5 w-3.5 text-rose-400" />;
-  return <Clock className="h-3.5 w-3.5 text-slate-400" />;
+  return <Clock className="h-3.5 w-3.5 text-[#AEBAC1]" />;
 }
 
 export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: string; plantillas: Plantilla[]; equipos: EquipoL[]; simulacion: boolean }) {
@@ -168,7 +168,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
             {simulacion && <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-300">Modo simulación</span>}
           </div>
           <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-[#AEBAC1]" />
             <Input className="border-0 bg-[#111b21] pl-8" placeholder="Buscar cliente o número" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
@@ -185,10 +185,10 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium">{c.razonSocial}</span>
-                  {c.ultimo && <span className={cn("shrink-0 text-[11px]", c.noLeidos ? "text-wa" : "text-muted-foreground")}>{hora(c.ultimo.createdAt)}</span>}
+                  {c.ultimo && <span className={cn("shrink-0 text-[11px]", c.noLeidos ? "text-wa" : "text-[#AEBAC1]")}>{hora(c.ultimo.createdAt)}</span>}
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
+                  <span className="flex min-w-0 items-center gap-1 truncate text-xs text-[#AEBAC1]">
                     {c.ultimo?.direccion === "OUT" && <Ticks estado={c.ultimo.estado} />}
                     <span className="truncate">{c.ultimo ? c.ultimo.contenido || `[${c.ultimo.tipo}]` : `+${c.telefono}`}</span>
                   </span>
@@ -203,10 +203,10 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
       {/* Conversacion */}
       <div className={cn("flex min-w-0 flex-1 flex-col", !activo && "hidden md:flex")}>
         {!conv || !activo ? (
-          <div className="wa-pattern grid flex-1 place-items-center text-center text-sm text-muted-foreground">
+          <div className="wa-pattern grid flex-1 place-items-center text-center text-sm text-[#AEBAC1]">
             <div>
               <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-full bg-wa/10"><Send className="h-7 w-7 text-wa" /></div>
-              <div className="text-base font-medium text-foreground">COMBOY WhatsApp Business</div>
+              <div className="text-base font-medium text-[#E9EDEF]">COMBOY WhatsApp Business</div>
               <div>Selecciona un chat para empezar a conversar</div>
             </div>
           </div>
@@ -216,7 +216,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
               <button className="md:hidden" onClick={() => setActivo(undefined)}><X className="h-5 w-5" /></button>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{conv.cliente.razonSocial}</div>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#AEBAC1]">
                   +{conv.cliente.telefono} · {conv.cliente.contacto} · {LABEL_REGION[conv.cliente.region]}
                 </div>
               </div>
@@ -271,7 +271,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
                 {tplsError ? (
                   <div className="text-rose-300">No se pudieron cargar las plantillas: {tplsError}</div>
                 ) : !tplsMeta ? (
-                  <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />Cargando plantillas aprobadas…</div>
+                  <div className="flex items-center gap-2 text-[#AEBAC1]"><Loader2 className="h-3.5 w-3.5 animate-spin" />Cargando plantillas aprobadas…</div>
                 ) : tplsMeta.length === 0 ? (
                   <div className="text-amber-200">No tienes plantillas aprobadas en Meta. Créalas en WhatsApp Manager › Plantillas de mensajes.</div>
                 ) : (
@@ -287,7 +287,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
                         <div className="flex flex-wrap gap-2">
                           {tplActual.variables.map((k, i) => (
                             <label key={k} className="flex items-center gap-1.5">
-                              <span className="font-mono text-muted-foreground">{`{{${k}}}`}</span>
+                              <span className="font-mono text-[#AEBAC1]">{`{{${k}}}`}</span>
                               <Input
                                 className="h-8 w-44 border-0 bg-[#2a3942]"
                                 placeholder={i === 0 ? "Nombre del cliente" : `Valor ${k}`}
@@ -299,7 +299,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
                         </div>
                       )}
                       {tplActual && (
-                        <div className="whitespace-pre-wrap rounded-md bg-wa-bubble px-2.5 py-1.5 text-sm text-foreground">{renderMeta(tplActual.cuerpo, tplVals) || `[${tplActual.name}]`}</div>
+                        <div className="whitespace-pre-wrap rounded-md bg-wa-bubble px-2.5 py-1.5 text-sm text-[#E9EDEF]">{renderMeta(tplActual.cuerpo, tplVals) || `[${tplActual.name}]`}</div>
                       )}
                     </div>
                     <Button
@@ -350,7 +350,7 @@ export function Inbox({ inicial, plantillas, equipos, simulacion }: { inicial?: 
                     {p.nombre}
                   </button>
                 ))}
-                <span className="w-full text-[11px] text-muted-foreground">Las variables {"{nombre} {empresa} {vendedor} {region} {fecha}"} se reemplazan al enviar.</span>
+                <span className="w-full text-[11px] text-[#AEBAC1]">Las variables {"{nombre} {empresa} {vendedor} {region} {fecha}"} se reemplazan al enviar.</span>
               </div>
             )}
 
