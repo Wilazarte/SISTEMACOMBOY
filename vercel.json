@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/erp/api/cron/automatizaciones", "schedule": "0 * * * *" }
+  ]
+}
