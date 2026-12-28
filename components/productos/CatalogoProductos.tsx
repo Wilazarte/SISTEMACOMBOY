@@ -10,6 +10,7 @@ import { SolicitarProducto } from "@/components/productos/ProductoInput";
 import { CamposAltaSede, ListaAltasSede, altaConFicha, sedeDeFicha, useAltaSede } from "@/components/productos/AltaSede";
 import { ImportarCatalogo } from "@/components/productos/ImportarCatalogo";
 import { puedeCrearProductos } from "@/lib/productos-modelos";
+import { revisarCatalogoFuncion } from "@/lib/productos-funcion";
 import { FiltroCategoria, GestionCategorias, SelectCategoria, contarCategorias, pasaCategoria } from "@/components/productos/Categorias";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
 import { getSesion } from "@/lib/auth";
@@ -442,6 +443,8 @@ function posiblesDuplicados(productos: ProductoMaestro[]): Par[] {
 
 function Duplicados({ pares, admin }: { pares: Par[]; admin: boolean }) {
   const { productos } = useCatalogo();
+  // Misma función y medidas con distinto nombre (Williams 2026-12-28): se revisa todo el catálogo
+  const funcionales = useMemo(() => revisarCatalogoFuncion(productos), [productos]);
   const [manual, setManual] = useState<{ origen: string; destino: string }>({ origen: "", destino: "" });
   const unificar = async (origen: ProductoMaestro, destino: ProductoMaestro) => {
     if (!confirm(`¿Unificar ${origen.sku} "${origen.nombre_normalizado}" en ${destino.sku} "${destino.nombre_normalizado}"?\n\nEl stock de ${origen.sku} se suma a ${destino.sku} en cada almacén y el nombre antiguo queda como alias. No se puede deshacer.`)) return;
@@ -475,6 +478,25 @@ function Duplicados({ pares, admin }: { pares: Par[]; admin: boolean }) {
           </div>
         </Card>
       )}
+      <Card>
+        <CardHeader title="Misma función, distinto nombre" subtitle="Productos con la misma función y las mismas medidas que están con nombres distintos. Revise y unifique: no deben existir dos." />
+        <Table head={["Función y medidas", "Productos del grupo", "Unidad"]} empty={funcionales.length === 0}>
+          {funcionales.map((g) => (
+            <tr key={g.productos.map((p) => p.id).join("|")}>
+              <Td className="max-w-[260px]">
+                <span className="block truncate">{g.firma}</span>
+                <span className="text-[11px] text-plomo-500">{`${g.productos.length} productos`}</span>
+              </Td>
+              <Td className="max-w-[420px]">
+                {g.productos.map((p) => (
+                  <span key={p.id} className="block truncate">{`${p.sku} · ${p.nombre_normalizado}${p.marca ? ` · ${p.marca}` : ""}`}</span>
+                ))}
+              </Td>
+              <Td>{[...new Set(g.productos.map((p) => p.unidad))].join(" / ")}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
       <Card>
         <CardHeader title="Posibles duplicados" subtitle="Nombres parecidos en el catálogo. Revise y unifique los que son el mismo producto físico." />
         <Table head={["Producto A", "Producto B", "Parecido", ...(admin ? ["Unificar"] : [])]} empty={pares.length === 0}>

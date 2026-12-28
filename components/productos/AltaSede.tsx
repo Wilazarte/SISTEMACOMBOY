@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { enSucursal, getVistaSede, hoy, subirComprobanteGasto } from "@/lib/storage";
 import { altaSedeVacia, validarAltaSede, type AltaSede } from "@/lib/productos-modelos";
 import { getSucursalActual } from "@/lib/sucursalActual";
+import { EstadoRuc } from "@/components/EstadoRuc";
 
 /** ¿Las pantallas trabajan para Secocha? Ahí el alta de productos va con ficha y sin permiso de catálogo. */
 export const altaConFicha = (): boolean => enSucursal();
@@ -72,6 +73,7 @@ export function CamposAltaSede({ alta, setAlta, className }: { alta: AltaSede; s
         </Field>
         <Field label="RUC del proveedor">
           <Input value={alta.proveedorRuc ?? ""} onChange={set("proveedorRuc")} inputMode="numeric" maxLength={11} />
+          <EstadoRuc ruc={alta.proveedorRuc} onValidado={(r) => setAlta({ ...alta, proveedor: r.razon_social })} />
         </Field>
         <Field label="Proveedor" className="md:col-span-2">
           <Input value={alta.proveedor ?? ""} onChange={set("proveedor")} />

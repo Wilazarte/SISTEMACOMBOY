@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/erp-comercial
 import { Field, Input, Select } from "@/components/erp-comercial/ui/input";
 import { api } from "@/lib/erp-comercial/api-client";
 import { ETAPAS, LABEL_ETAPA, LABEL_REGION, LABEL_TIPO, REGIONES, TIPOS_CLIENTE } from "@/lib/erp-comercial/constants";
+import { EstadoRuc } from "@/components/EstadoRuc";
 
 export function ClienteForm({ cliente, vendedores, trigger }: { cliente?: Cliente; vendedores: Vendedor[]; trigger: React.ReactNode }) {
   const router = useRouter();
@@ -49,6 +50,7 @@ export function ClienteForm({ cliente, vendedores, trigger }: { cliente?: Client
           </Field>
           <Field label={f.tipoDocumento === "RUC" ? "RUC (11 dígitos)" : "DNI (8 dígitos)"} className="sm:col-span-2">
             <Input value={f.documento} maxLength={f.tipoDocumento === "RUC" ? 11 : 8} onChange={(e) => set("documento", e.target.value.replace(/\D/g, ""))} />
+            {f.tipoDocumento === "RUC" && <EstadoRuc ruc={f.documento} onValidado={(r) => set("razonSocial", r.razon_social)} />}
           </Field>
           <Field label="Razón social / Nombre" className="sm:col-span-3"><Input value={f.razonSocial} onChange={(e) => set("razonSocial", e.target.value)} /></Field>
           <Field label="Contacto"><Input value={f.contacto} onChange={(e) => set("contacto", e.target.value)} /></Field>

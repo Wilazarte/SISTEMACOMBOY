@@ -12,9 +12,11 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "./supabase/client";
 import { ProductoError, UMBRAL_SUGERENCIA, normalizarNombre, similitud, type AliasProducto, type AltaSede, type ProductoMaestro, type SolicitudProducto } from "./productos-modelos";
 import { CATEGORIAS_BASE, categoriaOficial, sugerirCategoria, type CategoriaProducto } from "./categorias-productos";
+import { buscarFuncionSimilar, type DatosFuncion, type ResultadoComparacion } from "./productos-funcion";
 
 export * from "./productos-modelos";
 export * from "./categorias-productos";
+export * from "./productos-funcion";
 
 interface Estado {
   productos: ProductoMaestro[];
@@ -234,6 +236,20 @@ export const categoriaDe = (nombre: string): string => porNombre.get(normalizarN
 /** Categoría sugerida por el nombre con la lista vigente (palabras clave). */
 export const sugerirCategoriaVigente = (nombre: string): string | null => sugerirCategoria(nombre, estado.categorias);
 
+/** Texto para el usuario cuando el producto ya existe con otro nombre. */
+export function mensajeEquivalente(p: { nombre_display: string; sku: string }, motivos: string[] = []): string {
+  return `No se crea: ya existe ${p.nombre_display} (${p.sku}) con la misma función${motivos.length > 1 ? ` (${motivos.slice(1).join("; ")})` : ""}. Use ese producto; no se registra el mismo artículo con otro nombre.`;
+}
+
+/**
+ * Misma función y mismas medidas que un producto del catálogo, con OTRO nombre (Williams 2026-12-28).
+ * Ese producto ya existe: no se puede crear ni solicitar de nuevo. Se usa en el formulario, al solicitar y al aprobar.
+ */
+export function equivalentesDe(d: DatosFuncion): { producto: ProductoMaestro; resultado: ResultadoComparacion }[] {
+  if (!estado.disponible || !d.nombre?.trim()) return [];
+  return buscarFuncionSimilar(d, estado.productos).filter((x) => x.resultado.nivel === "EQUIVALENTE");
+}
+
 /** Productos parecidos (para "¿Quisiste decir…?"). */
 export function sugerencias(nombre: string, n = 3, umbral = UMBRAL_SUGERENCIA): { p: ProductoMaestro; sim: number }[] {
   const t = normalizarNombre(nombre);
@@ -342,6 +358,8 @@ export async function solicitarProducto(d: DatosProducto & { motivo?: string; mo
   if (!norm) throw new ProductoError("Ingrese el nombre del producto.");
   const existe = buscarProducto(norm);
   if (existe) throw new ProductoError(`Ya existe como ${existe.nombre_normalizado} (${existe.sku}). Elíjalo del catálogo.`);
+  const igual = equivalentesDe({ nombre: d.nombre, unidad: d.unidad, marca: d.marca, categoria: d.categoria, descripcion: d.descripcion });
+  if (igual[0]) throw new ProductoError(mensajeEquivalente(igual[0].producto, igual[0].resultado.motivos));
   if (estado.solicitudes.some((s) => s.estado === "pendiente" && normalizarNombre(s.nombre) === norm)) throw new ProductoError("Ese producto ya está solicitado y espera aprobación.");
   const sb = createClient();
   const {
@@ -371,6 +389,9 @@ export async function solicitarProducto(d: DatosProducto & { motivo?: string; mo
  * al instante en los selectores (Requerimiento de Compra, etc.); las otras PCs lo reciben por Realtime.
  */
 export async function aprobarSolicitud(id: string): Promise<ProductoMaestro> {
+  const sol = estado.solicitudes.find((x) => x.id === id);
+  const igual = sol ? equivalentesDe({ nombre: sol.nombre, unidad: sol.unidad, marca: sol.marca, categoria: sol.categoria }) : [];
+  if (igual[0]) throw new ProductoError(mensajeEquivalente(igual[0].producto, igual[0].resultado.motivos));
   const { data, error } = await createClient().rpc("aprobar_solicitud_producto", { p_solicitud_id: id });
   if (error)
     throw new ProductoError(
