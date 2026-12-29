@@ -59,8 +59,17 @@ export function PagarAguinaldo({
     });
   }, [pendientes]);
 
-  if (!pendientes.length) return null;
   const total = r2(filas.reduce((s, f) => s + f.total_pagar, 0));
+
+  if (!periodo) {
+    return (
+      <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-900">
+        <p className="flex items-center gap-2 font-semibold">
+          <Gift size={16} aria-hidden="true" /> Aguinaldo: escriba el periodo (ej. MENSUAL - DICIEMBRE 2026) para ver y pagar los aguinaldos.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm">
@@ -81,6 +90,9 @@ export function PagarAguinaldo({
           />
         )}
       </div>
+      {!pendientes.length && (
+        <p className="text-amber-900/80">No hay aguinaldos pendientes en {periodo}. Regístrelos en Bonos y viáticos con el tipo "Aguinaldo (gratificación)".</p>
+      )}
       <ul className="grid gap-1 sm:grid-cols-2">
         {filas.map((f) => (
           <li key={f.trabajador_id} className="flex justify-between gap-2 rounded-lg bg-white/70 px-3 py-1.5">
