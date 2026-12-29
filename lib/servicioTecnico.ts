@@ -11,11 +11,19 @@
 // Nada se borra: los servicios se anulan con motivo. Solo Arequipa (Secocha tiene su propio módulo).
 // =====================================================================
 
-import { KEYS, ErpError, descontarStock, escribir, getStock, hoy, leer, uid, useStore } from "./storage";
+import { KEYS, ErpError, descontarStock, escribir, getStock, hoy, leer, puede, uid, useStore } from "./storage";
 import { ALMACEN_DEFECTO } from "./empresa";
 import { getEquipos, type EquipoTerminado, type FotoEquipo } from "./equipos";
-import { getClientes } from "./ventas";
-import type { Cliente } from "./types";
+import {
+  calcularLinea,
+  emitirComprobante,
+  formaDeCondicion,
+  getClientes,
+  getCondicionesPago,
+  lineaVacia,
+  type DatosComprobante,
+} from "./ventas";
+import type { Cliente, ComprobanteVenta, Rol } from "./types";
 
 export const DIAS_GARANTIA_SERVICIO = 7;
 
@@ -141,13 +149,16 @@ export interface ServicioTecnico {
   clausulasAceptadas: boolean;
   motivoAnulacion: string;
   seguimientos: SeguimientoServicio[];
+  /** Factura o boleta de los repuestos (2026-12-29). Se emite una sola vez por servicio. */
+  comprobanteId?: string;
+  comprobanteNumero?: string;
   creadoPor: string;
   historial: { fecha: string; accion: string; persona: string }[];
 }
 
 export type DatosServicio = Omit<
   ServicioTecnico,
-  "id" | "numero" | "cliente" | "clienteRuc" | "validacion" | "equipoId" | "equipoVendidoA" | "estado" | "fechaEntrega" | "garantiaHasta" | "entregaRecibidoPor" | "entregaDni" | "clausulasAceptadas" | "motivoAnulacion" | "seguimientos" | "creadoPor" | "historial" | "stockDescontado"
+  "id" | "numero" | "cliente" | "clienteRuc" | "validacion" | "equipoId" | "equipoVendidoA" | "estado" | "fechaEntrega" | "garantiaHasta" | "entregaRecibidoPor" | "entregaDni" | "clausulasAceptadas" | "motivoAnulacion" | "seguimientos" | "comprobanteId" | "comprobanteNumero" | "creadoPor" | "historial" | "stockDescontado"
 >;
 
 /** Datos editables de un servicio (para abrir la edición). */
@@ -435,6 +446,79 @@ export function editarServicio(id: string, d: DatosServicio, persona: string): S
       historial: [...s.historial, evento("Datos editados", persona)],
     };
   });
+}
+
+// ---------------------------------------------------------------------
+// Facturación de repuestos (Williams 2026-12-29)
+// ---------------------------------------------------------------------
+/**
+ * Arma el comprobante de los repuestos usados en un servicio ENTREGADO. Factura si el cliente tiene RUC,
+ * boleta si no. Solo repuestos: la mano de obra, los insumos y los costos indirectos no van en la factura.
+ * Los repuestos ya salieron del stock al entregar, así que el comprobante no vuelve a descontarlo.
+ */
+export function datosFacturaRepuestos(s: ServicioTecnico, clientes: Cliente[] = getClientes()): DatosComprobante {
+  if (s.estado !== "ENTREGADO") throw new ErpError("Solo se factura un servicio ya entregado.");
+  if (s.comprobanteNumero) throw new ErpError(`Los repuestos de ${s.numero} ya están facturados (${s.comprobanteNumero}).`);
+  const cli = clientes.find((c) => c.id === s.clienteId);
+  if (!cli) throw new ErpError("El cliente del servicio ya no está en la base de clientes.");
+  const reps = s.repuestos.filter((r) => Number(r.cantidad) > 0);
+  if (!reps.length) throw new ErpError("El servicio no tiene repuestos para facturar.");
+  if (reps.some((r) => !(Number(r.precioUnitario) > 0))) throw new ErpError("Todos los repuestos deben tener precio mayor a 0 para facturar.");
+  const items = reps.map((r) =>
+    calcularLinea({
+      ...lineaVacia(),
+      productoNombre: r.libre ? "" : r.descripcion,
+      descripcion: `${r.descripcion} (${s.numero})`,
+      unidad: r.unidad || "UND",
+      cantidad: Number(r.cantidad),
+      precio: Number(r.precioUnitario),
+    })
+  );
+  return {
+    tipo: cli.tipoDoc === "RUC" ? "FACTURA" : "BOLETA",
+    fecha: hoy(),
+    clienteId: s.clienteId,
+    items,
+    conIgv: true,
+    preciosConIgv: true,
+    descuento: 0,
+    formaPago: "CONTADO",
+    condPagoId: "",
+    diasCredito: 0,
+    nCuotas: 0,
+    inicial: 0,
+    lugarEntrega: "",
+    origenServicio: { id: s.id, numero: s.numero },
+  };
+}
+
+/** Emite la factura o boleta de los repuestos de un servicio y la deja vinculada al servicio. */
+export async function facturarRepuestosServicio(
+  id: string,
+  cobro: { condPagoId: string; cuenta: string; medio: "CAJA" | "BANCO" },
+  persona: string,
+  rol: Rol
+): Promise<ComprobanteVenta> {
+  if (!puede(rol, "venta.gestionar")) throw new ErpError("Su usuario no puede emitir comprobantes.");
+  const s = getServicios().find((x) => x.id === id);
+  if (!s) throw new ErpError("No se encontró el servicio.");
+  const cond = getCondicionesPago().find((c) => c.id === cobro.condPagoId);
+  if (!cond) throw new ErpError("Seleccione la condición de pago.");
+  const forma = formaDeCondicion(cond);
+  const datos: DatosComprobante = {
+    ...datosFacturaRepuestos(s),
+    condPagoId: cond.id,
+    formaPago: forma,
+    diasCredito: forma === "CONTADO" ? 0 : cond.dias ?? 0,
+  };
+  const c = await emitirComprobante(datos, persona, rol, { medio: cobro.medio, cuenta: cobro.cuenta });
+  actualizar(s.id, (x) => ({
+    ...x,
+    comprobanteId: c.id,
+    comprobanteNumero: c.numero,
+    historial: [...x.historial, evento(`Repuestos facturados: ${c.numero}`, persona)],
+  }));
+  return c;
 }
 
 function actualizar(id: string, fn: (s: ServicioTecnico) => ServicioTecnico): ServicioTecnico {

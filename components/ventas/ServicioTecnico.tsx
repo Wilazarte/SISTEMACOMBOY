@@ -5,9 +5,11 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Textarea,
 import { getSesion } from "@/lib/auth";
 import { pdfActaServicioTecnico } from "@/lib/pdf";
 import { TIPOS_EQUIPO, reducirFoto, type FotoEquipo } from "@/lib/equipos";
-import { personaActual, soles, fechaPE, hoy } from "@/lib/storage";
+import { personaActual, soles, fechaPE, hoy, useRol } from "@/lib/storage";
 import { clienteVacio, getClientes, getCondicionesPago, guardarCliente } from "@/lib/ventas";
-import { FormCliente } from "@/app/(dashboard)/dashboard/ventas/comun";
+import { CUENTAS_COBRO, FormCliente, medioCobro } from "@/app/(dashboard)/dashboard/ventas/comun";
+import { enviarSunat, sunatValido } from "@/lib/sunat";
+import { datosFacturaRepuestos, facturarRepuestosServicio } from "@/lib/servicioTecnico";
 import type { Cliente } from "@/lib/types";
 import type { IndirectoServicio, InsumoServicio } from "@/lib/servicioTecnico";
 import {
@@ -383,6 +385,11 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
         </div>
         <div className="font-semibold">Costo del servicio: {soles(t.total)} (repuestos {soles(t.repuestos)} · mano de obra {s.tipo === "GARANTIA" ? "cubierta por garantía" : soles(t.manoObra)})</div>
 
+        {s.estado === "ENTREGADO" && s.repuestos.length > 0 && !soloLectura && <FacturarRepuestos s={s} onHecho={onCerrar} />}
+        {s.comprobanteNumero && (
+          <div className="text-sm text-emerald-700">Repuestos facturados: <strong>{s.comprobanteNumero}</strong></div>
+        )}
+
         {s.seguimientos.length > 0 && (
           <div>
             <strong>Seguimiento post venta:</strong>
@@ -445,6 +452,67 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
 }
 
 /** Buscador de cliente: se filtra mientras escribe el nombre o el RUC/DNI; al final, "Añadir nuevo". */
+/** Factura o boleta de los repuestos usados en el servicio (solo repuestos; la mano de obra no va en el comprobante). */
+function FacturarRepuestos({ s, onHecho }: { s: ServicioTecnico; onHecho: () => void }) {
+  const [rol] = useRol();
+  const condiciones = getCondicionesPago();
+  const [condPagoId, setCondPagoId] = useState(condiciones[0]?.id ?? "");
+  const [cuenta, setCuenta] = useState(CUENTAS_COBRO[0]);
+  const [enviando, setEnviando] = useState(false);
+  const cliente = getClientes().find((c) => c.id === s.clienteId);
+  const tipoDoc = cliente?.tipoDoc === "RUC" ? "Factura" : "Boleta";
+  const totalRepuestos = s.repuestos.reduce((t, r) => t + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
+
+  if (s.comprobanteNumero) return null;
+
+  const emitir = async () => {
+    setEnviando(true);
+    try {
+      const c = await facturarRepuestosServicio(s.id, { condPagoId, cuenta, medio: medioCobro(cuenta) }, persona(), rol);
+      toast(`${c.numero} emitido`, "ok");
+      try {
+        const r = await enviarSunat(c, rol);
+        toast(sunatValido(r.estado) ? `${c.numero}: ${r.descripcion || "aceptado por SUNAT"}` : `${c.numero}: ${r.estado} ${r.descripcion ?? ""}`.trim(), sunatValido(r.estado) ? "ok" : "error");
+      } catch (e) {
+        toast(`${c.numero} emitido, pero no se envió a SUNAT: ${e instanceof Error ? e.message : e}`, "error");
+      }
+      onHecho();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo emitir", "error");
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  let previa: string | null = null;
+  try {
+    datosFacturaRepuestos(s);
+  } catch (e) {
+    previa = e instanceof Error ? e.message : "No se puede facturar";
+  }
+
+  return (
+    <div className="space-y-2 rounded-md border border-slate-300 p-3">
+      <strong>Facturar repuestos</strong>
+      <div className="text-xs text-slate-600">
+        {tipoDoc} de los repuestos usados · {soles(totalRepuestos)} con IGV. Los repuestos ya salieron del stock al entregar: el comprobante no vuelve a descontarlos.
+      </div>
+      <div className="grid gap-2 md:grid-cols-2">
+        <Field label="Condición de pago">
+          <Select value={condPagoId} onChange={(e) => setCondPagoId(e.target.value)} options={condiciones.map((c) => ({ value: c.id, label: c.nombre }))} />
+        </Field>
+        <Field label="Cuenta donde entra el cobro (si es al contado)">
+          <Select value={cuenta} onChange={(e) => setCuenta(e.target.value)} options={CUENTAS_COBRO.map((c) => ({ value: c, label: c }))} />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button disabled={!!previa || enviando || !condPagoId} onClick={emitir}>{enviando ? "Emitiendo…" : `Emitir ${tipoDoc.toLowerCase()}`}</Button>
+        {previa && <span className="text-xs text-rose-700">{previa}</span>}
+      </div>
+    </div>
+  );
+}
+
 function BuscadorCliente({ clientes, value, onChange }: { clientes: Cliente[]; value: string; onChange: (id: string) => void }) {
   const [q, setQ] = useState("");
   const [abierto, setAbierto] = useState(false);
