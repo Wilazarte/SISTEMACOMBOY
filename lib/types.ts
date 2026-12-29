@@ -1062,6 +1062,9 @@ export interface ComprobanteVenta {
   clienteDireccion: string;
   npId?: string;
   npNumero?: string;
+  /** Servicio técnico (Arequipa, 2026-12-29): repuestos facturados de un servicio ya entregado. Sus repuestos ya salieron del stock al entregar. */
+  servicioTecnicoId?: string;
+  servicioTecnicoNumero?: string;
   /** Secocha (Williams 2026-12-08): una factura de varias notas de pedido / cotizaciones. Incluye npId (la primera). */
   npIds?: string[];
   items: LineaVenta[];

@@ -926,6 +926,11 @@ export interface DatosComprobante {
   lugarEntrega: string;
   /** Datos de despacho (obligatorios para emitir). */
   despacho?: DatosDespacho;
+  /**
+   * Servicio técnico (2026-12-29): repuestos de un servicio ya entregado. El stock ya salió al entregar el servicio,
+   * así que el comprobante NO genera orden de despacho ni vuelve a descontar stock.
+   */
+  origenServicio?: { id: string; numero: string };
 }
 
 // ---------------------------------------------------------------------
@@ -1128,6 +1133,8 @@ function armarComprobante(data: DatosComprobante, existente?: ComprobanteVenta):
     npId: np?.id,
     npNumero: nps.length ? nps.map((n) => n.numero).join(", ") : undefined,
     npIds: nps.length > 1 ? nps.map((n) => n.id) : undefined,
+    servicioTecnicoId: data.origenServicio?.id,
+    servicioTecnicoNumero: data.origenServicio?.numero,
     items,
     conIgv,
     preciosConIgv,
@@ -1248,8 +1255,9 @@ export async function emitirComprobante(
   if (secocha && (!nps.length || nps.some((n) => n.estado !== "APROBADA")))
     throw new ErpError("En Secocha el comprobante sale de una nota de pedido aprobada.");
   const cobradoNPs = r2(nps.reduce((a, n) => a + (n.cobrado ?? 0), 0));
-  const odNP = np && !secocha ? odDeNP(np) : undefined;
-  c.despacho = odNP ? np!.despacho : validarDespacho(data.despacho); // antes de pedir números
+  const origenSt = !!data.origenServicio; // repuestos de servicio técnico: stock ya descontado al entregar
+  const odNP = np && !secocha && !origenSt ? odDeNP(np) : undefined;
+  c.despacho = origenSt ? undefined : odNP ? np!.despacho : validarDespacho(data.despacho); // antes de pedir números
   const cliente = getClientes().find((x) => x.id === c.clienteId)!;
   const porCobrar = r2(c.total - (c.formaPago === "CONTADO" ? c.total : c.inicial) - cobradoNPs);
   // Las NP que se facturan dejan de contar como deuda propia (pasan al comprobante)
@@ -1261,7 +1269,8 @@ export async function emitirComprobante(
 
   // Números primero (atómicos en Supabase); luego todas las escrituras
   const numero = await siguienteNumero(SERIE[data.tipo]);
-  const odNumero = secocha ? "" : odNP ? odNP.numero : await siguienteNumero("OD");
+  const sinOD = secocha || origenSt;
+  const odNumero = sinOD ? "" : odNP ? odNP.numero : await siguienteNumero("OD");
   const ahora = new Date().toISOString();
   c.numero = numero;
   c.vendedor = existente?.vendedor || vendedor;
@@ -1270,7 +1279,7 @@ export async function emitirComprobante(
   // Si la NP ya generó su asiento al aprobarse (contable), la factura no vuelve a registrar la venta
   const asientoNP = np && !varias ? asientoDe("NP", np.id) : undefined;
   const asiento = asientoNP ? undefined : asientoVenta(c);
-  const od: OrdenDespacho | undefined = secocha
+  const od: OrdenDespacho | undefined = sinOD
     ? undefined
     : odNP
     ? {
