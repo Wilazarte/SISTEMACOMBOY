@@ -26,6 +26,7 @@ export function PagarSemanaFiltrada({
   rango,
   yaPagado,
   onPagado,
+  boton = "💰 Pagar semana filtrada",
 }: {
   periodo: string;
   grupo: string; // DIARIO | MENSUAL | POR HORA | TODOS
@@ -34,6 +35,7 @@ export function PagarSemanaFiltrada({
   rango: { desde: string; hasta: string };
   yaPagado: boolean;
   onPagado?: () => void;
+  boton?: string; // texto del botón (ej. "Pagar aguinaldo")
 }) {
   const [abierto, setAbierto] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -89,7 +91,7 @@ export function PagarSemanaFiltrada({
         title="Paga solo los trabajadores del filtro y registra el egreso en Tesorería"
         className={VERDE}
       >
-        💰 Pagar semana filtrada ({filas.length} trabajadores) - {soles(total)}
+        {boton} ({filas.length} trabajadores) - {soles(total)}
       </button>
 
       <Modal open={abierto} onClose={() => !guardando && setAbierto(false)} title={`Pagar semana filtrada · ${etiqueta}`}>
