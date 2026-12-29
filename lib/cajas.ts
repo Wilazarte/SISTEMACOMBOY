@@ -23,10 +23,9 @@ export interface CuentaBancaria {
   cci: string;
 }
 
-/** Cuentas Interbank Negocios de la CAJA GENERAL (Arequipa). */
-export const CUENTAS_INTERBANK: CuentaBancaria[] = [
-  { banco: "Interbank", producto: "Cuenta Negocios", moneda: "PEN", monedaNombre: "Soles", numero: "3003008986156", cci: "00330000300898615618" },
-  { banco: "Interbank", producto: "Cuenta Negocios", moneda: "USD", monedaNombre: "Dólares", numero: "3003008986163", cci: "00330000300898616314" },
+/** Cuenta BCP en soles de la CAJA SECUNDARIA AQP (Arequipa). Sin CCI cargado: no se imprime. */
+export const CUENTAS_SECUNDARIA_AQP: CuentaBancaria[] = [
+  { banco: "BCP", producto: "Cuenta en soles", moneda: "PEN", monedaNombre: "Soles", numero: "2158065289080", cci: "" },
 ];
 
 /** Datos extra obligatorios de una fuente de pago (quién hizo el préstamo, detalle de "Otros"). */
@@ -71,7 +70,7 @@ export const fuentesDePago = (secocha: boolean): FuentePago[] => (secocha ? CAJA
  * Las cajas viejas (YAPE EMPRESA, BCP EMPRESA…) quedan INACTIVAS: sus pagos se siguen leyendo por nombre.
  */
 export const CAJAS_AREQUIPA: FuentePago[] = [
-  { nombre: "CAJA GENERAL", etiqueta: "CAJA GENERAL (TRANSFERENCIAS)", tipo: "INTERBANK", descripcion: "Transferencias · Interbank Negocios (soles y dólares)", cuentas: CUENTAS_INTERBANK },
+  { nombre: "CAJA SECUNDARIA AQP", etiqueta: "CAJA SECUNDARIA AQP (TRANSFERENCIAS)", tipo: "BCP", descripcion: "Transferencias · BCP cuenta en soles", cuentas: CUENTAS_SECUNDARIA_AQP, alias: ["CAJA GENERAL"] },
   { nombre: "BCP - CUENTA PRINCIPAL AQP", etiqueta: "BCP - CUENTA PRINCIPAL AQP", tipo: "BCP", descripcion: "Transferencias · BCP cuenta principal Arequipa", cuentas: [] },
   { nombre: "CAJA CHICA", etiqueta: "CAJA CHICA (EFECTIVO)", tipo: "EFECTIVO", descripcion: "Solo efectivo", cuentas: [] },
   { nombre: "FONDO DE RESERVA", etiqueta: "FONDO DE RESERVA", tipo: "EFECTIVO", descripcion: "Efectivo e inyección de accionistas", cuentas: [] },
@@ -97,7 +96,7 @@ export const CAJAS_AREQUIPA: FuentePago[] = [
 
 export const CAJAS_INICIALES: Caja[] = CAJAS_AREQUIPA.map(({ nombre, tipo }, i) => ({ id: nombre, nombre, tipo, saldo_actual: 0, responsable: null, estado: "ACTIVA", orden: (i + 1) * 10 }));
 
-export const CAJA_POR_DEFECTO = "CAJA GENERAL";
+export const CAJA_POR_DEFECTO = "CAJA SECUNDARIA AQP";
 
 /** Separador entre la fuente y su dato extra en el texto guardado: "OTROS — Tarjeta del gerente". */
 export const SEPARADOR_DETALLE = " — ";
@@ -153,7 +152,7 @@ export function errorCaja(valor?: string | null): string | null {
 }
 
 /** "Interbank Soles N° 3003008986156 · CCI 00330000300898615618" */
-export const textoCuenta = (c: CuentaBancaria) => `${c.banco} ${c.monedaNombre} N° ${c.numero} · CCI ${c.cci}`;
+export const textoCuenta = (c: CuentaBancaria) => `${c.banco} ${c.monedaNombre} N° ${c.numero}${c.cci ? ` · CCI ${c.cci}` : ""}`;
 
 /** Una caja en efectivo (Caja Chica, Fondo de Reserva): el pago no pasa por banco. */
 export const esCajaEfectivo = (nombre?: string | null) => datosCaja(nombre)?.tipo === "EFECTIVO";
