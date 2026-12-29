@@ -27,10 +27,10 @@ export const SEDES = ["Adm Aqp", "Taller Principal Aqp", "Sucursal Secocha", "Ar
 /** Sedes de los requerimientos (Williams 2026-11-22): sin Oficina Lima; iguales en Arequipa y Secocha. */
 export const SEDES_REQ = SEDES.filter((s) => !/lima/i.test(s));
 
-/** Almacenes físicos: solo hay dos (ingreso de compras, equipos terminados de Producción, despacho). */
-export const ALMACENES = ["Taller Principal Aqp", "Sucursal Secocha"];
+/** Almacenes físicos: Taller Principal (Arequipa), Sucursal Secocha y Sucursal Abancay (ingreso de compras, equipos terminados de Producción, despacho). */
+export const ALMACENES = ["Taller Principal Aqp", "Sucursal Secocha", "Sucursal Abancay"];
 export const ALMACEN_DEFECTO = "Taller Principal Aqp";
-/** Ubicaciones donde puede haber stock: los dos almacenes (los nombres viejos se leen con sedeNormalizada). */
+/** Ubicaciones donde puede haber stock: los tres almacenes (los nombres viejos se leen con sedeNormalizada). */
 export const SEDES_STOCK = ALMACENES;
 
 export const UNIDADES = ["UND", "PZA", "KG", "M", "M2", "M3", "GLN", "LT", "CAJA", "PAR", "JGO", "ROLLO", "BOLSA"];

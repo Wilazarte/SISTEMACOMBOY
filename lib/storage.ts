@@ -2933,6 +2933,7 @@ const almacenIndice = (sede: string): string => {
   const s = (sede ?? "").trim();
   if (/aqp|arequipa|taller principal/i.test(s)) return "Taller Principal Aqp";
   if (/secocha/i.test(s)) return "Sucursal Secocha";
+  if (/abancay/i.test(s)) return "Sucursal Abancay";
   return sedeNormalizada(s);
 };
 

@@ -14,6 +14,9 @@ export const UBICACIONES: Record<string, string> = {
   SECOCHA: "Sucursal Secocha",
   "OFICINA LIMA": "Oficina Lima",
   LIMA: "Oficina Lima",
+  "SUCURSAL ABANCAY": "Sucursal Abancay",
+  "SUC ABANCAY": "Sucursal Abancay",
+  ABANCAY: "Sucursal Abancay",
 };
 export const SEDE_POR_DEFECTO = "Taller Principal Aqp";
 
