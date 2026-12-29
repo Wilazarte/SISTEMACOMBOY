@@ -11,7 +11,7 @@
 // Nada se borra: los servicios se anulan con motivo. Solo Arequipa (Secocha tiene su propio módulo).
 // =====================================================================
 
-import { KEYS, ErpError, descontarStock, escribir, getStock, hoy, leer, puede, uid, useStore } from "./storage";
+import { KEYS, ErpError, descontarStock, escribir, exigirOperacionUnica, getStock, hoy, leer, puede, r2, uid, useStore } from "./storage";
 import { ALMACEN_DEFECTO } from "./empresa";
 import { getEquipos, type EquipoTerminado, type FotoEquipo } from "./equipos";
 import {
@@ -21,10 +21,12 @@ import {
   getClientes,
   getCondicionesPago,
   lineaVacia,
+  totalesVenta,
   type DatosComprobante,
 } from "./ventas";
 import { validarRuc } from "./ruc";
-import type { Cliente, ComprobanteVenta, Rol } from "./types";
+import { errorOperacionObligatoria, esCuentaDolares } from "./operacion";
+import type { AdjuntoOperacion, Cliente, ComprobanteVenta, Rol } from "./types";
 
 export const DIAS_GARANTIA_SERVICIO = 7;
 
@@ -457,22 +459,33 @@ export function editarServicio(id: string, d: DatosServicio, persona: string): S
  * boleta si no. Solo repuestos: la mano de obra, los insumos y los costos indirectos no van en la factura.
  * Los repuestos ya salieron del stock al entregar, así que el comprobante no vuelve a descontarlo.
  */
-export function datosFacturaRepuestos(s: ServicioTecnico, clientes: Cliente[] = getClientes()): DatosComprobante {
+export interface LineaFacturaRepuesto {
+  descripcion: string;
+  cantidad: number;
+  precio: number; // con IGV
+}
+
+export function datosFacturaRepuestos(s: ServicioTecnico, clientes: Cliente[] = getClientes(), lineasEditadas?: LineaFacturaRepuesto[]): DatosComprobante {
   if (s.estado !== "ENTREGADO") throw new ErpError("Solo se factura un servicio ya entregado.");
   if (s.comprobanteNumero) throw new ErpError(`Los repuestos de ${s.numero} ya están facturados (${s.comprobanteNumero}).`);
   const cli = clientes.find((c) => c.id === s.clienteId);
   if (!cli) throw new ErpError("El cliente del servicio ya no está en la base de clientes.");
-  const reps = s.repuestos.filter((r) => Number(r.cantidad) > 0);
-  if (!reps.length) throw new ErpError("El servicio no tiene repuestos para facturar.");
-  if (reps.some((r) => !(Number(r.precioUnitario) > 0))) throw new ErpError("Todos los repuestos deben tener precio mayor a 0 para facturar.");
+  // Líneas: las que Williams editó en la vista previa, o los repuestos del servicio
+  const reps: LineaFacturaRepuesto[] = lineasEditadas
+    ? lineasEditadas.filter((l) => l.descripcion.trim() || Number(l.cantidad) > 0)
+    : s.repuestos.filter((r) => Number(r.cantidad) > 0).map((r) => ({ descripcion: r.descripcion, cantidad: Number(r.cantidad), precio: Number(r.precioUnitario) }));
+  if (!reps.length) throw new ErpError("No hay repuestos para facturar.");
+  if (reps.some((r) => !(Number(r.cantidad) > 0))) throw new ErpError("Cada repuesto necesita una cantidad mayor a cero.");
+  if (reps.some((r) => !(Number(r.precio) > 0))) throw new ErpError("Todos los repuestos deben tener precio mayor a 0 para facturar.");
+  if (reps.some((r) => !r.descripcion.trim())) throw new ErpError("Escriba la descripción de cada repuesto.");
   const items = reps.map((r) =>
     calcularLinea({
       ...lineaVacia(),
-      productoNombre: r.libre ? "" : r.descripcion,
-      descripcion: `${r.descripcion} (${s.numero})`,
-      unidad: r.unidad || "UND",
+      productoNombre: "",
+      descripcion: `${r.descripcion.trim()} (${s.numero})`,
+      unidad: "UND",
       cantidad: Number(r.cantidad),
-      precio: Number(r.precioUnitario),
+      precio: Number(r.precio),
     })
   );
   return {
@@ -496,7 +509,16 @@ export function datosFacturaRepuestos(s: ServicioTecnico, clientes: Cliente[] = 
 /** Emite la factura o boleta de los repuestos de un servicio y la deja vinculada al servicio. */
 export async function facturarRepuestosServicio(
   id: string,
-  cobro: { condPagoId: string; cuenta: string; medio: "CAJA" | "BANCO" },
+  cobro: {
+    condPagoId: string;
+    cuenta: string;
+    medio: "CAJA" | "BANCO";
+    lineas?: LineaFacturaRepuesto[];
+    /** Crédito: pago inicial. Contado: se ignora (cobra el total). */
+    inicial?: number;
+    nroOperacion?: string;
+    adjunto?: AdjuntoOperacion;
+  },
   persona: string,
   rol: Rol
 ): Promise<ComprobanteVenta> {
@@ -509,13 +531,29 @@ export async function facturarRepuestosServicio(
   // RUC nuevo: se verifica en SUNAT una sola vez y queda registrado; si ya está, no vuelve a consultarse
   const cli = getClientes().find((c) => c.id === s.clienteId);
   if (cli?.tipoDoc === "RUC") await validarRuc(cli.numDoc);
+  const base = datosFacturaRepuestos(s, getClientes(), cobro.lineas);
+  const total = totalesVenta(base.items, true, 0, true).total;
+  const inicial = forma === "CONTADO" ? total : r2(Math.max(0, Number(cobro.inicial) || 0));
+  if (forma !== "CONTADO" && inicial >= total) throw new ErpError("El pago inicial no puede cubrir todo el total: use contado.");
   const datos: DatosComprobante = {
-    ...datosFacturaRepuestos(s),
+    ...base,
     condPagoId: cond.id,
     formaPago: forma,
     diasCredito: forma === "CONTADO" ? 0 : cond.dias ?? 0,
+    inicial: forma === "CONTADO" ? 0 : inicial,
   };
-  const c = await emitirComprobante(datos, persona, rol, { medio: cobro.medio, cuenta: cobro.cuenta });
+  // Pago: si hay cobro y el monto pasa el tope, exige N° de operación y voucher; el N° no puede repetirse
+  if (inicial > 0) {
+    const errOp = errorOperacionObligatoria(inicial, esCuentaDolares(cobro.cuenta), { nroOperacion: cobro.nroOperacion, adjunto: cobro.adjunto });
+    if (errOp) throw new ErpError(errOp);
+    if (cobro.nroOperacion) exigirOperacionUnica(cobro.nroOperacion);
+  }
+  const c = await emitirComprobante(datos, persona, rol, {
+    medio: cobro.medio,
+    cuenta: cobro.cuenta,
+    referencia: cobro.nroOperacion,
+    adjunto: cobro.adjunto,
+  });
   actualizar(s.id, (x) => ({
     ...x,
     comprobanteId: c.id,

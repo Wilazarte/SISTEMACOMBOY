@@ -8,8 +8,12 @@ import { TIPOS_EQUIPO, reducirFoto, type FotoEquipo } from "@/lib/equipos";
 import { personaActual, soles, fechaPE, hoy, useRol } from "@/lib/storage";
 import { clienteVacio, getClientes, getCondicionesPago, guardarCliente } from "@/lib/ventas";
 import { CUENTAS_COBRO, FormCliente, medioCobro } from "@/app/(dashboard)/dashboard/ventas/comun";
+import { CampoAdjuntoOperacion } from "@/components/operacion/CampoAdjuntoOperacion";
+import { esCuentaDolares, requiereOperacion } from "@/lib/operacion";
+import { formaDeCondicion, lineaVacia, totalesVenta } from "@/lib/ventas";
+import type { AdjuntoOperacion } from "@/lib/types";
 import { enviarSunat, sunatValido } from "@/lib/sunat";
-import { datosFacturaRepuestos, facturarRepuestosServicio } from "@/lib/servicioTecnico";
+import { datosFacturaRepuestos, facturarRepuestosServicio, type LineaFacturaRepuesto } from "@/lib/servicioTecnico";
 import type { Cliente } from "@/lib/types";
 import type { IndirectoServicio, InsumoServicio } from "@/lib/servicioTecnico";
 import {
@@ -452,23 +456,54 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
 }
 
 /** Buscador de cliente: se filtra mientras escribe el nombre o el RUC/DNI; al final, "Añadir nuevo". */
-/** Factura o boleta de los repuestos usados en el servicio (solo repuestos; la mano de obra no va en el comprobante). */
+/** Vista previa editable + pago antes de emitir la factura o boleta de los repuestos (Williams 2026-12-29). */
 function FacturarRepuestos({ s, onHecho }: { s: ServicioTecnico; onHecho: () => void }) {
   const [rol] = useRol();
   const condiciones = getCondicionesPago();
-  const [condPagoId, setCondPagoId] = useState(condiciones[0]?.id ?? "");
-  const [cuenta, setCuenta] = useState(CUENTAS_COBRO[0]);
-  const [enviando, setEnviando] = useState(false);
   const cliente = getClientes().find((c) => c.id === s.clienteId);
   const tipoDoc = cliente?.tipoDoc === "RUC" ? "Factura" : "Boleta";
-  const totalRepuestos = s.repuestos.reduce((t, r) => t + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
+  const [lineas, setLineas] = useState<LineaFacturaRepuesto[]>(() =>
+    s.repuestos.map((r) => ({ descripcion: r.descripcion, cantidad: Number(r.cantidad), precio: Number(r.precioUnitario) }))
+  );
+  const [condPagoId, setCondPagoId] = useState(condiciones[0]?.id ?? "");
+  const [cuenta, setCuenta] = useState(CUENTAS_COBRO[0]);
+  const [inicial, setInicial] = useState(0);
+  const [nroOperacion, setNroOperacion] = useState("");
+  const [adjunto, setAdjunto] = useState<AdjuntoOperacion | undefined>(undefined);
+  const [vista, setVista] = useState(false);
+  const [enviando, setEnviando] = useState(false);
 
   if (s.comprobanteNumero) return null;
+
+  const condicion = condiciones.find((c) => c.id === condPagoId);
+  const aCredito = !!condicion && formaDeCondicion(condicion) !== "CONTADO";
+  const totales = totalesVenta(
+    lineas.map((l) => ({ ...lineaVacia(), descripcion: l.descripcion, cantidad: Number(l.cantidad) || 0, precio: Number(l.precio) || 0 })),
+    true,
+    0,
+    true
+  );
+  const cobrar = aCredito ? Math.max(0, Number(inicial) || 0) : totales.total;
+  const fueraDeTope = cobrar > 0 && requiereOperacion(cobrar, esCuentaDolares(cuenta));
+  let previa: string | null = null;
+  try {
+    datosFacturaRepuestos(s, getClientes(), lineas);
+  } catch (e) {
+    previa = e instanceof Error ? e.message : "No se puede facturar";
+  }
+
+  const cambiarLinea = (i: number, cambio: Partial<LineaFacturaRepuesto>) =>
+    setLineas(lineas.map((l, j) => (j === i ? { ...l, ...cambio } : l)));
 
   const emitir = async () => {
     setEnviando(true);
     try {
-      const c = await facturarRepuestosServicio(s.id, { condPagoId, cuenta, medio: medioCobro(cuenta) }, persona(), rol);
+      const c = await facturarRepuestosServicio(
+        s.id,
+        { condPagoId, cuenta, medio: medioCobro(cuenta), lineas, inicial: aCredito ? inicial : 0, nroOperacion, adjunto },
+        persona(),
+        rol
+      );
       toast(`${c.numero} emitido`, "ok");
       try {
         const r = await enviarSunat(c, rol);
@@ -484,27 +519,77 @@ function FacturarRepuestos({ s, onHecho }: { s: ServicioTecnico; onHecho: () => 
     }
   };
 
-  let previa: string | null = null;
-  try {
-    datosFacturaRepuestos(s);
-  } catch (e) {
-    previa = e instanceof Error ? e.message : "No se puede facturar";
-  }
-
   return (
-    <div className="space-y-2 rounded-md border border-slate-300 p-3">
-      <strong>Facturar repuestos</strong>
-      <div className="text-xs text-slate-600">
-        {tipoDoc} de los repuestos usados · {soles(totalRepuestos)} con IGV. Los repuestos ya salieron del stock al entregar: el comprobante no vuelve a descontarlos.
+    <div className="space-y-3 rounded-md border border-slate-300 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>Facturar repuestos · {tipoDoc}</strong>
+        <Button variant="secondary" onClick={() => setVista(!vista)}>{vista ? "Editar" : "Vista previa"}</Button>
       </div>
-      <div className="grid gap-2 md:grid-cols-2">
+
+      {!vista ? (
+        <div className="space-y-2">
+          {lineas.map((l, i) => (
+            <div key={i} className="grid gap-2 md:grid-cols-[1fr_90px_120px_auto]">
+              <Input value={l.descripcion} onChange={(e) => cambiarLinea(i, { descripcion: e.target.value })} placeholder="Descripción" />
+              <Input type="number" min="0" value={l.cantidad} onChange={(e) => cambiarLinea(i, { cantidad: Number(e.target.value) })} placeholder="Cant." />
+              <Input type="number" min="0" step="0.01" value={l.precio} onChange={(e) => cambiarLinea(i, { precio: Number(e.target.value) })} placeholder="P. unit. con IGV" />
+              <Button variant="danger" onClick={() => setLineas(lineas.filter((_, j) => j !== i))}>Quitar</Button>
+            </div>
+          ))}
+          <Button variant="secondary" onClick={() => setLineas([...lineas, { descripcion: "", cantidad: 1, precio: 0 }])}>+ Agregar repuesto</Button>
+        </div>
+      ) : (
+        <div className="overflow-x-auto text-sm">
+          <table className="w-full">
+            <thead className="text-left text-xs text-slate-500">
+              <tr><th>Descripción</th><th className="text-right">Cant.</th><th className="text-right">P. unit.</th><th className="text-right">Total</th></tr>
+            </thead>
+            <tbody>
+              {lineas.map((l, i) => (
+                <tr key={i} className="border-t">
+                  <td>{l.descripcion}</td>
+                  <td className="text-right">{l.cantidad}</td>
+                  <td className="text-right">{soles(Number(l.precio) || 0)}</td>
+                  <td className="text-right">{soles((Number(l.cantidad) || 0) * (Number(l.precio) || 0))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-2 text-right text-xs text-slate-600">Base {soles(totales.base)} · IGV {soles(totales.igv)}</div>
+          <div className="text-right font-semibold">Total {soles(totales.total)}</div>
+          <div className="text-xs text-slate-500">Cliente: {cliente?.razonSocial ?? s.cliente} · {cliente?.tipoDoc} {cliente?.numDoc}</div>
+        </div>
+      )}
+
+      <div className="grid gap-2 rounded-md bg-slate-50 p-3 md:grid-cols-2">
         <Field label="Condición de pago">
           <Select value={condPagoId} onChange={(e) => setCondPagoId(e.target.value)} options={condiciones.map((c) => ({ value: c.id, label: c.nombre }))} />
         </Field>
-        <Field label="Cuenta donde entra el cobro (si es al contado)">
-          <Select value={cuenta} onChange={(e) => setCuenta(e.target.value)} options={CUENTAS_COBRO.map((c) => ({ value: c, label: c }))} />
+        <Field label={aCredito ? "Pago inicial" : "Cuenta donde entra el cobro"}>
+          {aCredito ? (
+            <Input type="number" min="0" step="0.01" value={inicial} onChange={(e) => setInicial(Number(e.target.value))} />
+          ) : (
+            <Select value={cuenta} onChange={(e) => setCuenta(e.target.value)} options={CUENTAS_COBRO.map((c) => ({ value: c, label: c }))} />
+          )}
         </Field>
+        {aCredito && (
+          <Field label="Cuenta donde entra el pago inicial">
+            <Select value={cuenta} onChange={(e) => setCuenta(e.target.value)} options={CUENTAS_COBRO.map((c) => ({ value: c, label: c }))} />
+          </Field>
+        )}
+        {cobrar > 0 && (
+          <div className="md:col-span-2 space-y-2">
+            <div className="text-xs text-slate-600">
+              {aCredito ? `Pago inicial ${soles(cobrar)} · saldo ${soles(Math.max(0, totales.total - cobrar))} a cuentas por cobrar` : `Cobro al contado ${soles(cobrar)}`}
+            </div>
+            <Field label={`N° de operación${fueraDeTope ? " (obligatorio)" : ""}`}>
+              <Input value={nroOperacion} onChange={(e) => setNroOperacion(e.target.value)} placeholder="N° de operación del banco" />
+            </Field>
+            <CampoAdjuntoOperacion value={adjunto} onChange={setAdjunto} obligatorio={fueraDeTope} />
+          </div>
+        )}
       </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={!!previa || enviando || !condPagoId} onClick={emitir}>{enviando ? "Emitiendo…" : `Emitir ${tipoDoc.toLowerCase()}`}</Button>
         {previa && <span className="text-xs text-rose-700">{previa}</span>}
