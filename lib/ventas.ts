@@ -1236,7 +1236,7 @@ export async function emitirComprobante(
   data: DatosComprobante,
   vendedor: string,
   rol: Rol,
-  cobro: { medio: CobroVenta["medio"]; cuenta: string },
+  cobro: { medio: CobroVenta["medio"]; cuenta: string; referencia?: string; adjunto?: AdjuntoOperacion },
   borradorId?: string
 ): Promise<ComprobanteVenta> {
   const existente = borradorId ? getComprobantes().find((c) => c.id === borradorId) : undefined;
@@ -1323,7 +1323,8 @@ export async function emitirComprobante(
       monto: cobrado,
       medio: cobro.medio,
       cuenta: cobro.cuenta,
-      referencia: c.formaPago === "CONTADO" ? "Pago al contado" : "Inicial",
+      referencia: cobro.referencia?.trim() || (c.formaPago === "CONTADO" ? "Pago al contado" : "Inicial"),
+      adjunto: cobro.adjunto,
       usuario: vendedor,
       created_at: ahora,
     });
