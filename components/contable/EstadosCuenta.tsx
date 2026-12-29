@@ -55,7 +55,7 @@ export function EstadosCuenta({ anio, mes, onVerDiario }: { anio: number; mes: n
   const exportarPDF = () => {
     if (!cuenta) return toast("Elija una cuenta para el PDF (cada estado de cuenta es de una caja).", "error");
     const r = resumenCuenta(movs, cuenta, desde, hasta);
-    pdfEstadoCuenta({ cuenta, periodo, ...r, movimientos: lista, descripcion: datosCaja(cuenta)?.descripcion, cuentasBancarias: datosCaja(cuenta)?.cuentas.map((b): [string, string] => [`${b.banco} ${b.monedaNombre}`, `N° ${b.numero} · CCI ${b.cci}`]) });
+    pdfEstadoCuenta({ cuenta, periodo, ...r, movimientos: lista, descripcion: datosCaja(cuenta)?.descripcion, cuentasBancarias: datosCaja(cuenta)?.cuentas.map((b): [string, string] => [`${b.banco} ${b.monedaNombre}`, `N° ${b.numero}${b.cci ? ` · CCI ${b.cci}` : ""}`]) });
   };
   // xlsx se carga solo al exportar (no pesa en la pantalla)
   const exportarExcel = async () => {
@@ -85,7 +85,8 @@ export function EstadosCuenta({ anio, mes, onVerDiario }: { anio: number; mes: n
               <p className="text-[11px] text-plomo-500">{datosCaja(c.nombre)?.descripcion}</p>
               {datosCaja(c.nombre)?.cuentas.map((b) => (
                 <p key={b.numero} className="text-[11px] text-plomo-500">
-                  {b.monedaNombre} N° {b.numero} · CCI {b.cci}
+                  {b.monedaNombre} N° {b.numero}
+                  {b.cci ? ` · CCI ${b.cci}` : ""}
                 </p>
               ))}
               <p className="mt-1 text-xs text-plomo-500">

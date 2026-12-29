@@ -176,7 +176,7 @@ export interface MovFlujo {
 }
 
 /** Fuentes que son dinero de la empresa. PRÉSTAMO y CRÉDITO no mueven efectivo: el tercero pagó o queda la deuda. */
-const CAJAS_EFECTIVO = ["CAJA GENERAL", "BCP - CUENTA PRINCIPAL AQP", "CAJA CHICA", "FONDO DE RESERVA", "OTROS"];
+const CAJAS_EFECTIVO = ["CAJA SECUNDARIA AQP", "BCP - CUENTA PRINCIPAL AQP", "CAJA CHICA", "FONDO DE RESERVA", "OTROS"];
 export type TipoFuente = "EFECTIVO" | "PRESTAMO" | "CREDITO";
 export function tipoFuente(caja?: string | null): TipoFuente {
   const n = nombreCaja(caja);
@@ -191,7 +191,7 @@ const cajaEfectivo = (caja?: string | null): string => {
   if (/CHICA/.test(t)) return "CAJA CHICA";
   if (/RESERVA/.test(t)) return "FONDO DE RESERVA";
   if (!t.trim()) return "SIN CAJA INDICADA";
-  return "CAJA GENERAL";
+  return "CAJA SECUNDARIA AQP";
 };
 
 export const RUBRO_GASTO: Record<TipoGasto | "SIN_TIPO", string> = {

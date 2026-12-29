@@ -7,10 +7,9 @@ export const EMPRESA = {
   direccion: "El Nazareno Mz. A Lt. 25 - Paucarpata, Arequipa - Perú", // <-- reemplazar
   telefono: "+51 942304539", // <-- reemplazar
   email: "informatica@comboyvid.com", // <-- reemplazar
-  /** Cuentas para pagos (Nota de Pedido y comprobantes): Interbank Negocios de la CAJA GENERAL (las mismas de lib/cajas.ts). */
+  /** Cuenta para pagos (Nota de Pedido y comprobantes): BCP soles de la CAJA SECUNDARIA AQP (las mismas de lib/cajas.ts). */
   cuentas: [
-    { banco: "Interbank", moneda: "Soles", numero: "3003008986156", cci: "00330000300898615618" },
-    { banco: "Interbank", moneda: "Dólares", numero: "3003008986163", cci: "00330000300898616314" },
+    { banco: "BCP", moneda: "Soles", numero: "2158065289080", cci: "" },
   ],
   /** Cuentas de Secocha (Williams 2026-12-17): se imprimen en NP, cotizaciones y comprobantes de la sede Secocha. */
   cuentasSecocha: [

@@ -1186,7 +1186,7 @@ const lineasCuentas = (): string[] =>
         ...EMPRESA.cuentasSecocha.map((c) => `${c.banco} ${c.moneda}: ${c.numero}  ·  CCI: ${c.cci}`),
         `Yape: ${EMPRESA.yapeSecocha}`,
       ]
-    : EMPRESA.cuentas.map((c) => `${c.banco} ${c.moneda}: ${c.numero}  ·  CCI: ${c.cci}`);
+    : EMPRESA.cuentas.map((c) => `${c.banco} ${c.moneda}: ${c.numero}${c.cci ? `  ·  CCI: ${c.cci}` : ""}`);
 
 const medida = (l: LineaVenta) => (l.ancho > 0 && l.alto > 0 ? `${l.ancho} × ${l.alto} m` : "-");
 
