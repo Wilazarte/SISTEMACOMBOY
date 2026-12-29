@@ -18,7 +18,7 @@ import { NavegacionERP, type MigaERP } from "@/components/NavegacionERP";
 import { DatalistCatalogo } from "@/components/productos/ProductoInput";
 import { detenerCatalogo, iniciarCatalogo } from "@/lib/productos";
 import { cargarSedes, elegirSedeErp, esUsuarioDeSede, getSedeActual, olvidarSedes, useSedes } from "@/lib/sedes";
-import { RUTA_GERENCIA, RUTA_SUCURSAL, inicioDe, soloSecocha, logout, puedeVer, useSesion, veTesoreria } from "@/lib/auth";
+import { RUTA_GERENCIA, RUTA_SUCURSAL, inicioDe, soloSecocha, logout, logoutTodos, puedeVer, useSesion, veTesoreria } from "@/lib/auth";
 import { RUTA_NO_AUTORIZADO, esAdminSede, homeAsignado, homePlantaDe, isAdmin } from "@/lib/permisosPlanta";
 import { RUTA_INICIO, TITULO_INICIO, buscarAccion, esModuloInicio, esRutaProduccion, nivelDeRuta, type ModuloInicio } from "@/lib/inicioModulos";
 import { registrarNavegador } from "@/lib/navegacion";
@@ -241,6 +241,16 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     router.replace("/login");
   };
 
+  const salirTodos = async () => {
+    if (!confirm("Se cerrará la sesión en TODOS los dispositivos donde esté abierta esta cuenta. ¿Continuar?")) return;
+    await detenerDatos();
+    await detenerCatalogo();
+    olvidarSedes();
+    await logoutTodos();
+    limpiarPrefs();
+    router.replace("/login");
+  };
+
   // Se espera la sede: un usuario de Secocha no debe numerar ni grabar antes de quedar en modo Secocha
   if (!listo || !sesion || (!datos.listo && !datos.error) || (usaErp && !sedes.listo))
     return <PantallaCargaNavidad texto={sesion ? "Cargando datos…" : "Verificando sesión…"} />;
@@ -319,6 +329,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       inicio={pestanaAccion ? RUTA_INICIO[pestanaAccion.modulo] : (homePlantaDe(path) ?? inicioDe(sesion))}
       sesion={sesion}
       onSalir={salir}
+      onSalirTodos={salirTodos}
       extra={
         <>
           {/* Sede de trabajo: fija para los usuarios de Secocha; SOPORTE cambia entre Arequipa y Secocha */}
@@ -384,6 +395,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               avisos={notifs.filter((n) => !(prefs.notifVistas ?? []).includes(n.clave)).length}
               onBuscar={() => setPaleta(true)}
               onSalir={salir}
+              onSalirTodos={salirTodos}
             />
           )}
           <CommandPalette abierto={paleta} onCerrar={() => setPaleta(false)} comandos={comandos} documentos={documentos} />

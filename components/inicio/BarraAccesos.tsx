@@ -16,6 +16,7 @@ import {
   Landmark,
   LayoutGrid,
   LogOut,
+  ShieldOff,
   PackageCheck,
   Receipt,
   Search,
@@ -159,6 +160,7 @@ export function BarraAccesos({
   avisos: calculados,
   onBuscar,
   onSalir,
+  onSalirTodos,
 }: {
   sesion: Sesion;
   modulo: ModuloInicio;
@@ -169,6 +171,7 @@ export function BarraAccesos({
   avisos: number;
   onBuscar: () => void;
   onSalir: () => void;
+  onSalirTodos?: () => void;
 }) {
   const flujo = useNotifFlujo(true);
   const avisos = calculados + flujo.items.filter((n) => !n.leida && (modulo === "soporte" || n.modulo === modulo.toUpperCase())).length;
@@ -254,7 +257,8 @@ export function BarraAccesos({
         <div className="flex flex-col items-center gap-3">
           <Icono icono={Search} label="Buscar (Ctrl K)" onClick={onBuscar} />
           <Icono icono={Bell} label={avisos > 0 ? `${avisos} aviso(s) sin leer` : "Avisos"} onClick={() => ir(RUTA_INICIO[modulo])} burbuja={avisos} />
-          <Icono icono={LogOut} label="Cerrar sesión" onClick={onSalir} />
+          <Icono icono={LogOut} label="Cerrar sesión (este equipo)" onClick={onSalir} />
+          {onSalirTodos && <Icono icono={ShieldOff} label="Cerrar sesión en todos los dispositivos" onClick={onSalirTodos} />}
         </div>
       </nav>
 

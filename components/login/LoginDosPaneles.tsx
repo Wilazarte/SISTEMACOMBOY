@@ -42,6 +42,11 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
   const [pass, setPass] = useState("");
   const [ver, setVer] = useState(false);
   const [error, setError] = useState("");
+  // Aviso al volver al login después de que la sesión se cerró en otro dispositivo
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("aviso") === "sesion-cerrada")
+      setError("Su sesión se cerró: la cuenta se abrió en otro dispositivo o se cerró en todos los dispositivos.");
+  }, []);
   const [enviando, setEnviando] = useState(false);
   const [puedeRecordar, setPuedeRecordar] = useState(false);
   const [recordar, setRecordar] = useState(false);
