@@ -2,14 +2,14 @@
 
 import { FiltrosPlegables } from "@/components/ui/BotonFiltros";
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, FileDown, FileSpreadsheet, Plus, Trash2, Wallet } from "lucide-react";
+import { BookOpen, FileDown, FileSpreadsheet, Pencil, Plus, Wallet } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, cn, ejecutar, toast } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
 import { listarAdelantos, type Adelanto } from "@/lib/adelantos";
 import { datosCaja } from "@/lib/cajas";
-import { CUENTAS_CAJA, movimientosCaja, resumenCuenta, type CuentaCaja } from "@/lib/estadoCuenta";
+import { CUENTAS_CAJA, movimientosCaja, resumenCuenta, type CuentaCaja, type MovimientoCaja } from "@/lib/estadoCuenta";
 import { pdfEstadoCuenta } from "@/lib/pdf";
-import { KEYS, eliminarMovimientoCaja, fechaPE, hoy, registrarMovimientoCaja, soles, useStore } from "@/lib/storage";
+import { KEYS, editarDocumentoCaja, editarMovimientoCaja, eliminarMovimientoCaja, fechaPE, hoy, registrarMovimientoCaja, soles, useStore } from "@/lib/storage";
 import type { Compra, Factura, MovimientoCajaManual } from "@/lib/types";
 import { guardarExcel } from "@/lib/guardarArchivo";
 
@@ -30,6 +30,9 @@ export function EstadosCuenta({ anio, mes, onVerDiario }: { anio: number; mes: n
   const [nuevo, setNuevo] = useState(false);
   const sesion = getSesion();
   const puedeRegistrar = !sesion?.soloLectura && ["creador", "tesoreria"].includes(sesion?.rol ?? "");
+  // Editar y eliminar: solo el creador, con la clave del sistema (PIN_ERP)
+  const puedeEditar = !sesion?.soloLectura && sesion?.rol === "creador";
+  const [editando, setEditando] = useState<MovimientoCaja | null>(null);
 
   useEffect(() => {
     listarAdelantos()
@@ -154,14 +157,9 @@ export function EstadosCuenta({ anio, mes, onVerDiario }: { anio: number; mes: n
               <Td className="text-right text-red-600">{m.haber ? soles(m.haber) : ""}</Td>
               <Td className={cn("text-right font-semibold", (m.saldo ?? 0) < 0 && "text-red-600")}>{soles(m.saldo ?? 0)}</Td>
               <Td>
-                {m.origen === "MANUAL" && puedeRegistrar && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    title="Eliminar movimiento manual"
-                    onClick={() => confirm("¿Eliminar este movimiento manual?") && ejecutar(() => eliminarMovimientoCaja(m.id.replace(/^man-/, "")), "Movimiento eliminado")}
-                  >
-                    <Trash2 size={14} className="text-red-600" />
+                {m.origen !== "ADELANTO" && puedeEditar && (
+                  <Button size="sm" variant="ghost" title="Editar registro (pide PIN)" onClick={() => setEditando(m)}>
+                    <Pencil size={14} className="text-[#2a7bff]" />
                   </Button>
                 )}
               </Td>
@@ -171,6 +169,7 @@ export function EstadosCuenta({ anio, mes, onVerDiario }: { anio: number; mes: n
       </Card>
 
       {nuevo && <NuevoMovimiento cuentaInicial={cuenta || "CAJA CHICA"} onClose={() => setNuevo(false)} />}
+      {editando && <EditarMovimiento m={editando} facturas={facturas} compras={compras} onClose={() => setEditando(null)} />}
     </div>
   );
 }
@@ -215,6 +214,97 @@ function NuevoMovimiento({ cuentaInicial, onClose }: { cuentaInicial: CuentaCaja
           Cancelar
         </Button>
         <Button onClick={() => ejecutar(() => void registrarMovimientoCaja(d), "Movimiento registrado") && onClose()}>Guardar</Button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Editar un registro del Estado de cuenta (solo creador, con PIN). Los ingresos/egresos manuales se editan completos
+ * y se pueden eliminar; los pagos de facturas, gastos y compras se corrigen en sus datos de pago (N°, proveedor,
+ * fecha de pago, caja, monto) y se quedan en su módulo para eliminarlos.
+ */
+function EditarMovimiento({ m, facturas, compras, onClose }: { m: MovimientoCaja; facturas: Factura[]; compras: Compra[]; onClose: () => void }) {
+  const manual = m.origen === "MANUAL";
+  const rawId = m.id.replace(/^(man|fac|com)-/, "");
+  const doc = manual ? undefined : m.origen === "COMPRA" ? compras.find((c) => c.id === rawId) : facturas.find((f) => f.id === rawId);
+  const [d, setD] = useState({
+    cuenta: m.cuenta as string,
+    fecha: m.fecha,
+    tipo: (m.debe ? "INGRESO" : "EGRESO") as "INGRESO" | "EGRESO",
+    concepto: m.concepto,
+    documento: manual ? (m.documento === "-" ? "" : m.documento) : doc?.numero ?? "",
+    proveedor: manual ? (m.proveedor === "-" ? "" : m.proveedor) : m.proveedor,
+    monto: doc ? doc.total : m.debe || m.haber,
+    pin: "",
+  });
+  const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((x) => ({ ...x, [k]: v }));
+  const guardar = () => {
+    const ok = manual
+      ? ejecutar(() => editarMovimientoCaja(rawId, { cuenta: d.cuenta, fecha: d.fecha, tipo: d.tipo, concepto: d.concepto, documento: d.documento, proveedor: d.proveedor, monto: d.monto }, d.pin), "Movimiento actualizado")
+      : ejecutar(() => editarDocumentoCaja(m.origen === "COMPRA" ? "COMPRA" : m.origen === "GASTO" ? "GASTO" : "FACTURA", rawId, { numero: d.documento, proveedor: d.proveedor, fecha: d.fecha, caja: d.cuenta, monto: d.monto }, d.pin), "Registro actualizado");
+    if (ok) onClose();
+  };
+  const eliminar = () => {
+    if (!confirm("¿Eliminar este movimiento manual?")) return;
+    if (ejecutar(() => eliminarMovimientoCaja(rawId, d.pin), "Movimiento eliminado")) onClose();
+  };
+  return (
+    <Modal open onClose={onClose} title={manual ? "Editar movimiento de caja" : `Editar ${m.origen === "COMPRA" ? "compra" : "pago"} · ${m.documento}`}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Caja">
+          <Select value={d.cuenta} onChange={(e) => set("cuenta", e.target.value)} options={CUENTAS_CAJA.map((c) => ({ value: c.nombre, label: c.titulo }))} />
+        </Field>
+        {manual && (
+          <Field label="Tipo">
+            <Select
+              value={d.tipo}
+              onChange={(e) => set("tipo", e.target.value as "INGRESO" | "EGRESO")}
+              options={[
+                { value: "INGRESO", label: "Ingreso" },
+                { value: "EGRESO", label: "Egreso / ajuste" },
+              ]}
+            />
+          </Field>
+        )}
+        <Field label={manual ? "Fecha" : "Fecha de pago"}>
+          <Input type="date" value={d.fecha} onChange={(e) => set("fecha", e.target.value)} />
+        </Field>
+        <Field label={manual ? "Monto (S/)" : "Monto total (S/)"}>
+          <Input type="number" min={0} step="0.01" value={d.monto || ""} onChange={(e) => set("monto", parseFloat(e.target.value) || 0)} />
+        </Field>
+        <Field label={manual ? "N° de documento" : "N° de factura / comprobante"}>
+          <Input value={d.documento} onChange={(e) => set("documento", e.target.value)} />
+        </Field>
+        <Field label="Proveedor / de quién">
+          <Input value={d.proveedor} onChange={(e) => set("proveedor", e.target.value)} />
+        </Field>
+        {manual && (
+          <Field label="Concepto" className="sm:col-span-2">
+            <Input value={d.concepto} onChange={(e) => set("concepto", e.target.value)} />
+          </Field>
+        )}
+        <Field label="Clave del sistema (PIN)" className="sm:col-span-2">
+          <Input type="password" inputMode="numeric" value={d.pin} onChange={(e) => set("pin", e.target.value)} placeholder="PIN de validación" />
+        </Field>
+      </div>
+      {!manual && <p className="mt-3 text-xs text-plomo-500">Cambia los datos de pago de este documento. El stock y las OC no se mueven. Para anularlo por completo, hágalo desde su módulo.</p>}
+      <div className="mt-4 flex items-center justify-between gap-2">
+        {manual ? (
+          <Button variant="ghost" onClick={eliminar} disabled={!d.pin.trim()}>
+            <span className="text-red-600">Eliminar movimiento</span>
+          </Button>
+        ) : (
+          <span />
+        )}
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={guardar} disabled={!d.pin.trim()}>
+            Guardar cambios
+          </Button>
+        </div>
       </div>
     </Modal>
   );
