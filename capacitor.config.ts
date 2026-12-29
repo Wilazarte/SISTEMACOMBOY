@@ -22,6 +22,10 @@ const config: CapacitorConfig = {
     backgroundColor: "#0b1530",
     allowMixedContent: false,
   },
+  ios: {
+    backgroundColor: "#0b1530",
+    contentInset: "automatic",
+  },
   plugins: {
     Camera: {},
   },

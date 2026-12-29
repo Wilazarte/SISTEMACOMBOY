@@ -1,0 +1,79 @@
+# App de Mac con Tauri v2 (carpeta src-tauri/), en un equipo macOS de GitHub.
+# Se lanza a mano desde Actions → "App Mac (Tauri)" → Run workflow, o al cambiar src-tauri/.
+#   1. compila COMBOY-ERP.dmg para Mac Intel y Apple Silicon (universal),
+#   2. lo publica como Release en modo PRERELEASE (no cambia la "última versión" que usan las PC Windows),
+#   3. no genera latest.json: el actualizador de Windows no se toca.
+# Sin firma de Apple (Developer ID) el Mac pide "Abrir de todos modos" la primera vez.
+# Para firma y notarización hace falta una cuenta de Apple Developer (ver docs/APP-MAC-IPAD.md).
+name: App Mac (Tauri)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["src-tauri/**", ".github/workflows/apple-mac.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tauri-mac
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión 1.0.<número de ejecución>
+        id: version
+        shell: bash
+        run: |
+          V="1.0.${{ github.run_number }}"
+          node -e "const f='src-tauri/tauri.conf.json';const c=require('./'+f);c.version='$V';require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        id: tauri
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: mac-v${{ steps.version.outputs.v }}
+          releaseName: "COMBOY VID ERP ${{ steps.version.outputs.v }} (Mac)"
+          releaseBody: |
+            Programa para Mac: descargue **COMBOY-ERP.dmg**, ábralo y arrastre la app a Aplicaciones.
+            Primera vez: clic derecho en la app → Abrir (la app aún no tiene firma de Apple).
+          releaseDraft: false
+          prerelease: true
+          includeUpdaterJson: false
+          args: --target universal-apple-darwin --bundles dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Copia con nombre fijo COMBOY-ERP.dmg
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DMG=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)
+          cp "$DMG" COMBOY-ERP.dmg
+          gh release upload "mac-v${{ steps.version.outputs.v }}" COMBOY-ERP.dmg --clobber
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COMBOY-ERP-Mac-${{ steps.version.outputs.v }}
+          path: COMBOY-ERP.dmg
