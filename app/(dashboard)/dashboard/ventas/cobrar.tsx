@@ -22,6 +22,7 @@ import {
   eliminarCobro,
   reporteDeuda,
   ventaActualizada,
+  eliminarNPSoporte,
   type AgruparDeuda,
   type EstadoCxC,
   type FilaCxC,
@@ -74,6 +75,9 @@ export function CuentasPorCobrar() {
   const [corregir, setCorregir] = useState<{ cobro: CobroVenta; eliminar: boolean } | null>(null);
   // Editar / eliminar cobros: solo SOPORTE y con PIN
   const soporte = esSoporte(getSesion());
+  // Eliminar una NP desde CxC: solo SOPORTE, con PIN (lib/ventas.ts eliminarNPSoporte)
+  const [eliminarNP, setEliminarNP] = useState<FilaCxC | null>(null);
+  const [pinNP, setPinNP] = useState("");
   const [externo, setExterno] = useState<FilaCxC | null>(null);
   const [datos, setDatos] = useState({ monto: 0, cuenta: (enSucursal() ? MEDIOS_COBRO_SECOCHA[0].nombre : CUENTAS_COBRO[0]) as string, referencia: "", fecha: hoy(), observacion: "" });
   // Voucher de la operación bancaria: obligatorio desde S/ 2,000 o US$ 500 (lib/operacion.ts)
@@ -397,6 +401,13 @@ export function CuentasPorCobrar() {
                       </Button>
                     </span>
                   )}
+                  {soporte && f.origen === "NP" && (
+                    <span className="tip" data-tip="Eliminar nota de pedido (SOPORTE + PIN)">
+                      <Button size="sm" variant="danger" onClick={() => { setEliminarNP(f); setPinNP(""); }} aria-label="Eliminar nota de pedido">
+                        <Trash2 size={14} />
+                      </Button>
+                    </span>
+                  )}
                   {puedeReferir && (
                     <span className="tip" data-tip={f.externo ? "Ver / cambiar comprobante externo" : "Referir comprobante externo"}>
                       <Button size="sm" variant="ghost" onClick={() => setExterno(f)} aria-label="Comprobante externo">
@@ -519,6 +530,25 @@ export function CuentasPorCobrar() {
       </Modal>
 
       {soporte && <ModalCorregirCobro corregir={corregir} onClose={() => setCorregir(null)} />}
+
+      <Modal open={!!eliminarNP} onClose={() => setEliminarNP(null)} title={`Eliminar ${eliminarNP?.documento ?? ""}`}>
+        <p className="mb-3 text-sm text-plomo-600">Se elimina la nota de pedido y se revierte: cobros (con su asiento), stock de su orden de despacho, stock descontado al aprobar, equipos vendidos (vuelven a DISPONIBLE) y asientos. Solo SOPORTE, con la clave.</p>
+        <Field label="PIN de validación (SOPORTE) *">
+          <Input type="password" value={pinNP} onChange={(e) => setPinNP(e.target.value)} />
+        </Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setEliminarNP(null)}>
+            Cancelar
+          </Button>
+          <Button
+            variant="danger"
+            disabled={!pinNP}
+            onClick={() => eliminarNP && ejecutar(() => eliminarNPSoporte(eliminarNP.id, pinNP, rol), `${eliminarNP.documento} eliminada`) && (setEliminarNP(null), setPinNP(""))}
+          >
+            Eliminar nota de pedido
+          </Button>
+        </div>
+      </Modal>
 
       <ModalComprobanteExterno
         doc={externo && { origen: externo.origen, id: externo.id, documento: externo.documento, externo: externo.externo }}
