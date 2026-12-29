@@ -8,7 +8,7 @@
 
 type VentanaApp = Window & {
   __TAURI_INTERNALS__?: unknown;
-  Capacitor?: { isNativePlatform?: () => boolean };
+  Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string };
 };
 
 const ventana = (): VentanaApp | null => (typeof window === "undefined" ? null : (window as VentanaApp));
@@ -18,6 +18,9 @@ export const esTauri = (): boolean => !!ventana()?.__TAURI_INTERNALS__;
 
 /** App Android/iOS de Capacitor. */
 export const esCapacitor = (): boolean => !!ventana()?.Capacitor?.isNativePlatform?.();
+
+/** Capacitor en Android (el APK). En iPad/iPhone no aplica el aviso de APK nuevo. */
+export const esAndroid = (): boolean => ventana()?.Capacitor?.getPlatform?.() === "android";
 
 /** Cualquier app instalada: aquí el ERP trabaja sin señal y sincroniza después. */
 export const esAppNativa = (): boolean => esTauri() || esCapacitor();
