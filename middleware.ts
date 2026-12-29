@@ -17,7 +17,7 @@ const esLogin = (ruta: string) => ruta === LOGIN || ruta.startsWith(`${LOGIN}/`)
 // y los archivos estáticos que descarga al enviar multimedia (fichas PDF, /uploads).
 // Portal de clientes (/erp/api/portal): lo llama la web comboyvid.com/clientes con su propia clave (PORTAL_API_KEY),
 // y cada dato exige además el token que da el código SMS del cliente. No usa la sesión del ERP.
-const PUBLICAS_ERP_COMERCIAL = ["/erp/api/whatsapp/webhook", "/api/whatsapp/webhook", "/erp/privacidad", "/privacidad", "/fichas", "/uploads", "/erp/api/portal", "/erp/api/cron/automatizaciones"];
+const PUBLICAS_ERP_COMERCIAL = ["/erp/api/whatsapp/webhook", "/api/whatsapp/webhook", "/erp/privacidad", "/privacidad", "/fichas", "/uploads", "/manifest.webmanifest", "/erp/api/portal", "/erp/api/cron/automatizaciones"];
 const esPublica = (ruta: string) => PUBLICAS_ERP_COMERCIAL.some((r) => ruta === r || ruta.startsWith(`${r}/`));
 const esApi = (ruta: string) => ruta.startsWith("/api/") || ruta.startsWith("/erp/api/");
 
