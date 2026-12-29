@@ -4,7 +4,8 @@
 // - La consulta la hace la Edge Function validar-ruc-decolecta (el token de Decolecta nunca llega al navegador).
 //   Cada consulta exitosa queda en la tabla ruc_validados (solo la escribe la Edge Function), así que un RUC
 //   validado una vez sirve para todos los módulos y usuarios sin volver a consultarlo.
-// - Una validación vale VIGENCIA_DIAS días; luego se vuelve a consultar al usarse (la situación en SUNAT cambia).
+// - Williams (2026-12-29): la validación NO caduca. Una vez registrada en ruc_validados no se vuelve a consultar;
+//   solo se consultan los RUC nuevos (validarRuc devuelve el registro guardado si ya existe).
 // - Las funciones que guardan (proveedores, clientes, gastos, OC, OS, cotizaciones, contratistas, ventas de sucursal)
 //   llaman a exigirRucSunat(): sin RUC validado no se guarda. Los RUC antiguos no validados se exigen al editarse
 //   o al usarse en un documento nuevo.
@@ -33,9 +34,6 @@ export interface RucSunat {
  */
 export const RUC_SIN_VALIDAR_TEMPORAL = false;
 
-/** Días que vale una consulta antes de volver a pedirla. */
-export const VIGENCIA_DIAS = 30;
-
 const cache = new Map<string, RucSunat>();
 const oyentes = new Set<() => void>();
 let carga: Promise<void> | null = null;
@@ -43,8 +41,6 @@ let tablaFalta = false;
 
 const avisar = () => oyentes.forEach((f) => f());
 const limpiar = (ruc: string) => (ruc ?? "").replace(/\D/g, "");
-const vigente = (r: RucSunat | undefined): r is RucSunat =>
-  !!r && Date.now() - new Date(r.validado_at).getTime() < VIGENCIA_DIAS * 86_400_000;
 
 /** Es un RUC (11 dígitos): los DNI (8) y vacíos no se validan en SUNAT. */
 export const esRuc = (doc: string) => limpiar(doc).length === 11;
@@ -55,8 +51,7 @@ export function cargarRucsValidados(): Promise<void> {
   carga ??= (async () => {
     const { data, error } = await createClient()
       .from("ruc_validados")
-      .select("ruc,razon_social,estado,condicion,direccion,validado,validado_at")
-      .gte("validado_at", new Date(Date.now() - VIGENCIA_DIAS * 86_400_000).toISOString());
+      .select("ruc,razon_social,estado,condicion,direccion,validado,validado_at");
     if (error) {
       // Sin la tabla (SQL pendiente) la validación sigue funcionando, pero solo se recuerda en esta sesión.
       tablaFalta = /does not exist|42P01|schema cache/i.test(`${error.code} ${error.message}`);
@@ -73,7 +68,7 @@ export function cargarRucsValidados(): Promise<void> {
 export function rucSunat(ruc: string): RucSunat | undefined {
   void cargarRucsValidados();
   const r = cache.get(limpiar(ruc));
-  return vigente(r) ? r : undefined;
+  return r;
 }
 
 export const rucEstaValidado = (ruc: string) => !!rucSunat(ruc);
