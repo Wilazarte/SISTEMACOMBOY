@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { LogOut } from "lucide-react";
+import { LogOut, ShieldOff } from "lucide-react";
 import { BotonTema } from "@/components/temas/SelectorTema";
 
 const TIMES = '"Times New Roman", Times, serif';
@@ -23,6 +23,7 @@ export function ErpHeader({
   nombre,
   badge,
   onSalir,
+  onSalirTodos,
   extra,
 }: {
   /** Nombre del módulo actual (centro, en rojo). */
@@ -35,6 +36,7 @@ export function ErpHeader({
   /** Distintivo junto al usuario (ej. "Soporte Dueño"). */
   badge?: string;
   onSalir?: () => void;
+  onSalirTodos?: () => void;
   extra?: ReactNode;
 }) {
   return (
@@ -67,8 +69,13 @@ export function ErpHeader({
             <span className="hidden max-w-[150px] truncate text-sm font-semibold text-white md:block xl:max-w-[230px] 2xl:max-w-[340px]">{usuario}</span>
             {badge && <span className="hidden rounded-full grad-fuego px-2 py-0.5 text-[11px] font-semibold uppercase lg:inline">{badge}</span>}
             {onSalir && (
-              <button type="button" onClick={onSalir} className="ml-1 rounded-full p-1 transition hover:bg-white/10" aria-label="Cerrar sesión" title="Cerrar sesión">
+              <button type="button" onClick={onSalir} className="ml-1 rounded-full p-1 transition hover:bg-white/10" aria-label="Cerrar sesión en este equipo" title="Cerrar sesión en este equipo">
                 <LogOut className="h-5 w-5 text-[#d4d4d8]" />
+              </button>
+            )}
+            {onSalirTodos && (
+              <button type="button" onClick={onSalirTodos} className="rounded-full p-1 transition hover:bg-white/10" aria-label="Cerrar sesión en todos los dispositivos" title="Cerrar sesión en todos los dispositivos">
+                <ShieldOff className="h-5 w-5 text-[#d4d4d8]" />
               </button>
             )}
           </div>

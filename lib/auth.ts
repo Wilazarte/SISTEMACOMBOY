@@ -126,6 +126,102 @@ async function segundosBloqueo(rpc: PromiseLike<{ data: unknown; error: unknown 
 
 const msgBloqueo = (seg: number) => `Usuario bloqueado por ${MAX_INTENTOS_LOGIN} intentos fallidos. Intente de nuevo en ${Math.ceil(seg / 60)} minuto(s) o pida al administrador que lo desbloquee.`;
 
+// =====================================================================
+// Una sola sesión por cuenta (supabase/migrations/20270304_sesion_unica.sql).
+// Cada equipo guarda una clave aleatoria; la base recuerda cuál la tiene y
+// manda un latido cada minuto. Si otro equipo intenta entrar mientras el
+// primero late, se le niega la entrada.
+// =====================================================================
+
+const CLAVE_SESION = "erp_sesion_clave";
+const LATIDO_MS = 60_000;
+const MSG_OTRO_DISPOSITIVO = "Esta cuenta ya tiene una sesión abierta en otro dispositivo. Cierre esa sesión allí y vuelva a intentar.";
+let latidoTimer: ReturnType<typeof setInterval> | null = null;
+
+/** Clave de este equipo (se crea una vez y se borra al cerrar sesión). null si el navegador no guarda datos. */
+function claveDeEquipo(): string | null {
+  try {
+    let clave = window.localStorage.getItem(CLAVE_SESION);
+    if (!clave) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      clave = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      window.localStorage.setItem(CLAVE_SESION, clave);
+    }
+    return clave;
+  } catch {
+    return null;
+  }
+}
+
+/** true si este equipo puede tener la sesión. Sin la migración aún, no bloquea. */
+async function reclamarSesionUnica(): Promise<boolean> {
+  const clave = claveDeEquipo();
+  if (!clave) return true;
+  const { data, error } = await createClient().rpc("reclamar_sesion", { p_clave: clave });
+  if (error) {
+    if (/reclamar_sesion|does not exist|could not find/i.test(error.message)) return true;
+    throw error;
+  }
+  return data !== false;
+}
+
+function detenerLatido(): void {
+  if (latidoTimer) clearInterval(latidoTimer);
+  latidoTimer = null;
+}
+
+function limpiarClaveLocal(): void {
+  try {
+    window.localStorage.removeItem(CLAVE_SESION);
+  } catch {
+    /* almacenamiento bloqueado */
+  }
+}
+
+/** Cierra la sesión de ESTE equipo y manda al login con el aviso. */
+async function expulsar(): Promise<void> {
+  detenerLatido();
+  try {
+    await createClient().auth.signOut({ scope: "local" });
+  } catch {
+    /* sin red: igual se cierra aquí */
+  }
+  limpiarClaveLocal();
+  fijar(null);
+  window.location.replace("/login?aviso=sesion-cerrada");
+}
+
+async function latir(): Promise<void> {
+  const clave = claveDeEquipo();
+  if (!clave) return;
+  try {
+    const { data, error } = await createClient().rpc("latir_sesion", { p_clave: clave });
+    // Sin señal o sin la migración: se intenta en el próximo latido
+    if (error) return;
+    if (data === false) await expulsar();
+  } catch {
+    /* sin red */
+  }
+}
+
+/** Latido cada minuto mientras la pestaña esté abierta. Idempotente. */
+function iniciarLatido(): void {
+  if (latidoTimer) return;
+  latidoTimer = setInterval(() => void latir(), LATIDO_MS);
+}
+
+/** Al cargar una sesión ya abierta (recarga de página): reclama el equipo o cierra si otro lo tiene. */
+async function entrarEnEsteEquipo(): Promise<void> {
+  try {
+    if (await reclamarSesionUnica()) iniciarLatido();
+    else await expulsar();
+  } catch {
+    // Sin red (modo sin señal): se sigue con la sesión guardada y se reintenta en el latido
+    iniciarLatido();
+  }
+}
+
 export async function login(usuario: string, pass: string): Promise<{ sesion?: Sesion; error?: string }> {
   const u = usuario.trim().toLowerCase();
   const sb = createClient();
@@ -153,20 +249,27 @@ export async function login(usuario: string, pass: string): Promise<{ sesion?: S
   try {
     const sesion = await cargarSesion();
     if (!sesion) {
-      await sb.auth.signOut();
+      await sb.auth.signOut({ scope: "local" });
       return { error: "El usuario no tiene perfil. Ejecute supabase_tables.sql en Supabase." };
     }
+    if (!(await reclamarSesionUnica())) {
+      // Solo se cierra la sesión de este equipo: la del otro sigue abierta
+      await sb.auth.signOut({ scope: "local" });
+      return { error: MSG_OTRO_DISPOSITIVO };
+    }
     fijar(sesion);
+    iniciarLatido();
     return { sesion };
   } catch (e) {
-    await sb.auth.signOut();
+    await sb.auth.signOut({ scope: "local" });
     const msg = (e as Error).message;
     return { error: msg === USUARIO_INACTIVO ? msg : `No se pudo leer el perfil: ${msg}` };
   }
 }
 
-export async function logout(): Promise<void> {
-  await createClient().auth.signOut();
+/** Limpia lo guardado en este equipo al salir. */
+function limpiarAlSalir(): void {
+  detenerLatido();
   try {
     window.localStorage.removeItem("erp_modulo");
     window.localStorage.removeItem("erp_usuario");
@@ -174,6 +277,35 @@ export async function logout(): Promise<void> {
     /* almacenamiento bloqueado */
   }
   fijar(null);
+}
+
+/** Cerrar sesión solo en este equipo. Las demás sesiones no se tocan (no hay más de una a la vez). */
+export async function logout(): Promise<void> {
+  const clave = claveDeEquipo();
+  const sb = createClient();
+  if (clave) {
+    try {
+      await sb.rpc("liberar_sesion", { p_clave: clave });
+    } catch {
+      /* sin red: la sesión caduca sola sin latidos */
+    }
+  }
+  await sb.auth.signOut({ scope: "local" });
+  limpiarClaveLocal();
+  limpiarAlSalir();
+}
+
+/** Cierra la sesión de la cuenta en TODOS los dispositivos. Los demás se cierran en su próximo latido. */
+export async function logoutTodos(): Promise<void> {
+  const sb = createClient();
+  try {
+    await sb.rpc("cerrar_sesiones_todas");
+  } catch {
+    /* sin red: igual se revoca abajo */
+  }
+  await sb.auth.signOut({ scope: "global" });
+  limpiarClaveLocal();
+  limpiarAlSalir();
 }
 
 /** Sesión reactiva. `listo` es false hasta consultar Supabase (evita parpadeos y errores de hidratación). */
@@ -187,6 +319,7 @@ export function useSesion(): { sesion: Sesion | null; listo: boolean } {
         .then((s) => {
           actual = s;
           sync();
+          if (s) void entrarEnEsteEquipo();
         })
         .catch(() => sync());
     }

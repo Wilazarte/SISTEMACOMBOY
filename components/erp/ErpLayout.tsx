@@ -25,6 +25,7 @@ export function ErpLayout({
   inicio,
   sesion,
   onSalir,
+  onSalirTodos,
   extra,
   mainClassName = "",
   overlays,
@@ -37,6 +38,7 @@ export function ErpLayout({
   inicio?: string;
   sesion: Sesion;
   onSalir: () => void;
+  onSalirTodos?: () => void;
   /** Buscador, campana… (antes del usuario). */
   extra?: ReactNode;
   mainClassName?: string;
@@ -94,6 +96,7 @@ export function ErpLayout({
         nombre={etiqueta ? `${nombreUsuario} · ${etiqueta.titulo} (${sesion.usuario})` : nombreUsuario}
         badge={perfil ? "ASIGNADO" : undefined}
         onSalir={onSalir}
+        onSalirTodos={onSalirTodos}
         extra={extra}
       />
 
