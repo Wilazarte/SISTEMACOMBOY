@@ -13,7 +13,7 @@ import { esCuentaDolares, requiereOperacion } from "@/lib/operacion";
 import { formaDeCondicion, lineaVacia, totalesVenta } from "@/lib/ventas";
 import type { AdjuntoOperacion } from "@/lib/types";
 import { enviarSunat, sunatValido } from "@/lib/sunat";
-import { datosFacturaRepuestos, facturarRepuestosServicio, type LineaFacturaRepuesto } from "@/lib/servicioTecnico";
+import { datosFacturaRepuestos, facturaVigenteServicio, facturarRepuestosServicio, type LineaFacturaRepuesto } from "@/lib/servicioTecnico";
 import type { Cliente } from "@/lib/types";
 import type { IndirectoServicio, InsumoServicio } from "@/lib/servicioTecnico";
 import {
@@ -391,7 +391,11 @@ function DetalleServicio({ s, soloLectura, onCerrar, onEditar }: { s: ServicioTe
 
         {s.estado === "ENTREGADO" && s.repuestos.length > 0 && !soloLectura && <FacturarRepuestos s={s} onHecho={onCerrar} />}
         {s.comprobanteNumero && (
-          <div className="text-sm text-emerald-700">Repuestos facturados: <strong>{s.comprobanteNumero}</strong></div>
+          facturaVigenteServicio(s) ? (
+            <div className="text-sm text-emerald-700">Repuestos facturados: <strong>{s.comprobanteNumero}</strong></div>
+          ) : (
+            <div className="text-sm text-amber-700">Factura anterior <strong>{s.comprobanteNumero}</strong> anulada: puede volver a emitir abajo.</div>
+          )
         )}
 
         {s.seguimientos.length > 0 && (
@@ -473,7 +477,7 @@ function FacturarRepuestos({ s, onHecho }: { s: ServicioTecnico; onHecho: () => 
   const [vista, setVista] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
-  if (s.comprobanteNumero) return null;
+  if (facturaVigenteServicio(s)) return null;
 
   const condicion = condiciones.find((c) => c.id === condPagoId);
   const aCredito = !!condicion && formaDeCondicion(condicion) !== "CONTADO";

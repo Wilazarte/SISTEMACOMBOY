@@ -19,6 +19,7 @@ import {
   emitirComprobante,
   formaDeCondicion,
   getClientes,
+  getComprobantes,
   getCondicionesPago,
   lineaVacia,
   totalesVenta,
@@ -465,9 +466,16 @@ export interface LineaFacturaRepuesto {
   precio: number; // con IGV
 }
 
+/** Factura de repuestos del servicio que sigue vigente (no anulada), o undefined. Una anulada permite volver a emitir. */
+export function facturaVigenteServicio(s: Pick<ServicioTecnico, "comprobanteId">, comprobantes: ComprobanteVenta[] = getComprobantes()): ComprobanteVenta | undefined {
+  if (!s.comprobanteId) return undefined;
+  return comprobantes.find((c) => c.id === s.comprobanteId && c.estado !== "ANULADO");
+}
+
 export function datosFacturaRepuestos(s: ServicioTecnico, clientes: Cliente[] = getClientes(), lineasEditadas?: LineaFacturaRepuesto[]): DatosComprobante {
   if (s.estado !== "ENTREGADO") throw new ErpError("Solo se factura un servicio ya entregado.");
-  if (s.comprobanteNumero) throw new ErpError(`Los repuestos de ${s.numero} ya están facturados (${s.comprobanteNumero}).`);
+  const vigente = facturaVigenteServicio(s);
+  if (vigente) throw new ErpError(`Los repuestos de ${s.numero} ya están facturados (${vigente.numero}). Anule esa factura para volver a emitir.`);
   const cli = clientes.find((c) => c.id === s.clienteId);
   if (!cli) throw new ErpError("El cliente del servicio ya no está en la base de clientes.");
   // Líneas: las que Williams editó en la vista previa, o los repuestos del servicio
