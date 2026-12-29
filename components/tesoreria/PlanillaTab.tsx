@@ -63,6 +63,7 @@ import { adelantosADescontar, pendientesDe, type Adelanto, type PendientesTrabaj
 import { conceptosDe, etiquetaTipo, type Concepto } from "@/lib/conceptos";
 import { useConceptosPendientes } from "@/components/planilla/useConceptosPendientes";
 import { ConceptosTrabajador } from "@/components/planilla/ConceptosTrabajador";
+import { PagarAguinaldo } from "@/components/planilla/PagarAguinaldo";
 import { detalleDeCierres, trabajadoresPagadosPeriodo, type FilaCierre, type HistorialDetalle, type HistorialPlanilla as CabeceraHistorial } from "@/lib/historial";
 import { boletaHistorial } from "@/components/planilla/DetalleHistorial";
 import type { AsistenciaPeriodo, DiaJustificado, LiquidacionPeriodo, ModoLiquidacion, TipoAfp, TipoSueldo, Trabajador } from "@/lib/types";
@@ -259,7 +260,10 @@ function calcular(t: Trabajador, liq: LiquidacionPeriodo, asistenciaExterna?: As
  */
 function conAdelantos(c: TrabajadorCalc, grupos: Map<string, PendientesTrabajador>, conceptosPeriodo: Concepto[]): TrabajadorCalc {
   // Bonos y viáticos PENDIENTES del periodo: se suman al neto antes de descontar adelantos
-  const conceptos = conceptosPeriodo.filter((x) => x.trabajador_id === c.id && x.estado === "PENDIENTE").sort((a, b) => a.fecha.localeCompare(b.fecha));
+  // El aguinaldo NO entra al sueldo del periodo: se paga aparte (PagarAguinaldo)
+  const conceptos = conceptosPeriodo
+    .filter((x) => x.trabajador_id === c.id && x.estado === "PENDIENTE" && x.tipo !== "AGUINALDO")
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
   const conceptosMonto = r2(conceptos.reduce((s, x) => s + x.monto, 0));
   const aPagar = r2(c.neto + conceptosMonto);
   const pendientes = pendientesDe(c, grupos);
@@ -820,6 +824,12 @@ export default function PlanillaTab() {
       {/* ================= PLANILLA DEL PERIODO ================= */}
       {tab === "planilla" && (
         <>
+          <PagarAguinaldo
+            periodo={normalizarPeriodo(periodo)}
+            conceptos={conceptos.lista}
+            puedeEditar={puedeEditar && !soloLectura}
+            onPagado={() => void conceptos.recargar()}
+          />
           {avisoMixto && (
             <div className="rounded-xl border border-plomo-200 border-l-4 border-l-azul-700 bg-surface p-3 text-sm shadow-sm" data-aviso-mixto>
               <p className="font-semibold text-fg">El reloj trajo trabajadores de pago mensual y de pago semanal/diario.</p>
