@@ -1,9 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, HandCoins, Pencil, Save } from "lucide-react";
+import { Ban, Calculator, HandCoins, Pencil, Save } from "lucide-react";
 import { Button, Field, Input, Modal, Select, ejecutarAsync } from "@/components/ui";
-import { TIPOS_CONCEPTO, anularConcepto, crearConcepto, editarConcepto, etiquetaTipo, type Concepto, type TipoConcepto } from "@/lib/conceptos";
+import {
+  TIPOS_CONCEPTO,
+  aguinaldoPequenaEmpresa,
+  anularConcepto,
+  crearConcepto,
+  editarConcepto,
+  etiquetaSemestre,
+  etiquetaTipo,
+  mesesComputablesAguinaldo,
+  remuneracionMensualAguinaldo,
+  type Concepto,
+  type SemestreGratificacion,
+  type TipoConcepto,
+} from "@/lib/conceptos";
 import { SEDES } from "@/lib/empresa";
 import { fechaPE, hoy, r2, soles } from "@/lib/storage";
 
@@ -21,7 +34,7 @@ export function ConceptosTrabajador({
   onClose,
   onCambio,
 }: {
-  trabajador: { id: string; nombre: string; dni?: string; sede?: string };
+  trabajador: { id: string; nombre: string; dni?: string; sede?: string; tipoSueldo?: Parameters<typeof remuneracionMensualAguinaldo>[0]["tipoSueldo"]; sueldo?: number; fechaIngreso?: string; fechaFinContrato?: string };
   periodo: string;
   pendientes: Concepto[];
   editable: boolean;
@@ -32,6 +45,26 @@ export function ConceptosTrabajador({
   const [f, setF] = useState<Form>(nuevo);
   const [guardando, setGuardando] = useState(false);
   const total = r2(pendientes.reduce((a, x) => a + x.monto, 0));
+
+  // Aguinaldo (pequeña empresa): semestre por defecto según el mes actual
+  const ahora = new Date();
+  const [semestre, setSemestre] = useState<SemestreGratificacion>({ anio: ahora.getFullYear(), semestre: ahora.getMonth() + 1 >= 7 ? 2 : 1 });
+  const opcionesSemestre: SemestreGratificacion[] = [
+    { anio: ahora.getFullYear(), semestre: 2 },
+    { anio: ahora.getFullYear(), semestre: 1 },
+    { anio: ahora.getFullYear() - 1, semestre: 2 },
+    { anio: ahora.getFullYear() - 1, semestre: 1 },
+  ];
+  const remuneracion = remuneracionMensualAguinaldo({ tipoSueldo: trabajador.tipoSueldo ?? "DIARIO", sueldo: trabajador.sueldo ?? 0 });
+  const mesesAguinaldo = mesesComputablesAguinaldo(
+    { fechaIngreso: trabajador.fechaIngreso ?? "", fechaFinContrato: trabajador.fechaFinContrato },
+    semestre
+  );
+  const montoAguinaldo = remuneracion === null ? null : aguinaldoPequenaEmpresa(remuneracion, mesesAguinaldo);
+  const usarAguinaldo = () => {
+    if (montoAguinaldo === null) return;
+    setF({ ...f, tipo: "AGUINALDO", monto: String(montoAguinaldo), concepto: `Aguinaldo ${etiquetaSemestre(semestre)}` });
+  };
 
   const guardar = async () => {
     setGuardando(true);
@@ -106,6 +139,39 @@ export function ConceptosTrabajador({
 
         {editable ? (
           <>
+            {!f.id && (
+              <div className="space-y-2 rounded-xl border border-plomo-200 bg-plomo-50/60 p-3">
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-plomo-500">
+                  <Calculator size={14} aria-hidden="true" /> Aguinaldo (pequeña empresa)
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Semestre">
+                    <Select
+                      value={`${semestre.anio}-${semestre.semestre}`}
+                      onChange={(e) => {
+                        const [a, b] = e.target.value.split("-").map(Number);
+                        setSemestre({ anio: a, semestre: b as 1 | 2 });
+                      }}
+                      options={opcionesSemestre.map((o) => ({ value: `${o.anio}-${o.semestre}`, label: etiquetaSemestre(o) }))}
+                    />
+                  </Field>
+                  <div className="text-xs text-plomo-600">
+                    {remuneracion === null ? (
+                      <p>Este tipo de sueldo no tiene base mensual: ingrese el monto a mano.</p>
+                    ) : (
+                      <p>
+                        Remuneración mensual {soles(remuneracion)} · meses laborados {mesesAguinaldo} de 6 · monto <b>{soles(montoAguinaldo ?? 0)}</b>
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <Button size="sm" variant="secondary" onClick={usarAguinaldo} disabled={montoAguinaldo === null || montoAguinaldo <= 0}>
+                    Usar este monto como aguinaldo
+                  </Button>
+                </div>
+              </div>
+            )}
             <p className="text-xs font-semibold uppercase tracking-wide text-plomo-500">{f.id ? "Editar concepto" : "Nuevo bono o viático"}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Tipo *">

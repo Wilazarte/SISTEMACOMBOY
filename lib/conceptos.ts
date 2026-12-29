@@ -3,12 +3,14 @@
 // Pendiente -> al pagar la planilla pasa a PAGADO con planilla_id. Nunca se borra: se anula.
 
 import { ErpError, r2 } from "./storage";
+import type { Trabajador } from "./types";
 import { createClient } from "./supabase/client";
 
-export type TipoConcepto = "BONO" | "VIATICO" | "OTRO";
+export type TipoConcepto = "BONO" | "VIATICO" | "AGUINALDO" | "OTRO";
 export const TIPOS_CONCEPTO: { value: TipoConcepto; label: string }[] = [
   { value: "BONO", label: "Bono" },
   { value: "VIATICO", label: "Viático" },
+  { value: "AGUINALDO", label: "Aguinaldo (gratificación)" },
   { value: "OTRO", label: "Otro" },
 ];
 export const etiquetaTipo = (t: string): string => TIPOS_CONCEPTO.find((x) => x.value === String(t).toUpperCase())?.label ?? String(t);
@@ -147,4 +149,57 @@ export async function marcarConceptosPagados(ids: string[], planillaId: string):
     .in("id", ids)
     .ilike("estado", "pendiente");
   return error ? (error.code === "42P01" || error.code === "PGRST205" ? null : error.message) : null;
+}
+
+/* ---------- Aguinaldo (gratificación) · régimen de pequeña empresa ----------
+ * Julio (Fiestas Patrias) cubre ene-jun; Diciembre (Navidad) cubre jul-dic.
+ * Pequeña empresa: media remuneración mensual por semestre completo (15 días), proporcional a los meses laborados (1/6 por mes).
+ * Un mes cuenta si el trabajador laboró 15 días o más en ese mes. Confirmar con el asesor laboral antes de pagar. */
+
+export type SemestreGratificacion = { anio: number; semestre: 1 | 2 }; // 1 = Julio (ene-jun), 2 = Diciembre (jul-dic)
+
+export const etiquetaSemestre = (s: SemestreGratificacion): string => `${s.semestre === 2 ? "Diciembre" : "Julio"} ${s.anio}`;
+
+const diaUTC = (f: string): number => {
+  const [y, m, d] = f.slice(0, 10).split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+};
+
+/** Meses del semestre en que el trabajador laboró 15 días o más (máximo 6). */
+export function mesesComputablesAguinaldo(t: Pick<Trabajador, "fechaIngreso" | "fechaFinContrato">, s: SemestreGratificacion): number {
+  const primerMes = s.semestre === 2 ? 7 : 1;
+  const ingreso = t.fechaIngreso ? diaUTC(t.fechaIngreso) : -Infinity;
+  const fin = t.fechaFinContrato ? diaUTC(t.fechaFinContrato) : Infinity;
+  let meses = 0;
+  for (let m = primerMes; m < primerMes + 6; m++) {
+    const inicioMes = Date.UTC(s.anio, m - 1, 1);
+    const finMes = Date.UTC(s.anio, m, 0); // último día del mes
+    const desde = Math.max(inicioMes, ingreso);
+    const hasta = Math.min(finMes, fin);
+    const dias = hasta >= desde ? Math.round((hasta - desde) / 86400000) + 1 : 0;
+    if (dias >= 15) meses++;
+  }
+  return meses;
+}
+
+/** Remuneración mensual para el aguinaldo. null = tipo de sueldo sin base mensual (ingresar el monto a mano). */
+export function remuneracionMensualAguinaldo(t: Pick<Trabajador, "tipoSueldo" | "sueldo">): number | null {
+  const sueldo = Number(t.sueldo) || 0;
+  switch (t.tipoSueldo) {
+    case "MENSUAL":
+      return r2(sueldo);
+    case "QUINCENAL":
+      return r2(sueldo * 2);
+    case "SEMANAL":
+      return r2((sueldo * 30) / 7);
+    case "DIARIO":
+      return r2(sueldo * 30);
+    default:
+      return null;
+  }
+}
+
+/** Pequeña empresa: media remuneración x meses laborados / 6. */
+export function aguinaldoPequenaEmpresa(remuneracionMensual: number, meses: number): number {
+  return r2((remuneracionMensual / 2) * (Math.min(6, Math.max(0, meses)) / 6));
 }
