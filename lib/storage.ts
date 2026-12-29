@@ -66,6 +66,7 @@ import { clavesDeModulos } from "./storage.por-modulo";
 import { buscarProducto, canonizarItems, canonizarItemsLibre, catalogoDisponible } from "./productos";
 import { normalizarNombre } from "./productos-modelos";
 import { sedeNormalizada } from "./constantes";
+import { esDigitalizacion } from "./digitalizacion";
 import { exigirRucSunat } from "./ruc";
 import { esErrorDeRed, enLinea } from "./offline/red";
 import {
@@ -3664,7 +3665,126 @@ export function registrarMovimientoCaja(d: Pick<MovimientoCajaManual, "cuenta" |
   return m;
 }
 
-export function eliminarMovimientoCaja(id: string): void {
+/** Editar o eliminar movimientos del Estado de cuenta: solo el creador, con la clave PIN_ERP (012810). */
+function exigirCreadorConPin(pin: string): void {
+  const s = getSesion();
+  if (!s || s.rol !== "creador" || s.soloLectura) throw new ErpError("Solo el creador puede editar o eliminar movimientos de caja.");
+  if (pin.trim() !== PIN_ERP) throw new ErpError("PIN de validación incorrecto.");
+}
+
+export interface EdicionMovimientoCaja {
+  cuenta: string;
+  fecha: string;
+  tipo: "INGRESO" | "EGRESO";
+  concepto: string;
+  documento: string;
+  proveedor: string;
+  monto: number;
+}
+
+/** Movimiento manual (ingreso / egreso / ajuste) del Estado de cuenta. Deja rastro de quién lo editó y cómo era antes. */
+export function editarMovimientoCaja(id: string, d: EdicionMovimientoCaja, pin: string): MovimientoCajaManual {
+  exigirCreadorConPin(pin);
+  const lista = leer<MovimientoCajaManual[]>(KEYS.MOV_CAJA, []);
+  const m = lista.find((x) => x.id === id);
+  if (!m) throw new ErpError("Movimiento no encontrado.");
+  if (!d.cuenta) throw new ErpError("Seleccione la caja.");
+  if (!FECHA_RE.test(d.fecha) || d.fecha > hoy()) throw new ErpError("Fecha inválida (no puede ser futura).");
+  if (!d.concepto.trim()) throw new ErpError("Ingrese el concepto.");
+  const monto = r2(Number(d.monto));
+  if (!(monto > 0)) throw new ErpError("El monto debe ser mayor a 0.");
+  const antes = `${m.cuenta} · ${fechaPE(m.fecha)} · ${m.tipo} · ${soles(m.monto)} · ${m.proveedor ?? "-"} · ${m.documento ?? "-"}`;
+  const editado: MovimientoCajaManual = {
+    ...m,
+    cuenta: d.cuenta,
+    fecha: d.fecha,
+    tipo: d.tipo,
+    concepto: d.concepto.trim(),
+    documento: d.documento.trim().toUpperCase() || undefined,
+    proveedor: d.proveedor.trim().toUpperCase() || undefined,
+    monto,
+    editadoPor: usuarioActual(),
+    editadoEn: new Date().toISOString(),
+    antes,
+  };
+  escribir(KEYS.MOV_CAJA, lista.map((x) => (x.id === id ? editado : x)));
+  return editado;
+}
+
+export interface EdicionDocumentoCaja {
+  numero: string;
+  proveedor: string;
+  /** Fecha de pago (la que usa el Estado de cuenta). */
+  fecha: string;
+  caja: string;
+  monto: number;
+}
+
+/**
+ * Corrige los datos de pago de un gasto/factura pagada o de una compra (N°, proveedor, fecha de pago, caja, monto).
+ * No toca el stock ni las OC: solo los campos del documento que el Estado de cuenta muestra.
+ */
+export function editarDocumentoCaja(origen: "FACTURA" | "GASTO" | "COMPRA", id: string, d: EdicionDocumentoCaja, pin: string): void {
+  exigirCreadorConPin(pin);
+  const rol = (getSesion()?.rol ?? "creador") as Rol;
+  if (!FECHA_RE.test(d.fecha) || d.fecha > hoy()) throw new ErpError("Fecha inválida (no puede ser futura).");
+  const total = r2(Number(d.monto));
+  if (!(total > 0)) throw new ErpError("El monto debe ser mayor a 0.");
+  const proveedor = d.proveedor.trim().toUpperCase();
+  if (!proveedor) throw new ErpError("Indique el proveedor.");
+  const numero = d.numero.trim().toUpperCase();
+  if (!numero) throw new ErpError("Indique el N° del documento.");
+
+  if (origen === "COMPRA") {
+    const lista = getCompras();
+    const c = lista.find((x) => x.id === id);
+    if (!c) throw new ErpError("Compra no encontrada.");
+    if (esDigitalizacion(d.fecha)) throw new ErpError("Fecha dentro del corte de digitalización: no movería ninguna caja.");
+    const caja = nombreCaja(c.caja) === d.caja ? (c.caja as string) : d.caja;
+    if (errorCaja(caja)) throw new ErpError(errorCaja(caja) as string);
+    if (lista.some((x) => x.id !== id && x.numero === numero && x.proveedor === proveedor)) throw new ErpError(`El comprobante ${numero} de ${proveedor} ya está registrado.`);
+    const antes = `${c.numero} · ${c.proveedor} · ${fechaPE(c.fecha)} · ${c.caja ?? "-"} · ${soles(c.total)}`;
+    const editada = marcarEditado({ ...c, numero, proveedor, fecha: d.fecha, caja, total }, rol, "Edición desde Estado de cuenta", `antes: ${antes}`);
+    escribir(KEYS.COMPRAS, lista.map((x) => (x.id === id ? editada : x)));
+    return;
+  }
+
+  const lista = getFacturas();
+  const f = lista.find((x) => x.id === id);
+  if (!f) throw new ErpError("Documento no encontrado.");
+  if (esDigitalizacion(d.fecha)) throw new ErpError("Fecha dentro del corte de digitalización: no movería ninguna caja.");
+  const caja = nombreCaja(f.caja) === d.caja ? (f.caja as string) : d.caja;
+  if (errorCaja(caja)) throw new ErpError(errorCaja(caja) as string);
+  const numeroFinal = f.comprobanteGasto && numeroAutomatico(f.comprobanteGasto) ? f.numero : numero;
+  if (lista.some((x) => x.id !== id && x.numero === numeroFinal && x.proveedor === proveedor)) throw new ErpError(`El comprobante ${numeroFinal} de ${proveedor} ya está registrado.`);
+  // Se mantienen detracción y retención: el neto se recalcula con el nuevo total
+  const comp = f.comprobanteGasto ?? "FACTURA";
+  const subtotal = comp === "FACTURA" ? r2(total / (1 + IGV)) : total;
+  const { monto: detMonto, neto: netoDetraccion } = calcularDetraccion(total, !!f.detraccionPorc, f.detraccionPorc ?? 0);
+  const antes = `${f.numero} · ${f.proveedor} · ${fechaPE(f.bancarizacion?.fecha ?? f.fecha)} · ${f.caja ?? "-"} · ${soles(f.total)}`;
+  const editada = marcarEditado(
+    {
+      ...f,
+      numero: numeroFinal,
+      proveedor,
+      caja,
+      total,
+      subtotal,
+      ...(f.detraccionPorc ? { detraccionMonto: detMonto } : {}),
+      ...(f.netoPagar !== undefined ? { netoPagar: r2(netoDetraccion - (f.retencionMonto ?? 0)) } : {}),
+      // La fecha que cuenta para el Estado de cuenta es la de pago (bancarización); sin ella, la del documento
+      fecha: f.bancarizacion ? f.fecha : d.fecha,
+      bancarizacion: f.bancarizacion ? { ...f.bancarizacion, fecha: d.fecha, caja } : f.bancarizacion,
+    },
+    rol,
+    "Edición desde Estado de cuenta",
+    `antes: ${antes}`
+  );
+  escribir(KEYS.FACTURAS, lista.map((x) => (x.id === id ? editada : x)));
+}
+
+export function eliminarMovimientoCaja(id: string, pin: string): void {
+  exigirCreadorConPin(pin);
   escribir(KEYS.MOV_CAJA, leer<MovimientoCajaManual[]>(KEYS.MOV_CAJA, []).filter((m) => m.id !== id));
 }
 

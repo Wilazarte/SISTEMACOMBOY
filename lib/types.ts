@@ -52,6 +52,10 @@ export interface MovimientoCajaManual {
   monto: number;
   usuario: string;
   creado: string; // ISO
+  /** Última edición desde Estado de cuenta: quién, cuándo y cómo era antes. */
+  editadoPor?: string;
+  editadoEn?: string;
+  antes?: string;
 }
 
 export interface Requerimiento {
