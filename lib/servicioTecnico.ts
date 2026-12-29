@@ -23,6 +23,7 @@ import {
   lineaVacia,
   type DatosComprobante,
 } from "./ventas";
+import { validarRuc } from "./ruc";
 import type { Cliente, ComprobanteVenta, Rol } from "./types";
 
 export const DIAS_GARANTIA_SERVICIO = 7;
@@ -505,6 +506,9 @@ export async function facturarRepuestosServicio(
   const cond = getCondicionesPago().find((c) => c.id === cobro.condPagoId);
   if (!cond) throw new ErpError("Seleccione la condición de pago.");
   const forma = formaDeCondicion(cond);
+  // RUC nuevo: se verifica en SUNAT una sola vez y queda registrado; si ya está, no vuelve a consultarse
+  const cli = getClientes().find((c) => c.id === s.clienteId);
+  if (cli?.tipoDoc === "RUC") await validarRuc(cli.numDoc);
   const datos: DatosComprobante = {
     ...datosFacturaRepuestos(s),
     condPagoId: cond.id,
