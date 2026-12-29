@@ -127,14 +127,14 @@ async function segundosBloqueo(rpc: PromiseLike<{ data: unknown; error: unknown 
 const msgBloqueo = (seg: number) => `Usuario bloqueado por ${MAX_INTENTOS_LOGIN} intentos fallidos. Intente de nuevo en ${Math.ceil(seg / 60)} minuto(s) o pida al administrador que lo desbloquee.`;
 
 // =====================================================================
-// Una sola sesión por cuenta (supabase/migrations/20270304_sesion_unica.sql).
+// Una sola sesión por cuenta (supabase/migrations/20270304_sesion_unica.sql y 20270305).
 // Cada equipo guarda una clave aleatoria; la base recuerda cuál la tiene y
-// manda un latido cada minuto. Si otro equipo intenta entrar mientras el
+// recibe un latido cada 20 segundos. Si otro equipo intenta entrar mientras el
 // primero late, se le niega la entrada.
 // =====================================================================
 
 const CLAVE_SESION = "erp_sesion_clave";
-const LATIDO_MS = 60_000;
+const LATIDO_MS = 20_000;
 const MSG_OTRO_DISPOSITIVO = "Esta cuenta ya tiene una sesión abierta en otro dispositivo. Cierre esa sesión allí y vuelva a intentar.";
 let latidoTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -169,6 +169,7 @@ async function reclamarSesionUnica(): Promise<boolean> {
 function detenerLatido(): void {
   if (latidoTimer) clearInterval(latidoTimer);
   latidoTimer = null;
+  document.removeEventListener("visibilitychange", latirAlVolver);
 }
 
 function limpiarClaveLocal(): void {
@@ -205,10 +206,16 @@ async function latir(): Promise<void> {
   }
 }
 
-/** Latido cada minuto mientras la pestaña esté abierta. Idempotente. */
+/** Al volver a la pestaña (o despertar la laptop) se revisa al instante, sin esperar el siguiente latido. */
+const latirAlVolver = (): void => {
+  if (document.visibilityState === "visible") void latir();
+};
+
+/** Latido cada 20 segundos mientras la pestaña esté abierta. Idempotente. */
 function iniciarLatido(): void {
   if (latidoTimer) return;
   latidoTimer = setInterval(() => void latir(), LATIDO_MS);
+  document.addEventListener("visibilitychange", latirAlVolver);
 }
 
 /** Al cargar una sesión ya abierta (recarga de página): reclama el equipo o cierra si otro lo tiene. */
@@ -327,7 +334,9 @@ export function useSesion(): { sesion: Sesion | null; listo: boolean } {
     const {
       data: { subscription },
     } = createClient().auth.onAuthStateChange((evento) => {
-      if (evento === "SIGNED_OUT") fijar(null);
+      if (evento !== "SIGNED_OUT") return;
+      detenerLatido();
+      fijar(null);
     });
     return () => {
       vivo = false;
