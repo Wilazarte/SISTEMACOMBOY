@@ -107,7 +107,7 @@ import { asientoOrdenCompra, reasentarOrdenCompra } from "@/lib/contable";
 import { esSoporte, getSesion, puedeVer } from "@/lib/auth";
 import { perfilPlanta } from "@/lib/permisosPlanta";
 import { rolesDe } from "@/lib/permisos";
-import { usePuedeEn } from "@/components/compras/usePuedeEn";
+import { puedePagarOC, usePuedeEn } from "@/components/compras/usePuedeEn";
 import { useBloqueoSerie } from "@/lib/bloqueos";
 import PlanillaInterna from "@/components/tesoreria/PlanillaTab";
 import { DeclaracionesJuradas } from "@/components/tesoreria/DeclaracionesJuradas";
@@ -1722,7 +1722,7 @@ function Ordenes({
     if (!id) return;
     ocAbierta.current = true;
     const o = ordenes.find((x) => x.id === id);
-    if (o && o.estado === "EMITIDA" && puedeEn("fac.pagar") && perfilPlanta(getSesion()) !== "logistica") {
+    if (o && o.estado === "EMITIDA" && puedeEn("fac.pagar") && puedePagarOC(getSesion())) {
       setBanc({ ...bancarizacionVacia(), caja: o.caja || CAJA_POR_DEFECTO });
       setBancarizar(o);
     }
@@ -1964,7 +1964,7 @@ function Ordenes({
                       );
                     })()}
                   {/* Williams 2026-12-07: Logística no bancariza. La OC la paga Finanzas (Solicitudes de pago) y vuelve como "pagada" */}
-                  {o.estado === "EMITIDA" && puedeEn("fac.pagar") && perfilPlanta(getSesion()) !== "logistica" && (
+                  {o.estado === "EMITIDA" && puedeEn("fac.pagar") && puedePagarOC(getSesion()) && (
                     <Button
                       size="sm"
                       variant="success"
