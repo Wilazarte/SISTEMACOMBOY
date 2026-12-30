@@ -154,19 +154,29 @@ const esFuncionSola = (g: string, acc: AccionInicio[]) => acc.length === 1 && ac
 function seccionesSecocha(sesion: Sesion): Seccion[] {
   const de = (m: ModuloInicio) => agrupar(accionesPermitidas(sesion, m));
   const ventas = de("ventas");
+  // Documentos (Puente y Gestión Documentaria) es un botón propio y sale una sola vez (Williams 2026-12-30)
+  const DOCUMENTOS = ["puente", "gestion-documentaria"];
+  const sinDocumentos = (m: ModuloInicio) => agrupar(accionesPermitidas(sesion, m).filter((a) => !DOCUMENTOS.includes(a.slug)));
+  const conDocumentos = (["logistica", "almacen", "finanzas", "contabilidad", "planilla"] as const).find((m) =>
+    accionesPermitidas(sesion, m).some((a) => DOCUMENTOS.includes(a.slug))
+  );
   const lista: Seccion[] = [
     { id: "ventas", label: "Comercial", icono: Receipt, modulo: "ventas", grupos: ventas.filter(([g]) => g !== "Mantenimientos") },
     // Submódulo Mantenimientos de Secocha (Williams 2026-12-08): orden de mantenimiento, reparación o garantía
     { id: "mantenimientos", label: "Mantenimientos", icono: Wrench, modulo: "ventas", grupos: ventas.filter(([g]) => g === "Mantenimientos") },
-    // Logística y Almacén separados (Williams 2026-12-30). Documentos ya sale en Logística: no se repite en Almacén
-    { id: "logistica", label: "Logística", icono: Truck, modulo: "logistica", grupos: de("logistica") },
-    { id: "almacen", label: "Almacén", icono: Boxes, modulo: "almacen", grupos: de("almacen").filter(([g]) => g !== "Puente y documentos") },
+    // Logística y Almacén separados (Williams 2026-12-30)
+    { id: "logistica", label: "Logística", icono: Truck, modulo: "logistica", grupos: sinDocumentos("logistica") },
+    { id: "almacen", label: "Almacén", icono: Boxes, modulo: "almacen", grupos: sinDocumentos("almacen") },
     // En Secocha la Tesorería se llama ADM Secocha (Williams 2026-11-22)
-    { id: "tesoreria", label: `ADM ${getSucursalActual().nombre}`, icono: Landmark, modulo: "finanzas", grupos: de("finanzas") },
-    // Tesorería, Contabilidad y Planilla separadas (Williams 2026-12-30); panel y documentos ya salen en ADM
+    { id: "tesoreria", label: `ADM ${getSucursalActual().nombre}`, icono: Landmark, modulo: "finanzas", grupos: sinDocumentos("finanzas").map(([g, acc]) => [g === "Panel y documentos" ? "Panel" : g, acc]) },
+    // Tesorería, Contabilidad y Planilla separadas (Williams 2026-12-30); el panel ya sale en ADM
     { id: "contabilidad", label: "Contabilidad", icono: BookOpen, modulo: "contabilidad", grupos: de("contabilidad").filter(([g]) => g !== "Panel y documentos") },
     { id: "planilla", label: "Planilla", icono: Users, modulo: "planilla", grupos: de("planilla").filter(([g]) => g !== "Panel y documentos") },
   ];
+  if (conDocumentos) {
+    const docs = accionesPermitidas(sesion, conDocumentos).filter((a) => DOCUMENTOS.includes(a.slug));
+    lista.push({ id: "documentos", label: "Documentos", icono: FolderOpen, modulo: conDocumentos, grupos: [["Puente y documentos", docs]] });
+  }
   const secciones = lista.filter((x) => x.grupos.length > 0);
   // SOPORTE en modo Secocha conserva sus funciones (usuarios y accesos, creador, puente…)
   if (esSoporteReal(sesion)) {
@@ -201,6 +211,7 @@ export function BarraAccesos({
   const flujo = useNotifFlujo(true);
   const avisos = calculados + flujo.items.filter((n) => !n.leida && (modulo === "soporte" || n.modulo === claveAvisos(modulo))).length;
   const secocha = enSucursal();
+  const sede = secocha ? getSucursalActual().codigo : "";
   const secciones = useMemo<Seccion[]>(
     () =>
       secocha
@@ -213,7 +224,7 @@ export function BarraAccesos({
             grupos: [[g, acc]],
             href: esFuncionSola(g, acc) ? urlBoton(modulo, acc[0]) : undefined,
           })),
-    [sesion, modulo, secocha]
+    [sesion, modulo, secocha, sede]
   );
   // Sección marcada: la que tiene la acción abierta; en Secocha, si no hay acción, la del módulo actual
   const conAccion = accionActiva

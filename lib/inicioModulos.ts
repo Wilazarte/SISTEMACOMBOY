@@ -10,6 +10,7 @@ import { CRM_SOLO_SOPORTE, esRutaErpComercial, esRutaExpediente, veExpedientes }
 import { OP_SUSPENDIDA, areasFinanzas, isAdmin, perfilPlanta } from "./permisosPlanta";
 import { permisosPlanta, type AreaFinanzas, type PermisosPlanta } from "./permisosPlanta";
 import { enSucursal } from "./storage";
+import { getSucursalActual } from "./sucursalActual";
 import { FASES, NOMBRE_PERFIL, RESPONSABLE, TITULO_FASE, type Fase } from "./expedientes";
 import { FUNCIONES_NUEVAS, type FuncionNueva, type ModuloFuncionNueva } from "./funcionesNuevas";
 
@@ -149,6 +150,8 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte" | "contabilidad" | "
     { slug: "requerimientos", label: "Requerimientos emitidos", grupo: "Requerimientos", destino: `${A}?tab=lista` },
     // REQ que Secocha envía al Almacén de Arequipa (Williams 2026-11-22); en Secocha no se muestra
     { slug: "reqs-de-secocha", label: "REQ de Secocha (atender desde Arequipa)", grupo: "Requerimientos", destino: `${A}?tab=secocha` },
+    // Al revés: REQ que Arequipa envía al Almacén de Secocha (Williams 2026-12-30); solo sale en Secocha
+    { slug: "reqs-de-arequipa", label: "REQ de Arequipa (atender desde Secocha)", grupo: "Requerimientos", destino: `${A}?tab=desdeAqp` },
 
     { slug: "recepcion", label: "Recepción MP (Ingresos · V°B° de guía)", grupo: "Ingresos y stock", destino: `${A}?tab=ingresos` },
     { slug: "ingresar-equipo", label: "Ingresar equipo de producción (modelo, N° serie, V°B° QC)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos&nuevo=1` },
@@ -424,6 +427,29 @@ const SIN_DESPACHO_SECOCHA = new Set(["ordenes-despacho", "despachos"]);
 /** Funciones de fabricación que la sucursal (Secocha) no tiene. */
 const SOLO_PLANTA = new Set(["ingresar-equipo", "equipos-produccion", "crear-op", "orden-produccion", "validar-costos-produccion"]);
 
+/**
+ * Sin uso en una sede (aprobado por Williams 2026-12-30): allí cualquiera crea productos directo, la guía SUNAT de
+ * Logística abre la Orden de Despacho que las sedes ya no usan (la guía de remisión está en Comercial) y la
+ * infraestructura es la de la planta de Arequipa. Solo salen del menú: las pantallas y los datos no cambian.
+ */
+const SIN_USO_EN_SEDE = new Set(["solicitudes-productos", "guia-sunat", "infraestructura"]);
+
+/** Nombres de categoría en las sedes: no tienen CRM, orden de despacho ni cobranza dentro de Comercial. */
+const GRUPO_SEDE: Record<string, string> = {
+  "CRM · Clientes": "Clientes",
+  "Pedidos y despacho": "Cotizaciones y pedidos",
+  "Facturación y cobranza": "Facturación",
+};
+
+/** La función con los textos de la sede en pantalla (Secocha, Abancay). En Arequipa queda igual. */
+function conTextosDeSede(a: AccionInicio): AccionInicio {
+  if (!enSucursal()) return a;
+  const sede = getSucursalActual().nombre;
+  const label =
+    a.slug === "precios-venta-sede" ? `Precios de venta de ${sede}` : a.slug === "transferencias" ? `Transferencias Arequipa ↔ ${sede}` : a.label;
+  return { ...a, label, grupo: GRUPO_SEDE[a.grupo] ?? a.grupo };
+}
+
 /** Pantallas de fabricación (Producción, OP, expedientes 26W): fuera de Secocha. */
 export const esRutaProduccion = (path: string): boolean =>
   ["/produccion", "/dashboard/produccion", "/logistica/crear-op", "/erp/lotes", "/erp/expediente"].some((r) => path === r || path.startsWith(`${r}/`));
@@ -508,6 +534,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
     if (a.slug === "precios-venta-sede" && !enSucursal()) return false;
     // Mantenimientos es un submódulo solo de Secocha: Arequipa no lo ve
     if (a.slug === "mantenimientos" && !enSucursal()) return false;
+    // REQ de Arequipa: Arequipa solo se los envía al Almacén de Secocha
+    if (a.slug === "reqs-de-arequipa" && !(enSucursal() && getSucursalActual().codigo.toUpperCase() === "SEC")) return false;
     // Ya dentro de Secocha: sin enlace a la Secocha antigua
     if (enSucursal()) {
       if (modulo === "soporte" && a.slug === "secocha") return false;
@@ -516,7 +544,7 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
       // Secocha solo vende, no fabrica (Williams 2026-11-17): sin Producción ni el flujo de OP / Expediente 26W
       if (modulo === "produccion" || a.grupo === EXP || a.fase || SOLO_PLANTA.has(a.slug)) return false;
       // Secocha (Williams 2026-12-08): ya no hay Orden de Despacho; la venta sale por NP, comprobante y guía
-      if (SIN_DESPACHO_SECOCHA.has(a.slug)) return false;
+      if (SIN_DESPACHO_SECOCHA.has(a.slug) || SIN_USO_EN_SEDE.has(a.slug)) return false;
       // Comercial de Secocha (Williams 2026-12-08): solo ventas, clientes, cotizaciones, NP, comprobantes y guías
       if (modulo === "ventas" && !COMERCIAL_SECOCHA.has(a.slug)) return false;
       // Puente en Secocha (Williams 2026-12-08): solo Logística Secocha <-> Logística Arequipa
@@ -526,7 +554,7 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
     if (CRM_SOLO_SOPORTE && esRutaErpComercial(a.destino) && !isAdmin(sesion)) return false;
     if (a.requiere && !permisos[a.requiere]) return false;
     return puedeAbrir(sesion, a.permiso ?? a.destino);
-  });
+  }).map(conTextosDeSede);
 }
 
 /** URL del botón (lo que abre el botón, en la misma ventana): /{modulo}/{accion}?doc=26W-XXX. */
@@ -569,7 +597,7 @@ export const GRUPO_EXPEDIENTE = EXP;
 export const buscarAccion = (modulo: ModuloInicio, slug: string): AccionInicio | undefined => {
   // /logistica/crear-op: alias de "Crear OP · Fase 1"
   const a = accionesDe(modulo).find((x) => x.slug === (slug === "crear-op" ? "orden-produccion" : slug));
-  if (a) return a;
+  if (a) return conTextosDeSede(a);
   const f = Number(/^fase-([1-8])$/.exec(slug)?.[1]) as Fase;
   return f ? accionFase(f) : undefined;
 };
