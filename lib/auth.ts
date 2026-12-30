@@ -135,7 +135,7 @@ const msgBloqueo = (seg: number) => `Usuario bloqueado por ${MAX_INTENTOS_LOGIN}
 
 const CLAVE_SESION = "erp_sesion_clave";
 const LATIDO_MS = 20_000;
-const MSG_OTRO_DISPOSITIVO = "Esta cuenta ya tiene una sesión abierta en otro dispositivo. Cierre esa sesión allí y vuelva a intentar.";
+const MSG_OTRO_DISPOSITIVO = "Esta cuenta ya tiene una sesión abierta en otro dispositivo.";
 let latidoTimer: ReturnType<typeof setInterval> | null = null;
 
 /** Clave de este equipo (se crea una vez y se borra al cerrar sesión). null si el navegador no guarda datos. */
@@ -229,7 +229,11 @@ async function entrarEnEsteEquipo(): Promise<void> {
   }
 }
 
-export async function login(usuario: string, pass: string): Promise<{ sesion?: Sesion; error?: string }> {
+/**
+ * Entra al ERP. `otroDispositivo`: la contraseña es correcta, pero la cuenta está abierta en otro equipo.
+ * Con `cerrarOtros` se cierran las sesiones de los demás equipos y se entra en este (botón del login).
+ */
+export async function login(usuario: string, pass: string, cerrarOtros = false): Promise<{ sesion?: Sesion; error?: string; otroDispositivo?: boolean }> {
   const u = usuario.trim().toLowerCase();
   const sb = createClient();
   // Se entra con el nombre completo ("Jose Ortiz Arapa"), el usuario ("almacen") o el correo
@@ -259,10 +263,16 @@ export async function login(usuario: string, pass: string): Promise<{ sesion?: S
       await sb.auth.signOut({ scope: "local" });
       return { error: "El usuario no tiene perfil. Ejecute supabase_tables.sql en Supabase." };
     }
+    if (cerrarOtros) {
+      // La contraseña ya se validó arriba: se libera la cuenta y se revocan las demás sesiones (no la de este equipo)
+      const { error: errCierre } = await sb.rpc("cerrar_sesiones_todas");
+      if (errCierre) throw new Error(`no se pudo cerrar la sesión en los otros dispositivos (${errCierre.message})`);
+      await sb.auth.signOut({ scope: "others" });
+    }
     if (!(await reclamarSesionUnica())) {
       // Solo se cierra la sesión de este equipo: la del otro sigue abierta
       await sb.auth.signOut({ scope: "local" });
-      return { error: MSG_OTRO_DISPOSITIVO };
+      return { error: MSG_OTRO_DISPOSITIVO, otroDispositivo: true };
     }
     fijar(sesion);
     iniciarLatido();
@@ -270,7 +280,7 @@ export async function login(usuario: string, pass: string): Promise<{ sesion?: S
   } catch (e) {
     await sb.auth.signOut({ scope: "local" });
     const msg = (e as Error).message;
-    return { error: msg === USUARIO_INACTIVO ? msg : `No se pudo leer el perfil: ${msg}` };
+    return { error: msg === USUARIO_INACTIVO ? msg : `No se pudo iniciar sesión: ${msg}` };
   }
 }
 
