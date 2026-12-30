@@ -48,8 +48,9 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
       setError("Su sesión se cerró: la cuenta se abrió en otro dispositivo o se cerró en todos los dispositivos.");
   }, []);
   const [enviando, setEnviando] = useState(false);
-  // Contraseña correcta, pero la cuenta está abierta en otro equipo: se ofrece cerrarlo
-  const [otroDispositivo, setOtroDispositivo] = useState(false);
+  // Modo "cerrar sesión en otros dispositivos": pide de nuevo correo y contraseña (Williams, 2026-12-30)
+  const [cerrando, setCerrando] = useState(false);
+  const previo = useRef({ correo: "", pass: "" });
   const [puedeRecordar, setPuedeRecordar] = useState(false);
   const [recordar, setRecordar] = useState(false);
   const correoRef = useRef<HTMLInputElement>(null);
@@ -91,28 +92,39 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
     setError(msg);
   };
 
-  const entrar = async (cerrarOtros = false) => {
+  const abrirCierre = () => {
+    previo.current = { correo, pass };
+    setCorreo("");
+    setPass("");
+    setVer(false);
     setError("");
-    setOtroDispositivo(false);
+    setCerrando(true);
+    correoRef.current?.focus();
+  };
+
+  const volver = () => {
+    setCorreo(previo.current.correo);
+    setPass(previo.current.pass);
+    setError("");
+    setCerrando(false);
+  };
+
+  const entrar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
     if (!correo.trim() || !pass) {
       setError("Ingrese su correo y su contraseña.");
       return;
     }
     setEnviando(true);
     // Supabase Auth + tabla perfiles (módulo principal y adicionales), ver lib/auth.ts
-    const r = await login(correo, pass, cerrarOtros);
+    const r = await login(correo, pass, cerrando);
     if (!r.sesion) {
       setEnviando(false);
-      if (r.otroDispositivo) {
-        // La contraseña es correcta: se conserva para poder cerrar los otros equipos con un clic
-        setOtroDispositivo(true);
-        setError(r.error ?? "");
-        return;
-      }
       setPass("");
       setError(r.error ?? "Correo o contraseña incorrectos.");
       // La contraseña guardada ya no sirve (la cambiaron): se olvida
-      if (recordar) olvidarCredencial(claveRecordar);
+      if (recordar && !cerrando && !r.otroDispositivo) olvidarCredencial(claveRecordar);
       return;
     }
     const s = r.sesion;
@@ -175,17 +187,10 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
           {/* ===== Panel derecho: correo y contraseña ===== */}
           <section className="relative overflow-hidden bg-[#0d1424] px-5 py-8 sm:px-8 md:px-12 md:py-12">
             <OndasOscuras />
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void entrar();
-              }}
-              noValidate
-              className="relative mx-auto flex h-full w-full max-w-[400px] flex-col justify-center"
-            >
+            <form onSubmit={entrar} noValidate className="relative mx-auto flex h-full w-full max-w-[400px] flex-col justify-center">
               <p className="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-[#00f2fe]">ERP COMBOY VID</p>
-              <h2 className="mt-1 text-center text-2xl font-bold text-white">Bienvenido</h2>
-              <p className="mt-1 text-center text-sm text-white/55">Ingrese su correo y su contraseña.</p>
+              <h2 className="mt-1 text-center text-2xl font-bold text-white">{cerrando ? "Cerrar otros dispositivos" : "Bienvenido"}</h2>
+              <p className="mt-1 text-center text-sm text-white/55">{cerrando ? "Escriba su correo y su contraseña para confirmar que la cuenta es suya." : "Ingrese su correo y su contraseña."}</p>
 
               <div className="mt-7 space-y-4">
                 <label className="block">
@@ -197,10 +202,7 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
                       type="email"
                       inputMode="email"
                       value={correo}
-                      onChange={(e) => {
-                        setCorreo(e.target.value);
-                        setOtroDispositivo(false);
-                      }}
+                      onChange={(e) => setCorreo(e.target.value)}
                       autoComplete="username"
                       autoCapitalize="none"
                       spellCheck={false}
@@ -217,10 +219,7 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
                     <input
                       type={ver ? "text" : "password"}
                       value={pass}
-                      onChange={(e) => {
-                        setPass(e.target.value);
-                        setOtroDispositivo(false);
-                      }}
+                      onChange={(e) => setPass(e.target.value)}
                       autoComplete="current-password"
                       placeholder="••••••••"
                       className={`${CAMPO} pr-12`}
@@ -237,7 +236,7 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
                 </label>
 
                 {/* Web, PC, Tauri y APK (oculto si el equipo no permite cifrar, p. ej. sin HTTPS) */}
-                {puedeRecordar && (
+                {puedeRecordar && !cerrando && (
                   <label className="flex cursor-pointer select-none items-center gap-2.5 text-sm text-white/80">
                     <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} className="h-4 w-4 accent-[#00c8ff] focus-visible:outline-[#00f2fe]" />
                     Recordar correo y contraseña en este equipo
@@ -251,23 +250,27 @@ export default function LoginDosPaneles({ inicial = "", siguiente = null }: { in
                 </p>
               )}
 
-              {otroDispositivo && (
-                <button
-                  type="button"
-                  onClick={() => void entrar(true)}
-                  disabled={enviando}
-                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#00f2fe]/50 bg-white/10 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <MonitorX size={18} className="shrink-0" /> Cerrar sesión en los otros dispositivos y entrar aquí
-                </button>
-              )}
-
               <button
                 type="submit"
                 disabled={enviando}
                 className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#c41e3a] via-[#0066ff] to-[#00d4fe] text-[15px] font-bold tracking-wide text-white shadow-[0_8px_24px_rgba(0,102,255,0.35)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {enviando ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Ingresar
+                {enviando ? <Loader2 size={18} className="animate-spin" /> : cerrando ? <MonitorX size={18} /> : <LogIn size={18} />}{" "}
+                {cerrando ? "Cerrar los otros y entrar aquí" : "Ingresar"}
+              </button>
+              <button
+                type="button"
+                onClick={cerrando ? volver : abrirCierre}
+                disabled={enviando}
+                className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-sm font-semibold text-white/85 transition hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {cerrando ? (
+                  "Volver"
+                ) : (
+                  <>
+                    <MonitorX size={17} className="shrink-0" /> Cerrar sesión en otros dispositivos
+                  </>
+                )}
               </button>
               <p className="mt-4 text-center text-xs text-white/50 md:hidden">¿Primera vez u olvidó su contraseña? Pida a Soporte un enlace.</p>
               <p className="mt-5 text-center text-[11px] text-white/35">COMBOY VID · Soluciones mineras, innovación que impulsa la minería</p>

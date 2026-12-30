@@ -135,7 +135,7 @@ const msgBloqueo = (seg: number) => `Usuario bloqueado por ${MAX_INTENTOS_LOGIN}
 
 const CLAVE_SESION = "erp_sesion_clave";
 const LATIDO_MS = 20_000;
-const MSG_OTRO_DISPOSITIVO = "Esta cuenta ya tiene una sesión abierta en otro dispositivo.";
+const MSG_OTRO_DISPOSITIVO = "Esta cuenta ya tiene una sesión abierta en otro dispositivo. Ciérrela allí o use «Cerrar sesión en otros dispositivos».";
 let latidoTimer: ReturnType<typeof setInterval> | null = null;
 
 /** Clave de este equipo (se crea una vez y se borra al cerrar sesión). null si el navegador no guarda datos. */
