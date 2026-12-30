@@ -142,6 +142,7 @@ const ICONO_ACCION: Record<string, LucideIcon> = {
   "notas-pedido": FileText,
   "requerimientos-secocha": Store,
   "reqs-de-secocha": Store,
+  "reqs-de-arequipa": Store,
   despachos: Route,
   comprobantes: Receipt,
   "configuracion-ventas": Settings,
