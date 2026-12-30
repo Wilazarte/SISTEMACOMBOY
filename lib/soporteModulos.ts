@@ -31,8 +31,8 @@ export interface DefinicionTarjeta {
 export const TARJETAS_MODULOS: DefinicionTarjeta[] = [
   { id: "finanzas", nombre: "Finanzas", resumen: "Pagos, contabilidad, cuentas por cobrar, impuestos y estados financieros. Paga lo que Logística pide por OC.", home: "/finanzas", peso: 2 },
   { id: "planilla", nombre: "Planilla", resumen: "Cierre y pago de planilla (AFP/ONP y RH). Área estrecha dentro de Finanzas.", home: "/dashboard/planilla", peso: 2 },
-  { id: "logistica", nombre: "Logística y Almacén", resumen: "Requerimientos, cotizaciones, órdenes de compra, proveedores, guías de transporte, productos y stock.", home: "/logistica", peso: 1 },
-  { id: "almacen", nombre: "Almacén", resumen: "Ingresos, salidas y stock de Taller Principal y Secocha. Área estrecha dentro de Logística.", home: "/almacen", peso: 1 },
+  { id: "logistica", nombre: "Logística", resumen: "Requerimientos por atender, cotizaciones, órdenes de compra, proveedores, transporte y catálogo de productos.", home: "/logistica", peso: 1 },
+  { id: "almacen", nombre: "Almacén", resumen: "Pedidos internos, ingresos, stock, inventario, despachos y transferencias.", home: "/almacen", peso: 1 },
   { id: "produccion", nombre: "Producción", resumen: "Órdenes de producción, expedientes 26W, costos de fabricación y tiempos por etapa.", home: "/produccion", peso: 1 },
   { id: "ventas", nombre: "Comercial", resumen: "Ventas, precios de venta, clientes, CRM, cotizaciones y facturación electrónica.", home: "/ventas", peso: 1 },
   { id: "secocha", nombre: "Secocha", resumen: "Sede Secocha: administrador de sede con ventas, tesorería y almacén propios.", home: "/secocha", peso: 2 },

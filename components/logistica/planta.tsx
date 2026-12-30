@@ -2,7 +2,7 @@
 
 import { estiloSeccion } from "@/lib/seccionColor";
 import { useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Bell, CircleDollarSign, Clock, Cog, Lock, Package, Plus, Receipt, Timer, Truck, Users, Video } from "lucide-react";
+import { AlertTriangle, Bell, CircleDollarSign, Clock, Cog, Lock, Package, Plus, Receipt, Timer, Truck, Users, Video, Warehouse } from "lucide-react";
 import { consumosDeChasis } from "@/lib/inventario";
 import type { OrdenProduccion } from "@/lib/produccion";
 import { KEYS, enSucursal, r2, soles, useStore } from "@/lib/storage";
@@ -23,10 +23,10 @@ export type ModuloPlanta = "logistica" | "almacen" | "finanzas" | "produccion" |
 
 /** `home`: página de inicio del módulo. `trabajo`: el módulo de siempre (se abre desde la tarjeta del módulo actual). */
 export const MODULOS_PLANTA: { id: ModuloPlanta; titulo: string; home: string; trabajo: string; icono: (grande: boolean) => ReactNode }[] = [
-  // Arquitectura de 4 módulos (Williams 2026-12-07): Comercial, Logística (con Almacén dentro), Producción y Finanzas.
-  // El INICIO /almacen sigue abierto, pero sus funciones están en Logística y Almacén.
+  // Comercial, Logística, Almacén (separado de Logística, Williams 2026-12-30), Producción y Finanzas.
   { id: "ventas", titulo: "Comercial", home: "/ventas", trabajo: "/dashboard/ventas", icono: (g) => <Receipt size={g ? 40 : 56} strokeWidth={1.6} /> },
-  { id: "logistica", titulo: "Logística y Almacén", home: "/logistica", trabajo: "/logistica/detalle", icono: (g) => <Truck size={g ? 40 : 56} strokeWidth={1.8} /> },
+  { id: "logistica", titulo: "Logística", home: "/logistica", trabajo: "/logistica/detalle", icono: (g) => <Truck size={g ? 40 : 56} strokeWidth={1.8} /> },
+  { id: "almacen", titulo: "Almacén", home: "/almacen", trabajo: "/almacen/panel", icono: (g) => <Warehouse size={g ? 40 : 56} strokeWidth={1.6} /> },
   { id: "produccion", titulo: "Producción", home: "/produccion", trabajo: "/dashboard/produccion", icono: (g) => <Cog size={g ? 40 : 56} strokeWidth={1.6} /> },
   { id: "finanzas", titulo: "Finanzas", home: "/finanzas", trabajo: "/dashboard/compras", icono: (g) => <CircleDollarSign size={g ? 40 : 56} strokeWidth={1.6} /> },
 ];

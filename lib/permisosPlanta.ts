@@ -120,7 +120,7 @@ export const RUTA_MUNDO_VENTAS = "/mundo-ventas";
 /** Cómo se muestra cada perfil en el encabezado: avatar = 2 primeras letras de `label`. */
 export const ETIQUETA_PERFIL: Record<PerfilPlanta, { label: string; titulo: string; badge?: string }> = {
   soporte: { label: "SOPORTE", titulo: "SOPORTE (Dueño) · acceso a todos los módulos", badge: "Soporte Dueño" },
-  logistica: { label: "LOGISTICA", titulo: "Logística y Almacén · compras, transporte, stock y OP" },
+  logistica: { label: "LOGISTICA", titulo: "Logística · compras, proveedores y transporte" },
   ventas: { label: "COMERCIAL", titulo: "Comercial · ventas, precios, clientes y cobranza" },
   almacen: { label: "ALMACEN", titulo: "Almacén · dentro del módulo Logística" },
   finanzas: { label: "FINANZAS", titulo: "Finanzas · acceso solo a su módulo" },
@@ -131,8 +131,8 @@ export const ETIQUETA_PERFIL: Record<PerfilPlanta, { label: string; titulo: stri
 /** Home de cada perfil de la planta (solo SOPORTE entra a todas). */
 export const HOME_PERFIL: Record<Exclude<PerfilPlanta, "soporte">, string> = {
   logistica: "/logistica",
-  // Almacén es parte de Logística (Williams 2026-12-07): entra al INICIO de Logística y Almacén; /almacen sigue abierto
-  almacen: "/logistica",
+  // Almacén tiene su propio INICIO, separado de Logística (Williams 2026-12-30)
+  almacen: "/almacen",
   finanzas: "/finanzas",
   produccion: "/produccion",
   ventas: "/ventas",

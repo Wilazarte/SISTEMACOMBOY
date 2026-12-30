@@ -154,7 +154,7 @@ export function GerenciaDashboard() {
 // Mismos íconos de cada módulo que la fila de accesos (MODULOS_PLANTA)
 const MODULOS_RESUMEN: { id: Exclude<ModuloInicio, "soporte">; label: string; icono: LucideIcon }[] = [
   { id: "finanzas", label: "Finanzas", icono: CircleDollarSign },
-  { id: "logistica", label: "Logística y Almacén", icono: Truck },
+  { id: "logistica", label: "Logística", icono: Truck },
   { id: "almacen", label: "Almacén", icono: Package },
   { id: "produccion", label: "Producción", icono: Cog },
   { id: "ventas", label: "Comercial", icono: Receipt },

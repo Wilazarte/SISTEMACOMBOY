@@ -35,7 +35,7 @@ export interface AccionInicio {
 }
 
 export const TITULO_INICIO: Record<ModuloInicio, string> = {
-  logistica: "LOGISTICA Y ALMACEN",
+  logistica: "LOGISTICA",
   almacen: "ALMACEN",
   finanzas: "FINANZAS",
   produccion: "PRODUCCION",
@@ -127,7 +127,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
-  // ALMACÉN (INICIO /almacen): sigue disponible para el rol almacen; sus funciones también están en Logística y Almacén
+  // ALMACÉN (INICIO /almacen): menú propio desde 2026-12-30 (ver SOLO_ALMACEN)
   almacen: [
     { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
     { slug: "validar-stock", label: "Validar Stock y Acta de Entrega de Materiales · Fase 3", grupo: EXP, destino: LOTES, fase: 3 },
@@ -143,7 +143,9 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "equipos-produccion", label: "Equipos de producción (terminados)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos` },
     { slug: "stock", label: "Stock y Kardex", grupo: "Ingresos y stock", destino: `${A}?tab=stock` },
     { slug: "stock-minimo", label: "Stock mínimo y alertas (reposición)", grupo: "Ingresos y stock", destino: "/almacen/stock-minimo" },
-    { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Ingresos y stock", destino: "/logistica/catalogo-productos" },
+    { slug: "inventario-fisico", label: "Inventario físico", grupo: "Ingresos y stock", destino: "/logistica/r/inventario-fisico" },
+    // Solo consulta: los productos los crea y edita Logística (lib/productos-modelos.ts)
+    { slug: "catalogo-productos", label: "Catálogo de productos (consulta)", grupo: "Ingresos y stock", destino: "/logistica/catalogo-productos" },
 
     { slug: "ordenes-despacho", label: "Órdenes de despacho (Guía de Remisión)", grupo: "Despacho y traslados", destino: `${A}?tab=despacho` },
     { slug: "transferencias", label: "Transferencias Planta ↔ Secocha", grupo: "Despacho y traslados", destino: "/logistica/transferencias" },
@@ -274,52 +276,65 @@ function conNuevas(modulo: Exclude<ModuloInicio, "soporte">, base: AccionInicio[
 }
 
 /**
- * Agrupación aprobada por Williams (2026-12-30) para Logística y Almacén: 8 categorías en este orden. Solo cambia el
- * nombre del grupo y el orden de los botones; ninguna pantalla se quita ni se mueve de ruta.
+ * Logística y Almacén con menús separados (aprobado por Williams 2026-12-30): Almacén recibe, guarda y entrega;
+ * Logística compra y transporta. Solo cambian el grupo y el orden de los botones; ninguna pantalla cambia de ruta.
  */
-const ORDEN_LOGISTICA = [
-  EXP,
-  "Requerimientos y compras",
-  "Almacén: ingresos y stock",
-  "Despacho y traslados",
-  "Transporte y flota",
-  "Personal de planta",
-  "Control y reportes",
-  "Puente y documentos",
-];
+const ORDEN_LOGISTICA = [EXP, "Requerimientos por atender", "Proveedores y compras", "Catálogo de productos", "Transporte y flota", "Personal y control", "Puente y documentos"];
+const ORDEN_ALMACEN = [EXP, "Pedidos internos", "Ingresos y stock", "Salidas y traslados", "Control de almacén", "Puente y documentos"];
 
 const GRUPO_LOGISTICA: Record<string, string> = {
-  Requerimientos: "Requerimientos y compras",
-  "Proveedores y compras": "Requerimientos y compras",
-  "Ingresos y stock": "Almacén: ingresos y stock",
-  "Despacho y traslados": "Despacho y traslados",
+  Requerimientos: "Requerimientos por atender",
   "Transporte y flete": "Transporte y flota",
-  "Mano de obra de planta": "Personal de planta",
-  Seguimiento: "Control y reportes",
+  "Mano de obra de planta": "Personal y control",
+  Seguimiento: "Personal y control",
+  "Puente entre módulos": "Puente y documentos",
+  Documentos: "Puente y documentos",
+};
+const GRUPO_ALMACEN: Record<string, string> = {
+  Requerimientos: "Pedidos internos",
+  "Despacho y traslados": "Salidas y traslados",
+  Seguimiento: "Control de almacén",
   "Puente entre módulos": "Puente y documentos",
   Documentos: "Puente y documentos",
 };
 
+/** Funciones de Logística que van en una categoría distinta a la de su grupo original. */
 const SLUG_LOGISTICA: Record<string, string> = {
-  "evaluacion-proveedores": "Control y reportes",
-  "tiempos-proveedor": "Control y reportes",
+  "tiempos-proveedor": "Proveedores y compras",
   "guias-transporte": "Transporte y flota",
-  "inventario-fisico": "Almacén: ingresos y stock",
+  "catalogo-productos": "Catálogo de productos",
+  "categorias-productos": "Catálogo de productos",
+  "precios-venta-sede": "Catálogo de productos",
 };
 
-/** Aplica la agrupación aprobada a Logística y a Almacén (ordena por categoría, conserva el orden interno de cada una). */
-function agruparLogistica(lista: AccionInicio[]): AccionInicio[] {
-  const nuevo = lista.map((a) => ({ ...a, grupo: SLUG_LOGISTICA[a.slug] ?? GRUPO_LOGISTICA[a.grupo] ?? a.grupo }));
-  const pos = (g: string) => {
-    const i = ORDEN_LOGISTICA.indexOf(g);
-    return i === -1 ? ORDEN_LOGISTICA.length : i;
-  };
-  return nuevo.sort((x, y) => pos(x.grupo) - pos(y.grupo));
+/**
+ * Funciones que son netamente de Almacén: no salen en el menú de Logística. Siguen en su catálogo para respetar los
+ * niveles por submódulo ya configurados en Soporte y los enlaces antiguos (/logistica/stock…).
+ */
+export const SOLO_ALMACEN = new Set([
+  "nuevo-requerimiento",
+  "requerimientos",
+  "reqs-de-secocha",
+  "recepcion",
+  "stock",
+  "stock-minimo",
+  "inventario-fisico",
+  "ingresar-equipo",
+  "equipos-produccion",
+  "ordenes-despacho",
+  "transferencias",
+  "panel-almacen",
+]);
+
+/** Pone la categoría aprobada y ordena por categoría (conserva el orden interno de cada una). */
+function categorizar(lista: AccionInicio[], grupos: Record<string, string>, orden: string[], porSlug: Record<string, string> = {}): AccionInicio[] {
+  const pos = (g: string) => (orden.includes(g) ? orden.indexOf(g) : orden.length);
+  return lista.map((a) => ({ ...a, grupo: porSlug[a.slug] ?? grupos[a.grupo] ?? a.grupo })).sort((x, y) => pos(x.grupo) - pos(y.grupo));
 }
 
 export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = {
-  logistica: agruparLogistica(conNuevas("logistica", ACCIONES_BASE.logistica)),
-  almacen: agruparLogistica(ACCIONES_BASE.almacen),
+  logistica: categorizar(conNuevas("logistica", ACCIONES_BASE.logistica), GRUPO_LOGISTICA, ORDEN_LOGISTICA, SLUG_LOGISTICA),
+  almacen: categorizar(ACCIONES_BASE.almacen, GRUPO_ALMACEN, ORDEN_ALMACEN),
   finanzas: conNuevas("finanzas", ACCIONES_BASE.finanzas),
   ventas: conNuevas("ventas", ACCIONES_BASE.ventas),
   produccion: conNuevas("produccion", ACCIONES_BASE.produccion),
@@ -411,6 +426,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
   const permisos = permisosPlanta(sesion);
   return accionesDe(modulo).filter((a) => {
     if (a.externo) return true;
+    // Menús separados (Williams 2026-12-30): lo que es netamente de Almacén no sale en Logística
+    if (modulo === "logistica" && SOLO_ALMACEN.has(a.slug)) return false;
     // Crear OP suspendido para todos (Williams 2026-12-30)
     if (OP_SUSPENDIDA && a.slug === "crear-op") return false;
     // Expediente 26W oculto hasta nuevo aviso (Williams 2026-12-30): solo SOPORTE lo ve

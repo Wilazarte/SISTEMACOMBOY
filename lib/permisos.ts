@@ -104,6 +104,12 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   if (sesion.rol === "planilla" && !rolesDe(sesion).some((r) => r === "tesoreria" || r === "finanzas") && ruta.startsWith("/finanzas/") && /^\/finanzas\/(pagos-oc|programacion-pagos|costos-produccion|r\/|real-vs-presupuesto)/.test(ruta)) return false;
   // Secocha (Williams 2026-12-08): sin CRM ni WhatsApp; su Comercial es solo ventas, clientes, cotizaciones, NP, comprobantes y guías
   if (sesion.rol === "sucursal" && esRutaErpComercial(ruta)) return false;
+  // Logística y Almacén separados (Williams 2026-12-30): cada INICIO es solo de quien tiene ese módulo (principal o
+  // adicional). Las pantallas de trabajo compartidas siguen con la regla de abajo.
+  if (ruta === "/logistica" || ruta === "/almacen") {
+    const homes = homesDe(sesion);
+    if (homes.length > 0 && !homes.includes(ruta)) return false;
+  }
   if (rutaEnSuModulo(sesion, ruta)) return true;
   // Dashboard Gerencia: además de GERENCIA (arriba), solo SOPORTE
   if (ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`)) return isAdmin(sesion);

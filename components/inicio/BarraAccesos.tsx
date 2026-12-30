@@ -82,12 +82,14 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   "Pedidos y despacho": ClipboardList,
   "Nuevos equipos y productos": Boxes,
   "Mano de obra de planta": Users,
-  // Categorías de Logística y Almacén (Williams 2026-12-30)
-  "Requerimientos y compras": ShoppingCart,
-  "Almacén: ingresos y stock": Boxes,
+  // Categorías de Logística y de Almacén (Williams 2026-12-30)
+  "Requerimientos por atender": ClipboardList,
+  "Catálogo de productos": Tags,
   "Transporte y flota": Truck,
-  "Personal de planta": Users,
-  "Control y reportes": BarChart3,
+  "Personal y control": Users,
+  "Pedidos internos": ClipboardList,
+  "Salidas y traslados": PackageCheck,
+  "Control de almacén": BarChart3,
   "Puente y documentos": FolderOpen,
   "Órdenes y expedientes": FolderKanban,
   "Tiempos y avance": Activity,
@@ -133,7 +135,7 @@ const agrupar = (acciones: AccionInicio[]): [string, AccionInicio[]][] => {
 
 /**
  * Secocha (Williams 2026-11-17): la barra derecha es el menú. Un ícono por módulo (Ventas, Logística, ADM Secocha,
- * Planilla, Producción, Dashboard; Almacén va dentro de Logística); al tocarlo se abren sus funciones con los grupos como subtítulos.
+ * Planilla, Producción, Dashboard); al tocarlo se abren sus funciones con los grupos como subtítulos.
  */
 function seccionesSecocha(sesion: Sesion): Seccion[] {
   const de = (m: ModuloInicio) => agrupar(accionesPermitidas(sesion, m));
@@ -143,8 +145,9 @@ function seccionesSecocha(sesion: Sesion): Seccion[] {
     { id: "ventas", label: "Comercial", icono: Receipt, modulo: "ventas", grupos: ventas.filter(([g]) => g !== "Mantenimientos") },
     // Submódulo Mantenimientos de Secocha (Williams 2026-12-08): orden de mantenimiento, reparación o garantía
     { id: "mantenimientos", label: "Mantenimientos", icono: Wrench, modulo: "ventas", grupos: ventas.filter(([g]) => g === "Mantenimientos") },
-    // Logística y Almacén (2026-12-07): las funciones de Almacén ya están dentro de Logística, sin sección aparte
-    { id: "logistica", label: "Logística y Almacén", icono: Truck, modulo: "logistica", grupos: de("logistica") },
+    // Logística y Almacén separados (Williams 2026-12-30). Documentos ya sale en Logística: no se repite en Almacén
+    { id: "logistica", label: "Logística", icono: Truck, modulo: "logistica", grupos: de("logistica") },
+    { id: "almacen", label: "Almacén", icono: Boxes, modulo: "almacen", grupos: de("almacen").filter(([g]) => g !== "Puente y documentos") },
     // En Secocha la Tesorería se llama ADM Secocha (Williams 2026-11-22)
     { id: "tesoreria", label: `ADM ${getSucursalActual().nombre}`, icono: Landmark, modulo: "finanzas", grupos: finanzas.filter(([g]) => g !== "Planilla y personal") },
     { id: "planilla", label: "Planilla", icono: Users, modulo: "finanzas", grupos: finanzas.filter(([g]) => g === "Planilla y personal") },
