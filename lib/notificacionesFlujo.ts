@@ -13,10 +13,6 @@ import { getSesion } from "./auth";
 import { puedeVer } from "./permisos";
 import { esRutaExpediente, veExpedientes } from "./modulosERP";
 
-export const MODULOS_NOTIF = ["LOGISTICA", "PRODUCCION", "ALMACEN", "FINANZAS", "VENTAS"] as const;
-export type ModuloNotif = (typeof MODULOS_NOTIF)[number];
-export const NOMBRE_MODULO_NOTIF: Record<string, string> = { LOGISTICA: "Logística", PRODUCCION: "Producción", ALMACEN: "Almacén", FINANZAS: "Finanzas", VENTAS: "Comercial", DOCUMENTOS: "Gestión documentaria" };
-
 export interface NotifFlujo {
   id: string;
   created_at: string;

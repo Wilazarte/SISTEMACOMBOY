@@ -6,7 +6,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, BookOpen, CircleDollarSign, Cog, Receipt, ShieldAlert, Store, Truck, Users, Warehouse, type LucideIcon } from "lucide-react";
 import { listarAccesos, type AccesoSistema } from "@/lib/accesos";
-import { calcularTarjetas, resumenAccesos, type NivelRiesgo, type TarjetaModulo } from "@/lib/soporteModulos";
+import { useNotifFlujo } from "@/lib/notificacionesFlujo";
+import { usePuente } from "@/lib/puente";
+import { calcularTarjetas, comunicacionDe, resumenAccesos, type NivelRiesgo, type TarjetaModulo } from "@/lib/soporteModulos";
 import { irA } from "@/lib/navegacion";
 
 const ICONO: Record<string, LucideIcon> = {
@@ -25,8 +27,8 @@ const ICONO: Record<string, LucideIcon> = {
 /** Colores de cabecera por módulo (paleta Pizarra + acentos Petróleo y cobre). */
 const CABECERA: Record<string, { fondo: string; texto: string }> = {
   finanzas: { fondo: "#0F3D3E", texto: "#FFFFFF" },
-  contabilidad: { fondo: "#5D6B6B", texto: "#FFFFFF" },
-  planilla: { fondo: "#253745", texto: "#FFFFFF" },
+  contabilidad: { fondo: "#7A3A10", texto: "#FFFFFF" },
+  planilla: { fondo: "#4A5C6A", texto: "#FFFFFF" },
   logistica: { fondo: "#11212D", texto: "#FFFFFF" },
   almacen: { fondo: "#5D6B6B", texto: "#FFFFFF" },
   produccion: { fondo: "#C6601F", texto: "#FFFFFF" },
@@ -58,6 +60,14 @@ export function TarjetasModulos() {
     };
   }, []);
 
+  // Comunicación de cada área: avisos sin leer y envíos del puente por atender
+  const { items: avisos } = useNotifFlujo(true);
+  const { envios } = usePuente();
+  const pendientesDe = (area: string) => ({
+    avisos: avisos.filter((n) => !n.leida && n.modulo === (area === "COMERCIAL" ? "VENTAS" : area)).length,
+    puente: envios.filter((e) => e.destino === area && (e.estado === "ENVIADA" || e.estado === "RECIBIDA")).length,
+  });
+
   const tarjetas = useMemo(() => (accesos ? calcularTarjetas(accesos) : []), [accesos]);
   const resumen = useMemo(() => (accesos ? resumenAccesos(accesos) : null), [accesos]);
 
@@ -81,7 +91,7 @@ export function TarjetasModulos() {
       {accesos && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {tarjetas.map((t) => (
-            <TarjetaModuloView key={t.def.id} t={t} />
+            <TarjetaModuloView key={t.def.id} t={t} pendientesDe={pendientesDe} />
           ))}
         </div>
       )}
@@ -97,7 +107,9 @@ function Pastilla({ etiqueta, valor }: { etiqueta: string; valor: number }) {
   );
 }
 
-function TarjetaModuloView({ t }: { t: TarjetaModulo }) {
+function TarjetaModuloView({ t, pendientesDe }: { t: TarjetaModulo; pendientesDe: (area: string) => { avisos: number; puente: number } }) {
+  const com = comunicacionDe(t.def.id);
+  const pend = com ? pendientesDe(com.area) : null;
   const Icono = ICONO[t.def.id] ?? Cog;
   const cab = CABECERA[t.def.id] ?? { fondo: "#11212D", texto: "#FFFFFF" };
   const riesgo = RIESGO[t.riesgo];
@@ -141,14 +153,28 @@ function TarjetaModuloView({ t }: { t: TarjetaModulo }) {
           )}
         </div>
 
+        {com && pend && (
+          <div className="rounded-lg bg-white px-3 py-2 text-[12px] text-[#253745]">
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide">Comunicación</p>
+            <p>
+              Avisos sin leer: <b>{pend.avisos}</b> · Puente por atender: <b>{pend.puente}</b>
+            </p>
+            <p>Recibe de: {com.recibeDe.join(", ") || "nadie"}</p>
+            <p>Envía a: {com.enviaA.join(", ") || "nadie (solo mira)"}</p>
+          </div>
+        )}
+
         <p className="text-[11.5px] text-[#4A5C6A]">
           {t.nombres.length > 0 ? `Activas: ${t.nombres.slice(0, 3).join(", ")}${t.nombres.length > 3 ? ` y ${t.nombres.length - 3} más` : ""}` : "Sin personas activas en este módulo."}
         </p>
         <p className="text-[11px] text-[#6B7B80]">Último cambio: {fecha(t.ultimaModificacion)}</p>
 
         <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
-          <button type="button" onClick={() => irA(t.def.home)} className="rounded-lg bg-[#BDD7D8] px-3 py-2 text-[12.5px] font-semibold text-[#06141B] hover:brightness-95">
+          <button type="button" onClick={() => irA(t.def.home)} className="col-span-2 rounded-lg bg-[#BDD7D8] px-3 py-2 text-[12.5px] font-semibold text-[#06141B] hover:brightness-95">
             Abrir módulo
+          </button>
+          <button type="button" onClick={() => irA(`/dashboard/accesos?modulo=${t.def.id}`)} className="rounded-lg bg-[#5D6B6B] px-3 py-2 text-[12.5px] font-semibold text-white hover:brightness-95">
+            Dar acceso
           </button>
           <button type="button" onClick={() => irA("/dashboard/accesos")} className="rounded-lg bg-[#DDD3D3] px-3 py-2 text-[12.5px] font-semibold text-[#06141B] hover:brightness-95">
             Ver accesos

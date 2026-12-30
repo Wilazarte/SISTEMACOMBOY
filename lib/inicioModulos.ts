@@ -5,9 +5,9 @@
 // (lib/funcionesNuevas.ts, marcadas "en preparación").
 
 import type { Sesion } from "./auth";
-import { puedeAbrir } from "./permisos";
+import { puedeAbrir, rolesDe } from "./permisos";
 import { CRM_SOLO_SOPORTE, esRutaErpComercial, esRutaExpediente, veExpedientes } from "./modulosERP";
-import { OP_SUSPENDIDA, isAdmin } from "./permisosPlanta";
+import { OP_SUSPENDIDA, areasFinanzas, isAdmin, perfilPlanta } from "./permisosPlanta";
 import { permisosPlanta, type AreaFinanzas, type PermisosPlanta } from "./permisosPlanta";
 import { enSucursal } from "./storage";
 import { FASES, NOMBRE_PERFIL, RESPONSABLE, TITULO_FASE, type Fase } from "./expedientes";
@@ -73,7 +73,7 @@ export const SALA_MODULO: Record<ModuloInicio, string> = {
 };
 
 /** Módulo de los avisos en la base: las tres áreas de Finanzas comparten FINANZAS. */
-export const claveAvisos = (m: ModuloInicio): string => (m === "contabilidad" || m === "planilla" ? "FINANZAS" : m.toUpperCase());
+export const claveAvisos = (m: ModuloInicio): string => m.toUpperCase();
 
 const EXP = "Expediente 26W (flujo de 8 fases)";
 const LOTES = "/erp/lotes";
@@ -450,6 +450,13 @@ export function nivelDeAccion(sesion: Sesion | null, modulo: ModuloInicio, slug:
   return "edicion";
 }
 
+/** Módulos que el usuario tiene asignados (principal y adicionales). SOPORTE y administradores de sede: vacío (todos). */
+function modulosDelUsuario(sesion: Sesion): ModuloInicio[] {
+  if (perfilPlanta(sesion) === "soporte") return [];
+  const roles = rolesDe(sesion);
+  return [...(["ventas", "logistica", "almacen", "produccion"] as const).filter((m) => roles.includes(m)), ...areasFinanzas(sesion)];
+}
+
 /**
  * Nivel del submódulo cuya pantalla es la ruta actual. Mira también el ?tab= de la URL: varias funciones comparten
  * /dashboard/compras y se distinguen por su pestaña. Gana la coincidencia más específica; sin coincidencia = "edicion".
@@ -459,8 +466,11 @@ export function nivelDeRuta(sesion: Sesion | null, ruta: string, search = ""): s
   const pura = (ruta.split("?")[0] ?? "").replace(/\/$/, "");
   const actual = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);
   let mejor: { puntos: number; nivel: string } | null = null;
+  // Solo cuentan los módulos del usuario: si no, una pantalla compartida abierta sin ?pestana= (desde un aviso) tomaba
+  // el nivel de un módulo ajeno (edición) y "Vista" no se respetaba (Williams 2026-12-30)
+  const propios = modulosDelUsuario(sesion);
   for (const modulo of Object.keys(CLAVES_ACCESO) as ModuloInicio[]) {
-    if (modulo === "soporte") continue;
+    if (modulo === "soporte" || (propios.length > 0 && !propios.includes(modulo))) continue;
     for (const a of ACCIONES_INICIO[modulo] ?? []) {
       const [dBase = "", dQuery = ""] = a.destino.split("?");
       const base = dBase.replace(/\/$/, "");

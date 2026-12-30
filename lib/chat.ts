@@ -9,6 +9,7 @@
 // supabase/migrations/20261128_chat_global.sql, 20270127_secocha_productos_puente_chat.sql y 20270130_chat_privado_alias_solicitudes.sql.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AREAS_ERP, esDeMisAreas, type AreaERP } from "./areas";
 import { nombreDelChat, type Sesion } from "./auth";
 import { urlSala } from "./presencia";
 import { createClient } from "./supabase/client";
@@ -58,6 +59,8 @@ export interface MensajeChat {
   /** SQL 20270130: PRIVADO → contacto; SOLICITUD → módulo que debe atenderla */
   destinatario_id?: string | null;
   destino_modulo?: string | null;
+  /** SQL 20270310: el destino es un área (Almacén, Contabilidad…); false = solicitud anterior, por módulo */
+  area_nueva?: boolean | null;
   atendida?: boolean | null;
   atendida_por?: string | null;
   atendida_en?: string | null;
@@ -69,6 +72,9 @@ export interface Contacto {
   nombre: string | null;
   modulo: string | null;
 }
+
+/** Destinos de solicitudes mientras falte el SQL 20270310. */
+const AREAS_ANTES: AreaERP[] = ["LOGISTICA", "FINANZAS", "PRODUCCION", "COMERCIAL", "GERENCIA"];
 
 export const BUCKET_CHAT = "chat-adjuntos";
 export const MAX_ADJUNTO = 50 * 1024 * 1024; // igual que file_size_limit del bucket
@@ -140,7 +146,9 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
   const [leidoHasta, setLeidoHasta] = useState<string | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [miId, setMiId] = useState<string | null>(null);
-  const [miModulo, setMiModulo] = useState<string | null>(null);
+  // Áreas del usuario (principal primero) y a cuáles puede pedir algo
+  const [misAreas, setMisAreas] = useState<string[]>([]);
+  const [areasDestino, setAreasDestino] = useState<AreaERP[]>(AREAS_ANTES);
   const [contactos, setContactos] = useState<Contacto[]>([]);
   // Solicitudes ya abiertas por esta persona (se guardan en el navegador)
   const [vistas, setVistas] = useState<Set<string>>(new Set());
@@ -157,8 +165,16 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
       uid.current = data.session?.user.id ?? null;
       if (vivo) setMiId(data.session?.user.id ?? null);
     });
-    void sb.rpc("puente_mi_modulo").then(({ data }) => {
-      if (vivo) setMiModulo(typeof data === "string" ? data : null);
+    void sb.rpc("mis_areas").then(async ({ data, error }) => {
+      if (!vivo) return;
+      if (!error) {
+        setMisAreas(Array.isArray(data) ? data.map(String) : []);
+        setAreasDestino(AREAS_ERP);
+        return;
+      }
+      // Falta el SQL 20270310: se sigue con el módulo de antes
+      const { data: antes } = await sb.rpc("puente_mi_modulo");
+      if (vivo) setMisAreas(typeof antes === "string" ? [antes] : []);
     });
     try {
       const guardadas = JSON.parse(window.localStorage.getItem(CLAVE_VISTAS_LOCAL) ?? "[]");
@@ -348,11 +364,12 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
 
   const solicitudes = mensajes.filter((m) => m.canal === "SOLICITUD");
   // Solicitud pendiente de mi módulo: suena hasta que se atiende o hasta que se abre (Williams 2026-12-14)
-  const pendientesMios = solicitudes.filter((m) => !m.atendida && !!miModulo && m.destino_modulo === miModulo && !vistas.has(m.id));
+  const paraMi = useCallback((m: MensajeChat) => esDeMisAreas(m.destino_modulo, m.area_nueva, misAreas), [misAreas]);
+  const pendientesMios = solicitudes.filter((m) => !m.atendida && paraMi(m) && !vistas.has(m.id));
 
   /** Marca las solicitudes pendientes como vistas: dejan de sonar y de parpadear (quedan en la lista hasta atenderlas). */
   const marcarSolicitudesVistas = useCallback(() => {
-    const ids = solicitudes.filter((m) => !m.atendida && !!miModulo && m.destino_modulo === miModulo).map((m) => m.id);
+    const ids = solicitudes.filter((m) => !m.atendida && paraMi(m)).map((m) => m.id);
     if (!ids.length) return;
     setVistas((v) => {
       if (ids.every((id) => v.has(id))) return v; // nada nuevo: no re-renderiza
@@ -365,7 +382,7 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
       }
       return nuevo;
     });
-  }, [solicitudes, miModulo]);
+  }, [solicitudes, paraMi]);
 
   return {
     mensajes: delVista,
@@ -381,7 +398,9 @@ export function useChatGlobal(sesion: Sesion | null, modulo: string, canal: Cana
     ultimoVisible,
     marcarSolicitudesVistas,
     miId,
-    miModulo,
+    miArea: misAreas[0] ?? null,
+    paraMi,
+    areasDestino,
     enviar,
     llamar,
     solicitar,

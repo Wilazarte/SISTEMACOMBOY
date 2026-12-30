@@ -58,7 +58,25 @@ export function PanelAccesos() {
   };
   useEffect(() => {
     void recargar();
+    // "Dar acceso" en la tarjeta del módulo (INICIO Soporte): el formulario abre con ese módulo elegido
+    const pedido = new URLSearchParams(window.location.search).get("modulo");
+    if (pedido && MODULOS_ACCESO.some((m) => m.value === pedido)) setForm((f) => ({ ...f, modulo: pedido }));
   }, []);
+
+  /** Lo que es solo de Almacén se configura en Almacén; en Logística sale únicamente si ya tenía un nivel guardado. */
+  const submodulosVisibles = (m: string, permisos: DatosAcceso["permisos_submodulos"]) =>
+    submodulosDeAcceso(m).filter((a) => m !== "logistica" || !SOLO_ALMACEN.has(a.slug) || !!permisos?.[m]?.[a.slug]);
+
+  /** Atajo (Williams 2026-12-30): todo el módulo en vista (solo lectura) o en edición. Se guarda con "Guardar cambios". */
+  const ponerTodo = (modulos: string[], nivel: "lectura" | "edicion") =>
+    setForm((f) => {
+      const todos = { ...(f.permisos_submodulos ?? {}) };
+      for (const m of modulos) {
+        // Edición es el valor por defecto: no se guarda nada
+        todos[m] = nivel === "edicion" ? {} : Object.fromEntries(submodulosVisibles(m, f.permisos_submodulos).map((a) => [a.slug, nivel]));
+      }
+      return { ...f, permisos_submodulos: todos };
+    });
 
   const trabajadoresActivos = useMemo(() => trabajadores.filter((t) => t.activo), [trabajadores]);
   const set = (k: keyof DatosAcceso) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -239,15 +257,29 @@ export function PanelAccesos() {
           <div className="space-y-3 px-4 md:col-span-2">
             <div>
               <p className="text-sm font-semibold text-slate-800">Permisos por submódulo</p>
-              <p className="text-xs text-slate-500">Edición: puede cambiar. Solo lectura: ve la pantalla sin cambiar nada. Sin acceso: el botón no aparece en su INICIO. Por defecto, edición.</p>
+              <p className="text-xs text-slate-500">Edición: puede cambiar. Vista (solo lectura): ve la pantalla sin cambiar nada. Sin acceso: el botón no aparece en su INICIO. Por defecto, edición.</p>
             </div>
+            {(form.modulos_extra ?? []).length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                <span>Todos sus módulos:</span>
+                <Button size="sm" variant="secondary" onClick={() => ponerTodo([form.modulo, ...(form.modulos_extra ?? [])], "lectura")}>Todo en vista</Button>
+                <Button size="sm" variant="secondary" onClick={() => ponerTodo([form.modulo, ...(form.modulos_extra ?? [])], "edicion")}>Todo en edición</Button>
+              </div>
+            )}
             {[form.modulo, ...(form.modulos_extra ?? [])].map((m) => {
-              // Lo que es solo de Almacén se configura en Almacén; en Logística sale únicamente si ya tenía un nivel guardado
-              const subs = submodulosDeAcceso(m).filter((a) => m !== "logistica" || !SOLO_ALMACEN.has(a.slug) || !!form.permisos_submodulos?.[m]?.[a.slug]);
+              const subs = submodulosVisibles(m, form.permisos_submodulos);
               if (!subs.length) return null;
+              const cuantos = (n: NivelPermiso) => subs.filter((a) => nivelSubmodulo(form.permisos_submodulos, m, a.slug) === n).length;
               return (
                 <details key={m} open className="rounded-lg border border-slate-200 p-3">
                   <summary className="cursor-pointer text-sm font-medium text-slate-800">{nombreModuloAcceso(m)}</summary>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => ponerTodo([m], "lectura")}>Todo en vista</Button>
+                    <Button size="sm" variant="secondary" onClick={() => ponerTodo([m], "edicion")}>Todo en edición</Button>
+                    <span className="text-xs text-slate-500">
+                      {cuantos("edicion")} en edición · {cuantos("lectura")} en vista · {cuantos("ninguno")} sin acceso
+                    </span>
+                  </div>
                   <div className="mt-3 grid gap-2 md:grid-cols-2">
                     {subs.map((a) => (
                       <div key={a.slug} className="flex items-center justify-between gap-3 text-sm">

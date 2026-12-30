@@ -13,6 +13,17 @@
 
 import type { AccesoSistema } from "@/lib/accesos";
 import { submodulosDeAcceso } from "@/lib/accesos";
+import { AREA_DE_ACCESO, nombreArea, type AreaERP } from "@/lib/areas";
+import { REGLAS } from "@/lib/puente";
+
+/** Con qué áreas se comunica un módulo por el puente (lib/puente.ts). null = sede, sin buzón propio. */
+export function comunicacionDe(modulo: string): { area: AreaERP; recibeDe: string[]; enviaA: string[] } | null {
+  const area = AREA_DE_ACCESO[modulo];
+  if (!area) return null;
+  const internas = REGLAS.filter((r) => !r.entreSedes);
+  const nombres = (l: string[]) => [...new Set(l)].map(nombreArea);
+  return { area, recibeDe: nombres(internas.filter((r) => r.destino === area).map((r) => r.origen)), enviaA: nombres(internas.filter((r) => r.origen === area).map((r) => r.destino)) };
+}
 
 export type NivelRiesgo = "Bajo" | "Medio" | "Alto";
 
@@ -34,7 +45,7 @@ export const TARJETAS_MODULOS: DefinicionTarjeta[] = [
   { id: "planilla", nombre: "Planilla", resumen: "Trabajadores, contratistas, adelantos, cierre y pago de planilla (AFP/ONP y RH).", home: "/planilla", peso: 2 },
   { id: "logistica", nombre: "Logística", resumen: "Requerimientos por atender, cotizaciones, órdenes de compra, proveedores, transporte y catálogo de productos.", home: "/logistica", peso: 1 },
   { id: "almacen", nombre: "Almacén", resumen: "Pedidos internos, ingresos, stock, inventario, despachos y transferencias.", home: "/almacen", peso: 1 },
-  { id: "produccion", nombre: "Producción", resumen: "Órdenes de producción, expedientes 26W, costos de fabricación y tiempos por etapa.", home: "/produccion", peso: 1 },
+  { id: "produccion", nombre: "Producción", resumen: "Órdenes de producción en curso, costos de fabricación, tiempos por etapa y control de calidad. Crear OP está suspendido.", home: "/produccion", peso: 1 },
   { id: "ventas", nombre: "Comercial", resumen: "Ventas, precios de venta, clientes, CRM, cotizaciones y facturación electrónica.", home: "/ventas", peso: 1 },
   { id: "secocha", nombre: "Secocha", resumen: "Sede Secocha: administrador de sede con ventas, tesorería y almacén propios.", home: "/secocha", peso: 2 },
   { id: "abancay", nombre: "Abancay", resumen: "Sede Abancay: administrador de sede con ventas, tesorería y almacén propios. Empieza sin stock ni documentos.", home: "/abancay", peso: 2 },

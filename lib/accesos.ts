@@ -54,7 +54,7 @@ export const nombreModuloAcceso = (value: string): string => MODULOS_ACCESO.find
 export type NivelPermiso = "edicion" | "lectura" | "ninguno";
 export const NIVELES_PERMISO: { value: NivelPermiso; label: string }[] = [
   { value: "edicion", label: "Edición" },
-  { value: "lectura", label: "Solo lectura" },
+  { value: "lectura", label: "Vista (solo lectura)" },
   { value: "ninguno", label: "Sin acceso" },
 ];
 
