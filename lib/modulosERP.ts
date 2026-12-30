@@ -8,7 +8,7 @@
 // =====================================================================
 
 import type { Sesion } from "./permisos";
-import { perfilPlanta } from "./permisosPlanta";
+import { RUTAS_CONTABILIDAD, areaPrincipal, isAdmin, perfilPlanta } from "./permisosPlanta";
 
 export type ModuloERP = "comercial" | "logistica" | "produccion" | "finanzas";
 
@@ -42,6 +42,18 @@ const EXPEDIENTES = ["/erp/lotes", "/erp/expediente"];
  */
 export const CRM_SOLO_SOPORTE = true;
 
+/**
+ * Williams 2026-12-30: el Expediente 26W se oculta hasta nuevo aviso; solo SOPORTE lo ve (botones, tarjetas y avisos).
+ * No borra datos. Para volver a mostrarlo a todos: false.
+ */
+export const EXPEDIENTES_SOLO_SOPORTE = true;
+
+/** ¿Se le muestra el Expediente 26W a este usuario? */
+export const veExpedientes = (sesion: Sesion | null): boolean => !EXPEDIENTES_SOLO_SOPORTE || isAdmin(sesion);
+
+/** ¿Es una pantalla del Expediente 26W? */
+export const esRutaExpediente = (ruta: string): boolean => EXPEDIENTES.some((b) => dentro(ruta.split("?")[0], b));
+
 /** ERP Comercial (CRM, competencia, WhatsApp, cotizaciones, fichas): parte del módulo Comercial. */
 export const RUTAS_ERP_COMERCIAL = ["/erp/crm", "/erp/clientes", "/erp/comercial", "/erp/competencia", "/erp/cotizaciones", "/erp/precios", "/erp/equipos", "/erp/fichas", "/erp/whatsapp", "/erp/automatizaciones", "/erp/configuracion"];
 
@@ -65,15 +77,13 @@ export function moduloERPDe(sesion: Sesion | null): ModuloERP | null {
 /**
  * Rutas que el módulo del usuario le abre. Dentro de un módulo, el rol puede ser más estrecho:
  * - Almacén (rol almacen) es parte de Logística pero no abre Tesorería/Compras (/dashboard/compras: pagos y gastos).
- * - Planilla (rol planilla) es parte de Finanzas pero solo abre Planilla.
+ * - Finanzas tiene tres áreas: Tesorería, Contabilidad y Planilla; cada una abre solo lo suyo.
  */
 export function rutasDelModulo(sesion: Sesion | null): string[] {
   if (!sesion) return [];
   // Módulos adicionales (perfiles.roles_extra, Williams 2026-12-07): se suman las rutas de cada uno
-  const extras = (sesion.rolesExtra ?? []).filter((r) => r !== sesion.rol);
-  if (extras.length === 0) return rutasDeUnModulo(sesion);
-  const todas = [sesion.rol, ...extras].flatMap((rol) => rutasDeUnModulo({ ...sesion, rol, rolesExtra: [] }));
-  return [...new Set(todas)];
+  const extras = (sesion.rolesExtra ?? []).map((rol) => ({ ...sesion, rol, rolesExtra: [], moduloAsignado: undefined }));
+  return [...new Set([sesion, ...extras].flatMap(rutasDeUnModulo))];
 }
 
 /** Módulos del usuario: el principal y los adicionales (sin repetir). */
@@ -111,9 +121,15 @@ function rutasDeUnModulo(sesion: Sesion | null): string[] {
     case "produccion":
       return ["/produccion", "/dashboard/produccion", ...EXPEDIENTES, RUTA_FUNCIONES_NUEVAS];
     case "finanzas":
-      return rol === "planilla"
-        ? ["/finanzas", "/dashboard/planilla", RUTA_FUNCIONES_NUEVAS]
-        : ["/finanzas", "/dashboard/compras", "/dashboard/planilla", "/dashboard/contable", ...EXPEDIENTES, RUTA_FUNCIONES_NUEVAS];
+      // Tres áreas separadas (Williams 2026-12-30); el Panel Finanzas lo ven las tres
+      switch (areaPrincipal(sesion)) {
+        case "planilla":
+          return ["/planilla", "/finanzas/panel", "/dashboard/planilla", RUTA_FUNCIONES_NUEVAS];
+        case "contabilidad":
+          return ["/contabilidad", "/finanzas/panel", ...RUTAS_CONTABILIDAD, "/dashboard/contable", RUTA_FUNCIONES_NUEVAS];
+        default:
+          return ["/finanzas", "/dashboard/compras", "/dashboard/contable", ...EXPEDIENTES, RUTA_FUNCIONES_NUEVAS];
+      }
   }
 }
 

@@ -20,6 +20,7 @@ import { detenerCatalogo, iniciarCatalogo } from "@/lib/productos";
 import { cargarSedes, elegirSedeErp, esUsuarioDeSede, getSedeActual, olvidarSedes, useSedes } from "@/lib/sedes";
 import { RUTA_GERENCIA, RUTA_SUCURSAL, inicioDe, soloSecocha, logout, logoutTodos, puedeVer, useSesion, veTesoreria } from "@/lib/auth";
 import { RUTA_NO_AUTORIZADO, esAdminSede, homeAsignado, homePlantaDe, isAdmin } from "@/lib/permisosPlanta";
+import { homesDe } from "@/lib/permisos";
 import { RUTA_INICIO, TITULO_INICIO, buscarAccion, esModuloInicio, esRutaProduccion, nivelDeRuta, type ModuloInicio } from "@/lib/inicioModulos";
 import { registrarNavegador } from "@/lib/navegacion";
 import { contarDatosLocales, subirDatosLocales } from "@/lib/migracion";
@@ -59,7 +60,9 @@ const NOMBRE_MODULO: [string, string][] = [
   ["/gerencia", "GERENCIA"],
   ["/logistica", "LOGISTICA"],
   ["/almacen", "ALMACEN"],
-  ["/finanzas", "FINANZAS"],
+  ["/finanzas", "TESORERIA"],
+  ["/contabilidad", "CONTABILIDAD"],
+  ["/planilla", "PLANILLA"],
   ["/produccion", "PRODUCCION"],
   ["/ventas", "VENTAS"],
   ["/erp", "EXPEDIENTES"],
@@ -302,7 +305,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const moduloNav: ModuloInicio | null =
     pestanaAccion?.modulo ??
     (() => {
-      const home = homePlantaDe(path) ?? homeAsignado(sesion);
+      const deRuta = homePlantaDe(path);
+      // Pantalla de otro módulo que este usuario comparte (p. ej. Almacén en /logistica/transferencias): su propia barra
+      const homes = homesDe(sesion);
+      const home = deRuta && (homes.length === 0 || homes.includes(deRuta)) ? deRuta : homeAsignado(sesion);
       const m = (Object.keys(RUTA_INICIO) as ModuloInicio[]).find((k) => RUTA_INICIO[k] === home);
       // Administrador de Secocha (no es SOPORTE): su barra de Secocha en todas las pantallas (Williams 2026-12-08)
       return m ?? (isAdmin(sesion) ? "soporte" : esAdminSede(sesion) ? "ventas" : null);

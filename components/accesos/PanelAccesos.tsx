@@ -6,6 +6,7 @@ import { Button, Card, CardHeader, Empty, Field, Input, cn } from "@/components/
 import { VerificarDni } from "@/components/VerificarDni";
 import type { DniReniec } from "@/lib/dni";
 import { getSesion } from "@/lib/auth";
+import { SOLO_ALMACEN } from "@/lib/inicioModulos";
 import { esSoporteReal } from "@/lib/permisosPlanta";
 import { useTrabajadores } from "@/lib/storage";
 import {
@@ -241,7 +242,8 @@ export function PanelAccesos() {
               <p className="text-xs text-slate-500">Edición: puede cambiar. Solo lectura: ve la pantalla sin cambiar nada. Sin acceso: el botón no aparece en su INICIO. Por defecto, edición.</p>
             </div>
             {[form.modulo, ...(form.modulos_extra ?? [])].map((m) => {
-              const subs = submodulosDeAcceso(m);
+              // Lo que es solo de Almacén se configura en Almacén; en Logística sale únicamente si ya tenía un nivel guardado
+              const subs = submodulosDeAcceso(m).filter((a) => m !== "logistica" || !SOLO_ALMACEN.has(a.slug) || !!form.permisos_submodulos?.[m]?.[a.slug]);
               if (!subs.length) return null;
               return (
                 <details key={m} open className="rounded-lg border border-slate-200 p-3">

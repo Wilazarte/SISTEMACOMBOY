@@ -29,7 +29,8 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import { puedeVer, type Sesion } from "@/lib/auth";
+import type { Sesion } from "@/lib/auth";
+import { puedeAbrir } from "@/lib/permisos";
 import { abrirPestana } from "@/lib/logistica";
 import { KEYS, useStore } from "@/lib/storage";
 import type { OrdenProduccion } from "@/lib/produccion";
@@ -80,15 +81,18 @@ const ACCIONES: Record<ModuloPlanta, Accion[]> = {
   finanzas: [
     // Solo lectura: Finanzas ve facturas, IGV, balance y PDT, pero no emite comprobantes
     { label: "Ver Facturas Emitidas", href: "/finanzas#facturacion", permiso: "/finanzas", requiere: "canViewFacturas", icono: <Eye size={26} /> },
-    { label: "Ver IGV", href: "/dashboard/contable", requiere: "canViewFacturas", icono: <Receipt size={26} /> },
+    { label: "Ver IGV", href: "/dashboard/contable?tab=diario", requiere: "canViewFacturas", icono: <Receipt size={26} /> },
     { label: "Ver Balance", href: "/dashboard/contable?tab=balance", requiere: "canViewFacturas", icono: <Scale size={26} /> },
-    { label: "Ver PDT 621", href: "/dashboard/contable", requiere: "canViewFacturas", icono: <FileText size={26} /> },
+    { label: "Ver PDT 621", href: "/dashboard/contable?tab=diario", requiere: "canViewFacturas", icono: <FileText size={26} /> },
     { label: "Ver CxC / CxP", href: "/finanzas#cuentas", permiso: "/finanzas", icono: <HandCoins size={26} /> },
     { label: "Pagar Planilla", href: "/dashboard/compras?tab=planilla", icono: <Users size={26} /> },
     { label: "Pagar Proveedor", href: "/dashboard/compras?tab=facturas", icono: <Banknote size={26} /> },
     { label: "Liquidar Flete", href: "/finanzas#fletes", permiso: "/finanzas", icono: <Truck size={26} /> },
     { label: "Subir Voucher", href: "/dashboard/compras?tab=ordenes", icono: <Upload size={26} /> },
   ],
+  // Las tarjetas de estas dos áreas salen en su INICIO y en la barra derecha
+  contabilidad: [],
+  planilla: [],
   produccion: [
     { label: "Iniciar OT", href: "/dashboard/produccion", icono: <Play size={26} /> },
     { label: "Reportar Avance", href: "/dashboard/produccion", icono: <ClipboardList size={26} /> },
@@ -149,7 +153,7 @@ export function AccesosRapidos({ sesion }: { sesion: Sesion | null; actual: Modu
   const ops = useStore<OrdenProduccion[]>(KEYS.PRODUCCION, [], perfil === "produccion");
   // GERENCIA es solo visor: sin accesos a módulos operativos
   if (!sesion || perfil === null || perfil === "gerencia") return null;
-  const visible = (a: Accion) => (!a.requiere || permisos[a.requiere]) && puedeVer(sesion, a.permiso ?? a.href.split(/[?#]/)[0]);
+  const visible = (a: Accion) => (!a.requiere || permisos[a.requiere]) && puedeAbrir(sesion, a.permiso ?? a.href);
 
   if (perfil === "soporte")
     return (

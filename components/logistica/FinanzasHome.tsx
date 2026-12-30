@@ -2,12 +2,14 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Banknote, Calculator, CheckCircle2, CircleDollarSign, Download, FileText, HandCoins, Landmark, Receipt, TrendingUp, Upload, Wallet } from "lucide-react";
-import { puedeVer, useSesion } from "@/lib/auth";
+import { useSesion } from "@/lib/auth";
+import { puedeAbrir } from "@/lib/permisos";
+import { veExpedientes } from "@/lib/modulosERP";
 import { listarCajas, type Caja } from "@/lib/cajas";
 import { consumosDeChasis } from "@/lib/inventario";
 import { abrirPestana } from "@/lib/logistica";
 import { useNotificaciones } from "@/lib/notificaciones";
-import { permisosPlanta } from "@/lib/permisosPlanta";
+import { permisosPlanta, tieneArea } from "@/lib/permisosPlanta";
 import type { OrdenProduccion } from "@/lib/produccion";
 import { KEYS, fechaPE, hoy, r2, soles, useStore, useTrabajadores } from "@/lib/storage";
 import type { ComprobanteVenta, Factura, NotaPedido, OrdenCompra, OrdenDespacho, StockItem, ValeProduccion } from "@/lib/types";
@@ -18,8 +20,10 @@ import { BarraAcciones, EncabezadoPlanta, Filas, MarcoPlanta, PanelLateral, hora
 
 /** Tarjeta KPI del diseño de Finanzas: icono a la izquierda, título, monto y detalle en verde/rojo. */
 function KpiFinanzas({ icono, titulo, valor, detalle, href, alerta }: { icono: React.ReactNode; titulo: string; valor: string; detalle: string; href: string; alerta?: boolean }) {
+  const { sesion } = useSesion();
+  const abre = puedeAbrir(sesion, href);
   return (
-    <button type="button" onClick={() => abrirPestana(href)} className="flex items-center gap-3 rounded-xl border border-white/[0.08] glass-card px-4 py-4 text-left transition hover-cian">
+    <button type="button" disabled={!abre} onClick={() => abrirPestana(href)} className="flex items-center gap-3 rounded-xl border border-white/[0.08] glass-card px-4 py-4 text-left transition hover-cian">
       <span className="shrink-0 text-[#2a7bff]">{icono}</span>
       <span className="min-w-0">
         <span className="block text-[15px] font-semibold text-white">{titulo}</span>
@@ -35,7 +39,7 @@ const LIBROS = [
   { label: "Libro Mayor", href: "/dashboard/contable?tab=mayor" },
   { label: "Libro Diario", href: "/dashboard/contable?tab=diario" },
   { label: "Registro Compras", href: "/dashboard/compras?tab=facturas" },
-  { label: "Registro Ventas", href: "/dashboard/ventas?tab=comprobantes" },
+  { label: "Registro Ventas", href: "/contabilidad/facturas-emitidas" },
   { label: "Libro Caja", href: "/dashboard/contable?tab=estados" },
   { label: "Balance Cuentas", href: "/dashboard/contable?tab=balance" },
   { label: "Flujo de Caja", href: "/dashboard/contable?tab=flujo" },
@@ -106,9 +110,14 @@ export function FinanzasHome() {
   const activos = trabajadores.filter((t) => t.activo && !t.esContratista);
   const obreros = activos.filter((t) => t.tipoSueldo !== "MENSUAL").length;
   const empleados = activos.filter((t) => t.tipoSueldo === "MENSUAL").length;
-  const libros = LIBROS.filter((l) => !sesion || puedeVer(sesion, l.href.split("?")[0]));
+  // Panel compartido por Tesorería, Contabilidad y Planilla (Williams 2026-12-30): cada una ve y abre solo lo suyo
+  const abre = (href: string) => puedeAbrir(sesion, href);
+  const libros = LIBROS.filter((l) => abre(l.href));
+  const verPagos = tieneArea(sesion, "finanzas");
+  const verLibros = tieneArea(sesion, "contabilidad");
+  const verPlanilla = tieneArea(sesion, "planilla");
 
-  const recordatorios = [
+  const recordatorios = !verPagos ? [] : [
     ...d.ocPorPagar.map((o) => ({ clave: `oc:${o.id}`, titulo: `Pagar ${o.proveedor} · ${o.numero}`, detalle: `${soles(o.total)} · OC emitida, falta bancarizar / pagar`, href: "/dashboard/compras?tab=ordenes" })),
     ...d.porPagar.slice(0, 5).map((f) => ({ clave: `f:${f.id}`, titulo: `Factura ${f.numero} · ${f.proveedor}`, detalle: f.fechaVencimiento ? `Vence ${fechaPE(f.fechaVencimiento)}` : "Por pagar", href: "/dashboard/compras?tab=facturas" })),
   ];
@@ -121,24 +130,27 @@ export function FinanzasHome() {
         subtitulo={`Tesorería · Pagos · Planilla · Facturación · Contabilidad · Actualizado: Hoy ${sync}`}
         accion={
           <div className="flex gap-2">
-            <BotonAccion href="/dashboard/compras" lleno>
-              Tesorería
-            </BotonAccion>
-            <BotonAccion href="/dashboard/contable">Contabilidad Completa</BotonAccion>
+            {verPagos && (
+              <BotonAccion href="/dashboard/compras" lleno>
+                Tesorería
+              </BotonAccion>
+            )}
+            {verLibros && <BotonAccion href="/dashboard/contable">Contabilidad Completa</BotonAccion>}
           </div>
         }
       />
 
       <div id="cuentas" className="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <KpiFinanzas icono={<Wallet size={34} />} titulo="Flujo Caja" valor={montoCorto(saldoCajas)} detalle={`${cajas.length} caja(s) · saldo actual`} href="/dashboard/compras?tab=registrar" />
-        <KpiFinanzas icono={<HandCoins size={34} />} titulo="CxC" valor={montoCorto(d.cxc)} detalle={`Pendientes ${d.porCobrar.length}${d.cxcVencidas ? ` · ${d.cxcVencidas} vencidas` : ""}`} href="/dashboard/ventas?tab=cobrar" />
+        <KpiFinanzas icono={<HandCoins size={34} />} titulo="CxC" valor={montoCorto(d.cxc)} detalle={`Pendientes ${d.porCobrar.length}${d.cxcVencidas ? ` · ${d.cxcVencidas} vencidas` : ""}`} href="/finanzas/cuentas-por-cobrar" />
         <KpiFinanzas icono={<Banknote size={34} />} titulo="CxP" valor={montoCorto(d.cxp)} detalle={`Pendientes ${d.porPagar.length}`} href="/dashboard/compras?tab=facturas" />
-        <KpiFinanzas icono={<Receipt size={34} />} titulo="IGV a Pagar" valor={montoCorto(igvPagar)} detalle="Vence según cronograma SUNAT" href="/dashboard/contable" alerta />
-        <KpiFinanzas icono={<TrendingUp size={34} />} titulo="Utilidad Mes" valor={montoCorto(d.utilidad)} detalle="Estimada: ventas − compras" href="/dashboard/contable?tab=eeff" alerta={d.utilidad < 0} />
+        {verLibros && <KpiFinanzas icono={<Receipt size={34} />} titulo="IGV a Pagar" valor={montoCorto(igvPagar)} detalle="Vence según cronograma SUNAT" href="/dashboard/contable?tab=diario" alerta />}
+        {verLibros && <KpiFinanzas icono={<TrendingUp size={34} />} titulo="Utilidad Mes" valor={montoCorto(d.utilidad)} detalle="Estimada: ventas − compras" href="/dashboard/contable?tab=eeff" alerta={d.utilidad < 0} />}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="space-y-4">
+          {verPagos && (
           <Panel titulo="Bancarización" icono={<Landmark size={17} />}>
             <p className="flex items-center gap-2 text-[14px] font-semibold text-white">
               <FileText size={16} className="text-[#2a7bff]" /> Vouchers del mes: {d.bancarizadasMes} OC bancarizada(s)
@@ -150,7 +162,9 @@ export function FinanzasHome() {
               <Etiqueta tono={d.ocPorPagar.length ? "naranja" : "verde"}>{d.ocPorPagar.length ? `${d.ocPorPagar.length} OC por bancarizar` : "Todo bancarizado"}</Etiqueta>
             </div>
           </Panel>
+          )}
 
+          {verPagos && (
           <Panel titulo="Pago proveedores" icono={<Banknote size={17} />}>
             <Filas
               max={4}
@@ -170,7 +184,9 @@ export function FinanzasHome() {
               </span>
             </div>
           </Panel>
+          )}
 
+          {verLibros && (
           <Panel titulo="Costeo y rentabilidad" icono={<Calculator size={17} />}>
             <Filas
               max={4}
@@ -179,9 +195,11 @@ export function FinanzasHome() {
             />
             <SinRegistro>Plasma, torno, soldadura y margen por equipo: sin registro (el ERP aún no guarda horas ni precio de venta por chasis).</SinRegistro>
           </Panel>
+          )}
         </div>
 
         <div className="space-y-4">
+          {verPlanilla && (
           <Panel titulo="Pago planilla · AUTO" icono={<Banknote size={17} />}>
             <ol className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-white">
               {["Subir Asistencia", "Sistema Calcula Automático", "Planilla Lista / Pagar"].map((p, i) => (
@@ -220,7 +238,9 @@ export function FinanzasHome() {
               </div>
             </div>
           </Panel>
+          )}
 
+          {verLibros && (
           <Panel titulo="Libros y balance" icono={<FileText size={17} />}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {libros.map((l) => (
@@ -236,12 +256,14 @@ export function FinanzasHome() {
               </BotonAccion>
             </div>
           </Panel>
+          )}
 
+          {verLibros && (
           <Panel id="facturacion" titulo={permisos.canEmitFactura ? "Facturación" : "Facturación · solo lectura"} icono={<Receipt size={17} />} className="scroll-mt-24">
             <div className="grid gap-4 lg:grid-cols-2">
               <div>
                 <p className="mb-1 text-[13px] font-bold text-white">Facturas emitidas</p>
-                <Filas max={4} vacio="Aún no hay comprobantes emitidos." items={d.ultimosEmitidos.map((c) => ({ clave: c.id, titulo: `${c.numero} · ${c.cliente}`, derecha: <Etiqueta tono="verde">{soles(c.total)}</Etiqueta>, href: "/dashboard/ventas?tab=comprobantes" }))} />
+                <Filas max={4} vacio="Aún no hay comprobantes emitidos." items={d.ultimosEmitidos.map((c) => ({ clave: c.id, titulo: `${c.numero} · ${c.cliente}`, derecha: <Etiqueta tono="verde">{soles(c.total)}</Etiqueta>, href: "/contabilidad/facturas-emitidas" }))} />
               </div>
               <div>
                 <p className="mb-1 text-[13px] font-bold text-white">Facturas recibidas</p>
@@ -263,28 +285,30 @@ export function FinanzasHome() {
               </div>
               <span className="flex items-center gap-2">
                 <span className="font-semibold text-white">PDT 621</span>
-                <BotonAccion href="/dashboard/contable" lleno>
+                <BotonAccion href="/dashboard/contable?tab=diario" lleno>
                   Generar PDT
                 </BotonAccion>
               </span>
             </div>
           </Panel>
+          )}
         </div>
       </div>
 
       <BarraAcciones
         acciones={[
-          { label: "Expedientes 26W", href: "/erp/lotes", tono: "lleno" },
-          { label: "Pagar Planilla", href: "/dashboard/compras?tab=planilla", tono: "lleno" },
+          ...(veExpedientes(sesion) ? [{ label: "Expedientes 26W", href: "/erp/lotes", tono: "lleno" as const }] : []),
+          { label: "Pagar Planilla", href: "/dashboard/compras?tab=planilla", tono: "lleno" as const },
           { label: "Pagar Proveedor", href: "/dashboard/compras?tab=facturas" },
           { label: "Liquidar Flete", href: "/logistica/cotizar-flete" },
           { label: "Subir Voucher", href: "/dashboard/compras?tab=ordenes" },
-          { label: "Generar PDT", href: "/dashboard/contable" },
+          { label: "Generar PDT", href: "/dashboard/contable?tab=diario" },
           { label: "Generar Balance", href: "/dashboard/contable?tab=balance" },
           { label: "Subir Asistencia", href: "/dashboard/compras?tab=planilla" },
-        ]}
+        ].filter((a) => abre(a.href))}
       />
 
+      {verPagos && (
       <Panel titulo="Tesorería / Compras" icono={<Wallet size={17} />} accion={<BotonVer href="/dashboard/compras?tab=ordenes">Ver todo</BotonVer>}>
         <ErpTable head={["Fecha", "Proveedor", "Doc. referencia", "Total", "Acciones"]} empty={d.compras.length === 0} vacio="Aún no hay compras registradas.">
           {d.compras.map((c) => (
@@ -300,6 +324,7 @@ export function FinanzasHome() {
           ))}
         </ErpTable>
       </Panel>
+      )}
 
     </MarcoPlanta>
   );

@@ -4,15 +4,16 @@
 // o el expediente 26W). Las funciones nuevas aprobadas el 2026-12-07 que aún no tienen pantalla abren su ficha
 // (lib/funcionesNuevas.ts, marcadas "en preparación").
 
-import { puedeVer, type Sesion } from "./auth";
-import { CRM_SOLO_SOPORTE, esRutaErpComercial } from "./modulosERP";
-import { isAdmin } from "./permisosPlanta";
-import { permisosPlanta, type PermisosPlanta } from "./permisosPlanta";
+import type { Sesion } from "./auth";
+import { puedeAbrir } from "./permisos";
+import { CRM_SOLO_SOPORTE, esRutaErpComercial, esRutaExpediente, veExpedientes } from "./modulosERP";
+import { OP_SUSPENDIDA, isAdmin } from "./permisosPlanta";
+import { permisosPlanta, type AreaFinanzas, type PermisosPlanta } from "./permisosPlanta";
 import { enSucursal } from "./storage";
 import { FASES, NOMBRE_PERFIL, RESPONSABLE, TITULO_FASE, type Fase } from "./expedientes";
-import { FUNCIONES_NUEVAS, type FuncionNueva } from "./funcionesNuevas";
+import { FUNCIONES_NUEVAS, type FuncionNueva, type ModuloFuncionNueva } from "./funcionesNuevas";
 
-export type ModuloInicio = "logistica" | "almacen" | "finanzas" | "produccion" | "ventas" | "soporte";
+export type ModuloInicio = "logistica" | "almacen" | "finanzas" | "contabilidad" | "planilla" | "produccion" | "ventas" | "soporte";
 
 export interface AccionInicio {
   /** Segmento de la URL: /{modulo}/{slug}. */
@@ -35,9 +36,12 @@ export interface AccionInicio {
 }
 
 export const TITULO_INICIO: Record<ModuloInicio, string> = {
-  logistica: "LOGISTICA Y ALMACEN",
+  logistica: "LOGISTICA",
   almacen: "ALMACEN",
-  finanzas: "FINANZAS",
+  // "finanzas" es Tesorería: Finanzas se separó en tres menús (Williams 2026-12-30)
+  finanzas: "TESORERIA",
+  contabilidad: "CONTABILIDAD",
+  planilla: "PLANILLA",
   produccion: "PRODUCCION",
   ventas: "COMERCIAL",
   soporte: "SOPORTE",
@@ -48,6 +52,8 @@ export const RUTA_INICIO: Record<ModuloInicio, string> = {
   logistica: "/logistica",
   almacen: "/almacen",
   finanzas: "/finanzas",
+  contabilidad: "/contabilidad",
+  planilla: "/planilla",
   produccion: "/produccion",
   ventas: "/ventas",
   soporte: "/dashboard",
@@ -57,11 +63,17 @@ export const RUTA_INICIO: Record<ModuloInicio, string> = {
 export const SALA_MODULO: Record<ModuloInicio, string> = {
   logistica: "Logística",
   almacen: "Almacén",
+  // Las tres áreas de Finanzas comparten la sala que ya existe
   finanzas: "Finanzas",
+  contabilidad: "Finanzas",
+  planilla: "Finanzas",
   produccion: "Producción",
   ventas: "Comercial",
   soporte: "Soporte",
 };
+
+/** Módulo de los avisos en la base: las tres áreas de Finanzas comparten FINANZAS. */
+export const claveAvisos = (m: ModuloInicio): string => (m === "contabilidad" || m === "planilla" ? "FINANZAS" : m.toUpperCase());
 
 const EXP = "Expediente 26W (flujo de 8 fases)";
 const LOTES = "/erp/lotes";
@@ -77,7 +89,7 @@ const P = "/dashboard/produccion";
 // subítem. Una función tiene UN dueño: se quitaron los botones repetidos entre módulos (REQ, cotizaciones y OC son de
 // Logística; Finanzas paga; clientes y precios son de Comercial). El INICIO /almacen sigue igual para el rol almacen.
 // Las funciones nuevas en preparación (lib/funcionesNuevas.ts) se agregan al final de su grupo.
-const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = {
+const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte" | "contabilidad" | "planilla">, AccionInicio[]> = {
   logistica: [
     { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
     { slug: "crear-op", label: "Crear OP · lote mixto · Fase 1", grupo: EXP, destino: "/logistica/crear-op", fase: 1 },
@@ -127,7 +139,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "puente", label: "Puente entre módulos (enviar y recibir solicitudes y órdenes)", grupo: "Puente entre módulos", destino: "/puente" },
     { slug: "gestion-documentaria", label: "Gestión Documentaria", grupo: "Documentos", destino: "/documentos" },
   ],
-  // ALMACÉN (INICIO /almacen): sigue disponible para el rol almacen; sus funciones también están en Logística y Almacén
+  // ALMACÉN (INICIO /almacen): menú propio desde 2026-12-30 (ver SOLO_ALMACEN)
   almacen: [
     { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
     { slug: "validar-stock", label: "Validar Stock y Acta de Entrega de Materiales · Fase 3", grupo: EXP, destino: LOTES, fase: 3 },
@@ -143,7 +155,9 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "equipos-produccion", label: "Equipos de producción (terminados)", grupo: "Ingresos y stock", destino: `${A}?tab=equipos` },
     { slug: "stock", label: "Stock y Kardex", grupo: "Ingresos y stock", destino: `${A}?tab=stock` },
     { slug: "stock-minimo", label: "Stock mínimo y alertas (reposición)", grupo: "Ingresos y stock", destino: "/almacen/stock-minimo" },
-    { slug: "catalogo-productos", label: "Catálogo de Productos", grupo: "Ingresos y stock", destino: "/logistica/catalogo-productos" },
+    { slug: "inventario-fisico", label: "Inventario físico", grupo: "Ingresos y stock", destino: "/logistica/r/inventario-fisico" },
+    // Solo consulta: los productos los crea y edita Logística (lib/productos-modelos.ts)
+    { slug: "catalogo-productos", label: "Catálogo de productos (consulta)", grupo: "Ingresos y stock", destino: "/logistica/catalogo-productos" },
 
     { slug: "ordenes-despacho", label: "Órdenes de despacho (Guía de Remisión)", grupo: "Despacho y traslados", destino: `${A}?tab=despacho` },
     { slug: "transferencias", label: "Transferencias Planta ↔ Secocha", grupo: "Despacho y traslados", destino: "/logistica/transferencias" },
@@ -155,6 +169,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
   ],
   // FINANZAS: paga (solo con OC), lleva la contabilidad, la cobranza, la planilla y los impuestos. Ya no revisa REQ ni
   // cotiza: eso es de Logística (Williams 2026-12-07: "la solicitud de pago es la orden de compra").
+  // Esta es la lista completa; MENUS_FINANZAS la reparte entre Tesorería, Contabilidad y Planilla.
   finanzas: [
     { slug: "expedientes", label: "Expedientes 26W · Tablero de lotes", grupo: EXP, destino: LOTES },
     { slug: "pago-bancarizacion", label: "Pagar OC y Bancarización · Fase 5", grupo: EXP, destino: LOTES, fase: 5 },
@@ -165,19 +180,19 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "facturas", label: "Facturas · Pagar proveedor (CxP)", grupo: "Pagos", destino: `${C}?tab=facturas` },
     { slug: "registrar-gasto", label: "Registrar gasto (Cajas)", grupo: "Pagos", destino: `${C}?tab=registrar` },
 
-    { slug: "libro-diario", label: "Libro Diario", grupo: "Contabilidad", destino: `${K}?tab=diario`, requiere: "canViewFacturas" },
-    { slug: "libro-mayor", label: "Libro Mayor", grupo: "Contabilidad", destino: `${K}?tab=mayor`, requiere: "canViewFacturas" },
-    { slug: "balance", label: "Balance", grupo: "Contabilidad", destino: `${K}?tab=balance`, requiere: "canViewFacturas" },
-    { slug: "flujo-caja", label: "Flujo de caja", grupo: "Contabilidad", destino: `${K}?tab=flujo`, requiere: "canViewFacturas" },
-    { slug: "eeff", label: "Estados Financieros (Situación y Resultados)", grupo: "Contabilidad", destino: `${K}?tab=eeff`, requiere: "canViewFacturas" },
-    { slug: "ratios", label: "Ratios financieros", grupo: "Contabilidad", destino: `${K}?tab=ratios`, requiere: "canViewFacturas" },
-    { slug: "estados-cuenta", label: "Estados de cuenta", grupo: "Contabilidad", destino: `${K}?tab=estados`, requiere: "canViewFacturas" },
-    { slug: "ingresos-cobros", label: "Registro de ingresos y cobros", grupo: "Contabilidad", destino: `${K}?tab=ingresos`, requiere: "canViewFacturas" },
+    { slug: "libro-diario", label: "Libro Diario", grupo: "Contabilidad", destino: `${K}?tab=diario` },
+    { slug: "libro-mayor", label: "Libro Mayor", grupo: "Contabilidad", destino: `${K}?tab=mayor` },
+    { slug: "balance", label: "Balance", grupo: "Contabilidad", destino: `${K}?tab=balance` },
+    { slug: "flujo-caja", label: "Flujo de caja", grupo: "Contabilidad", destino: `${K}?tab=flujo` },
+    { slug: "eeff", label: "Estados Financieros (Situación y Resultados)", grupo: "Contabilidad", destino: `${K}?tab=eeff` },
+    { slug: "ratios", label: "Ratios financieros", grupo: "Contabilidad", destino: `${K}?tab=ratios` },
+    { slug: "estados-cuenta", label: "Estados de cuenta", grupo: "Contabilidad", destino: `${K}?tab=estados` },
+    { slug: "ingresos-cobros", label: "Registro de ingresos y cobros", grupo: "Contabilidad", destino: `${K}?tab=ingresos` },
     { slug: "activos", label: "Activos de la empresa (entrega, mantenimiento, depreciación)", grupo: "Contabilidad", destino: `${K}?tab=activos` },
     { slug: "validar-costos-produccion", label: "Validar costos de producción", grupo: "Contabilidad", destino: "/finanzas/costos-produccion" },
 
-    { slug: "cuentas-por-cobrar", label: "Cuentas por cobrar", grupo: "Cuentas por cobrar", destino: `${V}?tab=cobrar` },
-    { slug: "facturas-emitidas", label: "Facturas emitidas (Registro de Ventas)", grupo: "Cuentas por cobrar", destino: `${V}?tab=comprobantes`, requiere: "canViewFacturas" },
+    { slug: "cuentas-por-cobrar", label: "Cuentas por cobrar", grupo: "Cuentas por cobrar", destino: "/finanzas/cuentas-por-cobrar" },
+    { slug: "facturas-emitidas", label: "Facturas emitidas (Registro de Ventas)", grupo: "Cuentas por cobrar", destino: "/contabilidad/facturas-emitidas" },
 
     { slug: "planilla", label: "Planilla periodo", grupo: "Planilla y personal", destino: `${C}?tab=planilla&sub=planilla` },
     { slug: "trabajadores", label: "Trabajadores", grupo: "Planilla y personal", destino: `${C}?tab=planilla&sub=trabajadores` },
@@ -185,7 +200,7 @@ const ACCIONES_BASE: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = 
     { slug: "historial-planilla", label: "Historial de planilla (boletas)", grupo: "Planilla y personal", destino: `${C}?tab=planilla&sub=historial` },
     { slug: "adelantos", label: "Adelantos", grupo: "Planilla y personal", destino: "/dashboard/planilla/adelantos" },
 
-    { slug: "declaraciones", label: "Declaraciones juradas", grupo: "Impuestos y declaraciones", destino: `${C}?tab=declaraciones` },
+    { slug: "declaraciones", label: "Declaraciones juradas (gastos sin comprobante)", grupo: "Impuestos y declaraciones", destino: `${C}?tab=declaraciones` },
 
     { slug: "panel", label: "Panel Finanzas (CxC, CxP, IGV, cajas, costeo)", grupo: "Seguimiento", destino: "/finanzas/panel" },
 
@@ -265,7 +280,7 @@ const accionNueva = (f: FuncionNueva): AccionInicio =>
     : { slug: f.slug, label: `${f.titulo} · en preparación`, grupo: f.grupo, destino: `/funciones-nuevas/${f.slug}`, nueva: true };
 
 /** Las funciones nuevas van al final de su grupo, antes de Documentos. */
-function conNuevas(modulo: Exclude<ModuloInicio, "soporte">, base: AccionInicio[]): AccionInicio[] {
+function conNuevas(modulo: ModuloFuncionNueva, base: AccionInicio[]): AccionInicio[] {
   const nuevas = FUNCIONES_NUEVAS.filter((f) => f.modulo === modulo);
   if (!nuevas.length) return base;
   const grupos = [...new Set([...base.map((a) => a.grupo), ...nuevas.map((f) => f.grupo)])].filter((g) => g !== "Documentos");
@@ -273,10 +288,112 @@ function conNuevas(modulo: Exclude<ModuloInicio, "soporte">, base: AccionInicio[
   return [...grupos.flatMap(enGrupo), ...base.filter((a) => a.grupo === "Documentos")];
 }
 
+/**
+ * Logística y Almacén con menús separados (aprobado por Williams 2026-12-30): Almacén recibe, guarda y entrega;
+ * Logística compra y transporta. Solo cambian el grupo y el orden de los botones; ninguna pantalla cambia de ruta.
+ */
+const ORDEN_LOGISTICA = [EXP, "Requerimientos por atender", "Proveedores y compras", "Catálogo de productos", "Transporte y flota", "Personal y control", "Puente y documentos"];
+const ORDEN_ALMACEN = [EXP, "Pedidos internos", "Ingresos y stock", "Salidas y traslados", "Control de almacén", "Puente y documentos"];
+
+const GRUPO_LOGISTICA: Record<string, string> = {
+  Requerimientos: "Requerimientos por atender",
+  "Transporte y flete": "Transporte y flota",
+  "Mano de obra de planta": "Personal y control",
+  Seguimiento: "Personal y control",
+  "Puente entre módulos": "Puente y documentos",
+  Documentos: "Puente y documentos",
+};
+const GRUPO_ALMACEN: Record<string, string> = {
+  Requerimientos: "Pedidos internos",
+  "Despacho y traslados": "Salidas y traslados",
+  Seguimiento: "Control de almacén",
+  "Puente entre módulos": "Puente y documentos",
+  Documentos: "Puente y documentos",
+};
+
+/** Funciones de Logística que van en una categoría distinta a la de su grupo original. */
+const SLUG_LOGISTICA: Record<string, string> = {
+  "tiempos-proveedor": "Proveedores y compras",
+  "guias-transporte": "Transporte y flota",
+  "catalogo-productos": "Catálogo de productos",
+  "categorias-productos": "Catálogo de productos",
+  "precios-venta-sede": "Catálogo de productos",
+};
+
+/**
+ * Funciones que son netamente de Almacén: no salen en el menú de Logística. Siguen en su catálogo para respetar los
+ * niveles por submódulo ya configurados en Soporte y los enlaces antiguos (/logistica/stock…).
+ */
+export const SOLO_ALMACEN = new Set([
+  "nuevo-requerimiento",
+  "requerimientos",
+  "reqs-de-secocha",
+  "recepcion",
+  "stock",
+  "stock-minimo",
+  "inventario-fisico",
+  "ingresar-equipo",
+  "equipos-produccion",
+  "ordenes-despacho",
+  "transferencias",
+  "panel-almacen",
+]);
+
+/** Pone la categoría aprobada y ordena por categoría (conserva el orden interno de cada una). */
+function categorizar(lista: AccionInicio[], grupos: Record<string, string>, orden: string[], porSlug: Record<string, string> = {}): AccionInicio[] {
+  const pos = (g: string) => (orden.includes(g) ? orden.indexOf(g) : orden.length);
+  return lista.map((a) => ({ ...a, grupo: porSlug[a.slug] ?? grupos[a.grupo] ?? a.grupo })).sort((x, y) => pos(x.grupo) - pos(y.grupo));
+}
+
+/**
+ * Finanzas en tres menús (aprobado por Williams 2026-12-30): Tesorería mueve el dinero, Contabilidad registra e informa,
+ * Planilla paga al personal. Tesorería no ve libros, estados financieros ni ratios. Las pantallas no cambian.
+ */
+const PARA_LAS_TRES: [string, string[]] = ["Panel y documentos", ["panel", "puente", "gestion-documentaria"]];
+const MENUS_FINANZAS: Record<AreaFinanzas, [string, string[]][]> = {
+  finanzas: [
+    [EXP, ["expedientes", "pago-bancarizacion"]],
+    ["Pagos y gastos", ["solicitudes-pago", "programacion-pagos", "ordenes-oc-os", "facturas", "registrar-gasto", "declaraciones"]],
+    ["Cobranza", ["cuentas-por-cobrar", "ingresos-cobros"]],
+    ["Caja y bancos", ["estados-cuenta", "flujo-caja", "conciliacion-bancaria"]],
+    PARA_LAS_TRES,
+  ],
+  contabilidad: [
+    ["Libros y cierre", ["libro-diario", "libro-mayor", "balance", "cierre-mensual"]],
+    ["Estados financieros", ["eeff", "ratios"]],
+    ["Impuestos", ["facturas-emitidas", "calendario-tributario"]],
+    ["Activos y costos", ["activos", "validar-costos-produccion"]],
+    ["Presupuesto", ["presupuesto-area", "real-vs-presupuesto"]],
+    PARA_LAS_TRES,
+  ],
+  // Cada función de Planilla es un botón principal, sin submenú (Williams 2026-12-30)
+  planilla: [
+    ["Planilla periodo", ["planilla"]],
+    ["Trabajadores", ["trabajadores"]],
+    ["Contratistas", ["contratistas"]],
+    ["Historial de planilla (boletas)", ["historial-planilla"]],
+    ["Adelantos", ["adelantos"]],
+    PARA_LAS_TRES,
+  ],
+};
+
+function menuFinanzas(area: AreaFinanzas): AccionInicio[] {
+  const todas = conNuevas("finanzas", ACCIONES_BASE.finanzas);
+  return MENUS_FINANZAS[area].flatMap(([grupo, slugs]) => slugs.flatMap((s) => todas.filter((a) => a.slug === s).map((a) => ({ ...a, grupo }))));
+}
+
+/** Módulo que hoy tiene esta función: los enlaces antiguos de Finanzas (/finanzas/libro-diario) van a su nueva área. */
+export function moduloDeAccion(modulo: ModuloInicio, slug: string): ModuloInicio {
+  if (modulo !== "finanzas" || buscarAccion("finanzas", slug)) return modulo;
+  return (["contabilidad", "planilla"] as const).find((m) => buscarAccion(m, slug)) ?? modulo;
+}
+
 export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = {
-  logistica: conNuevas("logistica", ACCIONES_BASE.logistica),
-  almacen: ACCIONES_BASE.almacen,
-  finanzas: conNuevas("finanzas", ACCIONES_BASE.finanzas),
+  logistica: categorizar(conNuevas("logistica", ACCIONES_BASE.logistica), GRUPO_LOGISTICA, ORDEN_LOGISTICA, SLUG_LOGISTICA),
+  almacen: categorizar(ACCIONES_BASE.almacen, GRUPO_ALMACEN, ORDEN_ALMACEN),
+  finanzas: menuFinanzas("finanzas"),
+  contabilidad: menuFinanzas("contabilidad"),
+  planilla: menuFinanzas("planilla"),
   ventas: conNuevas("ventas", ACCIONES_BASE.ventas),
   produccion: conNuevas("produccion", ACCIONES_BASE.produccion),
 };
@@ -316,7 +433,9 @@ export const esRutaProduccion = (path: string): boolean =>
 const CLAVES_ACCESO: Record<ModuloInicio, string[]> = {
   logistica: ["logistica"],
   almacen: ["almacen"],
-  finanzas: ["finanzas", "planilla"],
+  finanzas: ["finanzas"],
+  contabilidad: ["contabilidad"],
+  planilla: ["planilla"],
   produccion: ["produccion"],
   ventas: ["ventas"],
   soporte: [],
@@ -367,6 +486,12 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
   const permisos = permisosPlanta(sesion);
   return accionesDe(modulo).filter((a) => {
     if (a.externo) return true;
+    // Menús separados (Williams 2026-12-30): lo que es netamente de Almacén no sale en Logística
+    if (modulo === "logistica" && SOLO_ALMACEN.has(a.slug)) return false;
+    // Crear OP suspendido para todos (Williams 2026-12-30)
+    if (OP_SUSPENDIDA && a.slug === "crear-op") return false;
+    // Expediente 26W oculto hasta nuevo aviso (Williams 2026-12-30): solo SOPORTE lo ve
+    if ((a.grupo === EXP || esRutaExpediente(a.destino)) && !veExpedientes(sesion)) return false;
     // Submódulo sin acceso (Soporte › Accesos): no aparece en el INICIO
     if (nivelDeAccion(sesion, modulo, a.slug) === "ninguno") return false;
     // Lista de precios propia de Secocha: el acceso aparece solo dentro de Secocha
@@ -390,7 +515,7 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
     // CRM oculto hasta terminarlo (Williams 2026-12-09): solo SOPORTE lo ve en el INICIO
     if (CRM_SOLO_SOPORTE && esRutaErpComercial(a.destino) && !isAdmin(sesion)) return false;
     if (a.requiere && !permisos[a.requiere]) return false;
-    return puedeVer(sesion, (a.permiso ?? a.destino).split("?")[0]);
+    return puedeAbrir(sesion, a.permiso ?? a.destino);
   });
 }
 

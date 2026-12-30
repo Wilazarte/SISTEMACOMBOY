@@ -47,7 +47,7 @@ export function perfilPlanta(sesion: Sesion | null): PerfilPlanta | null {
   if (rol === "almacen") return "almacen";
   if (rol === "produccion") return "produccion";
   if (rol === "ventas") return "ventas";
-  if (rol === "tesoreria" || rol === "planilla" || rol === "finanzas") return "finanzas";
+  if (rol === "tesoreria" || rol === "contabilidad" || rol === "planilla" || rol === "finanzas") return "finanzas";
   return null;
 }
 
@@ -57,13 +57,76 @@ export function perfilPlanta(sesion: Sesion | null): PerfilPlanta | null {
  */
 export function homeAsignado(sesion: Sesion | null): string | null {
   const p = perfilPlanta(sesion);
+  if (p === "finanzas") return HOME_AREA[areaPrincipal(sesion) ?? "finanzas"];
   return p && p !== "soporte" ? HOME_PERFIL[p] : null;
 }
+
+// ---------------------------------------------------------------------
+// Finanzas separada en tres áreas (Williams 2026-12-30): Tesorería mueve el dinero, Contabilidad registra e informa,
+// Planilla paga al personal. Cada una tiene su INICIO y su menú; quien hace más de una lleva las otras como adicionales.
+// ---------------------------------------------------------------------
+
+/** "finanzas" es Tesorería (se conserva la clave para no tocar las cuentas ni los enlaces que ya existen). */
+export type AreaFinanzas = "finanzas" | "contabilidad" | "planilla";
+
+export const HOME_AREA: Record<AreaFinanzas, string> = { finanzas: "/finanzas", contabilidad: "/contabilidad", planilla: "/planilla" };
+export const NOMBRE_AREA: Record<AreaFinanzas, string> = { finanzas: "TESORERIA", contabilidad: "CONTABILIDAD", planilla: "PLANILLA" };
+
+function areaDeRol(rol: string, moduloAsignado?: string): AreaFinanzas | null {
+  if (rol === "planilla") return "planilla";
+  if (rol === "contabilidad") return "contabilidad";
+  // En la base, Contabilidad como módulo principal usa el rol "tesoreria" (mismas políticas) con modulo_asignado CONTABILIDAD
+  if (rol === "tesoreria" || rol === "finanzas") return (moduloAsignado ?? "").toUpperCase() === "CONTABILIDAD" ? "contabilidad" : "finanzas";
+  return null;
+}
+
+/** Área del módulo principal del usuario (null si no es de Finanzas). */
+export const areaPrincipal = (sesion: Sesion | null): AreaFinanzas | null => (sesion ? areaDeRol(sesion.rol as string, sesion.moduloAsignado) : null);
+
+/** Áreas de Finanzas del usuario: principal y adicionales. SOPORTE y el administrador de sede tienen las tres. */
+export function areasFinanzas(sesion: Sesion | null): AreaFinanzas[] {
+  if (!sesion) return [];
+  if (perfilPlanta(sesion) === "soporte") return ["finanzas", "contabilidad", "planilla"];
+  const lista = [areaPrincipal(sesion), ...(sesion.rolesExtra ?? []).map((r) => areaDeRol(r as string))];
+  return [...new Set(lista.filter((a): a is AreaFinanzas => !!a))];
+}
+
+export const tieneArea = (sesion: Sesion | null, area: AreaFinanzas): boolean => areasFinanzas(sesion).includes(area);
+
+/** Pantallas que son solo de Contabilidad aunque su ruta empiece con /finanzas. */
+export const RUTAS_CONTABILIDAD = ["/finanzas/costos-produccion", "/finanzas/real-vs-presupuesto", "/finanzas/r/cierre-mensual", "/finanzas/r/calendario-tributario", "/finanzas/r/presupuesto-area"];
+
+/** Pestañas de /dashboard/contable que sí usa Tesorería (caja y bancos). Libros, estados financieros y ratios, no. */
+export const PESTANAS_CAJA = ["flujo", "estados", "ingresos"];
+
+/**
+ * ¿Le corresponde esta pantalla según su área de Finanzas? Quien no tiene ninguna área de Finanzas no se limita aquí
+ * (sigue con las reglas de su módulo). Acepta la ruta con ?tab=.
+ */
+export function rutaDeSuArea(sesion: Sesion | null, href: string): boolean {
+  const areas = areasFinanzas(sesion);
+  if (areas.length === 0) return true;
+  const [ruta = "", query = ""] = href.split("#")[0].split("?");
+  const en = (base: string) => ruta === base || ruta.startsWith(`${base}/`);
+  if (en("/dashboard/planilla")) return areas.includes("planilla");
+  if (RUTAS_CONTABILIDAD.some(en)) return areas.includes("contabilidad");
+  const tab = new URLSearchParams(query).get("tab");
+  if (ruta === "/dashboard/contable" && query && !areas.includes("contabilidad")) return !!tab && PESTANAS_CAJA.includes(tab);
+  if (ruta === "/dashboard/compras" && tab === "planilla") return areas.includes("planilla");
+  return true;
+}
+
+/**
+ * Williams 2026-12-30: crear órdenes de producción queda SUSPENDIDO para todos (también SOPORTE) hasta reordenar el flujo
+ * de trabajo de la empresa. Las OP ya creadas se siguen viendo y trabajando. Para reactivar: false.
+ */
+export const OP_SUSPENDIDA = true;
+export const AVISO_OP_SUSPENDIDA = "La creación de órdenes de producción está suspendida hasta reordenar el flujo de trabajo.";
 
 /** Emitir Orden de Producción: solo LOGISTICA y SOPORTE (Williams, 2026-10-30). Producción ejecuta, no emite. */
 export const puedeEmitirOP = (sesion: Sesion | null): boolean => {
   const p = perfilPlanta(sesion);
-  return !!sesion && !sesion.soloLectura && (p === "soporte" || p === "logistica");
+  return !OP_SUSPENDIDA && !!sesion && !sesion.soloLectura && (p === "soporte" || p === "logistica");
 };
 
 /** Iniciales del avatar: perfiles.avatar_iniciales, o la primera letra de las dos primeras palabras del nombre. */
@@ -113,19 +176,27 @@ export const RUTA_MUNDO_VENTAS = "/mundo-ventas";
 /** Cómo se muestra cada perfil en el encabezado: avatar = 2 primeras letras de `label`. */
 export const ETIQUETA_PERFIL: Record<PerfilPlanta, { label: string; titulo: string; badge?: string }> = {
   soporte: { label: "SOPORTE", titulo: "SOPORTE (Dueño) · acceso a todos los módulos", badge: "Soporte Dueño" },
-  logistica: { label: "LOGISTICA", titulo: "Logística y Almacén · compras, transporte, stock y OP" },
+  logistica: { label: "LOGISTICA", titulo: "Logística · compras, proveedores y transporte" },
   ventas: { label: "COMERCIAL", titulo: "Comercial · ventas, precios, clientes y cobranza" },
   almacen: { label: "ALMACEN", titulo: "Almacén · dentro del módulo Logística" },
-  finanzas: { label: "FINANZAS", titulo: "Finanzas · acceso solo a su módulo" },
+  finanzas: { label: "TESORERIA", titulo: "Finanzas · acceso solo a su módulo" },
   produccion: { label: "PRODUCCION", titulo: "Producción · acceso solo a su módulo" },
   gerencia: { label: "GERENCIA", titulo: "Gerencia · visor general (solo lectura)", badge: "Visor General" },
 };
 
+/** Etiqueta del usuario en el encabezado: en Finanzas dice su área (Tesorería, Contabilidad o Planilla). */
+export function etiquetaDe(sesion: Sesion | null): { label: string; titulo: string; badge?: string } | undefined {
+  const p = perfilPlanta(sesion);
+  if (!p) return undefined;
+  const area = p === "finanzas" ? areaPrincipal(sesion) : null;
+  return area ? { ...ETIQUETA_PERFIL[p], label: NOMBRE_AREA[area] } : ETIQUETA_PERFIL[p];
+}
+
 /** Home de cada perfil de la planta (solo SOPORTE entra a todas). */
 export const HOME_PERFIL: Record<Exclude<PerfilPlanta, "soporte">, string> = {
   logistica: "/logistica",
-  // Almacén es parte de Logística (Williams 2026-12-07): entra al INICIO de Logística y Almacén; /almacen sigue abierto
-  almacen: "/logistica",
+  // Almacén tiene su propio INICIO, separado de Logística (Williams 2026-12-30)
+  almacen: "/almacen",
   finanzas: "/finanzas",
   produccion: "/produccion",
   ventas: "/ventas",
@@ -134,7 +205,7 @@ export const HOME_PERFIL: Record<Exclude<PerfilPlanta, "soporte">, string> = {
 
 /** Home de la planta a la que pertenece una ruta (/logistica/agencias → /logistica). */
 /** Todas las homes de la planta. /almacen sigue siendo una home (INICIO Almacén) aunque Almacén entre por Logística. */
-const HOMES_PLANTA = [...new Set([...Object.values(HOME_PERFIL), "/almacen"])];
+const HOMES_PLANTA = [...new Set([...Object.values(HOME_PERFIL), ...Object.values(HOME_AREA)])];
 
 export const homePlantaDe = (ruta: string): string | undefined => HOMES_PLANTA.find((h) => ruta === h || ruta.startsWith(`${h}/`));
 

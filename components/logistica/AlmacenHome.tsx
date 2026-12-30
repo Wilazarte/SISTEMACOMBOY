@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Boxes, Camera, CheckSquare, Container, Factory, FileText, Package, PackageMinus, Plus, Warehouse } from "lucide-react";
 import { useSesion } from "@/lib/auth";
+import { veExpedientes } from "@/lib/modulosERP";
 import type { EquipoTerminado } from "@/lib/equipos";
 import { useNotificaciones } from "@/lib/notificaciones";
 import type { OrdenProduccion } from "@/lib/produccion";
@@ -214,7 +215,7 @@ export function AlmacenHome() {
 
       <BarraAcciones
         acciones={[
-          { label: "Expedientes 26W", href: "/erp/lotes", tono: "lleno" },
+          ...(veExpedientes(sesion) ? [{ label: "Expedientes 26W", href: "/erp/lotes", tono: "lleno" as const }] : []),
           { label: "Recepción MP", href: "/dashboard/almacen?tab=ingresos", icono: <Plus size={17} />, tono: "lleno" },
           { label: "Entrega Fabricación", href: "/dashboard/almacen?tab=stock", icono: <ArrowRight size={17} /> },
           { label: "Entrega Ensamblaje", href: "/dashboard/almacen?tab=stock", icono: <PackageMinus size={17} /> },

@@ -52,7 +52,7 @@ const datosVacios = (): DatosComprobante => ({
   despacho: despachoVacio(),
 });
 
-export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: string; onListo: () => void; /** Sube con "Emitir Nuevo" de la isla: abre el formulario. */ nuevoPedido?: number }) {
+export function Comprobantes({ preNp, onListo, nuevoPedido = 0, soloConsulta = false }: { /** Registro de Ventas de Contabilidad: ver e imprimir, sin emitir ni anular. */ soloConsulta?: boolean; preNp?: string; onListo: () => void; /** Sube con "Emitir Nuevo" de la isla: abre el formulario. */ nuevoPedido?: number }) {
   const [rol] = useRol();
   const comprobantes = useStore<ComprobanteVenta[]>(KEYS.COMPROBANTES, []);
   const notas = useStore<NotaPedido[]>(KEYS.NOTAS_PEDIDO, []);
@@ -71,7 +71,7 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
   const sunat = useSunat();
   const [nota, setNota] = useState<ComprobanteVenta | null>(null);
   const [baja, setBaja] = useState<ComprobanteVenta | null>(null);
-  const habilitado = puede(rol, "venta.gestionar");
+  const habilitado = !soloConsulta && puede(rol, "venta.gestionar");
   const vendedor = getSesion()?.usuario ?? "";
   const aprobadas = notas.filter((n) => n.estado === "APROBADA" && !(enSucursal() && n.comprobanteId));
   // Secocha (Williams 2026-12-08): un comprobante puede juntar varias NP aprobadas y cotizaciones vigentes
@@ -235,7 +235,7 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
     <Card>
       <CardHeader
         title="Comprobantes de venta"
-        subtitle="Al emitir: asiento contable + Orden de Despacho en Almacén + cobro (contado) o Cuentas por Cobrar (crédito)."
+        subtitle={soloConsulta ? "Registro de Ventas, solo consulta: los comprobantes los emite Comercial." : "Al emitir: asiento contable + Orden de Despacho en Almacén + cobro (contado) o Cuentas por Cobrar (crédito)."}
         action={
           habilitado && (
             <Button variant="warning" onClick={() => { setBorradorId(undefined); setForm(datosVacios()); }}>
@@ -292,7 +292,7 @@ export function Comprobantes({ preNp, onListo, nuevoPedido = 0 }: { preNp?: stri
                     </Button>
                   </>
                 )}
-                {esSoporte(getSesion()) && (
+                {!soloConsulta && esSoporte(getSesion()) && (
                   <Button size="sm" variant="ghost" title="Eliminar (SOPORTE, con PIN): revierte stock, cobros y asientos" onClick={() => { setPinEliminar(""); setEliminar(c); }}>
                     <Trash2 size={14} className="text-red-600" />
                   </Button>

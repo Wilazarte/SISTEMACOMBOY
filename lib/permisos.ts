@@ -3,11 +3,11 @@
 // (lib/auth.ts) y el servidor (middleware.ts) con las mismas reglas.
 // =====================================================================
 
-import { HOME_PERFIL, RUTA_NO_AUTORIZADO, esSoporteReal, homePlantaDe, isAdmin, perfilPlanta, permisosPlanta } from "./permisosPlanta";
+import { RUTA_NO_AUTORIZADO, homeAsignado, rutaDeSuArea, esSoporteReal, homePlantaDe, isAdmin, perfilPlanta, permisosPlanta } from "./permisosPlanta";
 import { CRM_SOLO_SOPORTE, esRutaErpComercial, rutaEnSuModulo } from "./modulosERP";
 
 /** Roles con permisos definidos en el ERP. Cualquier otro rol de la tabla perfiles se trata como solo lectura. */
-export type RolAuth = "creador" | "tesoreria" | "almacen" | "planilla" | "gerencia" | "sucursal" | "ventas";
+export type RolAuth = "creador" | "tesoreria" | "almacen" | "planilla" | "gerencia" | "sucursal" | "ventas" | "contabilidad";
 
 /** Dominio de los correos de Supabase Auth: en el login basta con escribir "tesoreria". */
 export const DOMINIO = "comboyvid.local";
@@ -43,11 +43,15 @@ export interface Sesion {
 
 /** INICIO de cada módulo del usuario (principal + adicionales): /logistica, /ventas, /finanzas… */
 export function homesDe(sesion: Sesion | null): string[] {
-  return rolesDe(sesion)
-    .map((rol) => perfilPlanta(sesion ? ({ ...sesion, rol: rol as RolAuth, rolesExtra: [] } as Sesion) : null))
-    .filter((p): p is Exclude<NonNullable<ReturnType<typeof perfilPlanta>>, "soporte"> => !!p && p !== "soporte")
-    .map((p) => HOME_PERFIL[p]);
+  return [...new Set(porModulo(sesion).map(homeAsignado).filter((h): h is string => !!h))];
 }
+
+/**
+ * La sesión vista como cada uno de sus módulos por separado (principal y adicionales). En los adicionales no aplica
+ * modulo_asignado, que es solo del principal.
+ */
+export const porModulo = (sesion: Sesion | null): Sesion[] =>
+  sesion ? [{ ...sesion, rolesExtra: [] }, ...(sesion.rolesExtra ?? []).map((rol) => ({ ...sesion, rol, rolesExtra: [], moduloAsignado: undefined }))] : [];
 
 /** Rol principal + roles de los módulos adicionales. */
 export const rolesDe = (sesion: Sesion | null): string[] => (sesion ? [sesion.rol as string, ...((sesion.rolesExtra ?? []) as string[])] : []);
@@ -99,11 +103,17 @@ export function puedeVer(sesion: Sesion | null, ruta: string): boolean {
   if (sesion.rol === "gerencia") return ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`);
   // Arquitectura de 4 módulos (Williams 2026-12-07): las pantallas del módulo asignado al usuario (Comercial, Logística
   // con Almacén, Producción o Finanzas) se abren aunque su perfil antiguo no las tenga en perfiles.modulos
-  // Planilla es parte de Finanzas pero no ve pagos a proveedores ni costos (solo su INICIO /finanzas y Planilla)
-  // (si además tiene Finanzas completo como módulo adicional, sí los ve)
-  if (sesion.rol === "planilla" && !rolesDe(sesion).some((r) => r === "tesoreria" || r === "finanzas") && ruta.startsWith("/finanzas/") && /^\/finanzas\/(pagos-oc|programacion-pagos|costos-produccion|r\/|real-vs-presupuesto)/.test(ruta)) return false;
+  // Tesorería, Contabilidad y Planilla separadas (Williams 2026-12-30): cada área abre solo sus pantallas, aunque su perfil
+  // antiguo tenga las rutas de las otras en perfiles.modulos
+  if (!rutaDeSuArea(sesion, ruta)) return false;
   // Secocha (Williams 2026-12-08): sin CRM ni WhatsApp; su Comercial es solo ventas, clientes, cotizaciones, NP, comprobantes y guías
   if (sesion.rol === "sucursal" && esRutaErpComercial(ruta)) return false;
+  // Logística y Almacén separados (Williams 2026-12-30): cada INICIO es solo de quien tiene ese módulo (principal o
+  // adicional). Las pantallas de trabajo compartidas siguen con la regla de abajo.
+  if (ruta === "/logistica" || ruta === "/almacen") {
+    const homes = homesDe(sesion);
+    if (homes.length > 0 && !homes.includes(ruta)) return false;
+  }
   if (rutaEnSuModulo(sesion, ruta)) return true;
   // Dashboard Gerencia: además de GERENCIA (arriba), solo SOPORTE
   if (ruta === RUTA_GERENCIA || ruta.startsWith(`${RUTA_GERENCIA}/`)) return isAdmin(sesion);
@@ -159,6 +169,8 @@ export const RUTA_VENTAS = "/ventas";
 const HOMES_PLANTA: Record<string, string[]> = {
   "/almacen": ["/dashboard/almacen"],
   "/finanzas": ["/dashboard/compras", "/dashboard/planilla", "/dashboard/contable"],
+  "/contabilidad": ["/dashboard/contable"],
+  "/planilla": ["/dashboard/planilla"],
   "/produccion": ["/dashboard/produccion"],
   "/ventas": ["/dashboard/ventas"],
 };
@@ -167,6 +179,15 @@ export const RUTA_SUCURSAL = "/secocha";
 export const RUTA_LOGIN_SUCURSAL = "/secocha/login";
 /** Dirección anterior: redirige a /secocha (next.config.mjs). */
 export const RUTA_SUCURSAL_ANTIGUA = "/sucursal";
+
+/** ¿Puede abrir este enlace? Como puedeVer, pero mira también la pestaña (?tab=): libros solo Contabilidad, etc. */
+export const puedeAbrir = (sesion: Sesion | null, href: string): boolean => {
+  const ruta = href.split(/[?#]/)[0];
+  if (!rutaDeSuArea(sesion, href)) return false;
+  // La Planilla vive en una pestaña de /dashboard/compras: quien solo tiene Planilla abre esa y ninguna otra
+  if (ruta === "/dashboard/compras" && /[?&]tab=planilla(&|$)/.test(href)) return puedeVer(sesion, "/dashboard/planilla");
+  return puedeVer(sesion, ruta);
+};
 
 /** Tesorería / Compras: también entra quien solo tiene Planilla (ve solo esa pestaña). */
 export const veTesoreria = (sesion: Sesion | null): boolean => puedeVer(sesion, "/dashboard/compras") || puedeVer(sesion, "/dashboard/planilla");
@@ -190,7 +211,7 @@ export const soloSecocha = (sesion: Sesion | null): boolean => {
 const ROLES_DE_MODULO: Record<string, string[]> = {
   logistica: ["logistica", "almacen"],
   almacen: ["almacen"],
-  finanzas: ["tesoreria", "planilla", "finanzas"],
+  finanzas: ["tesoreria", "contabilidad", "planilla", "finanzas"],
   produccion: ["produccion"],
   ventas: ["ventas"],
 };

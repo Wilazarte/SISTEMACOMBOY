@@ -31,13 +31,17 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 // Arquitectura de 4 módulos (Williams 2026-12-07): Comercial (valor "ventas"), Logística con Almacén, Producción y
 // Finanzas. Las rutas de cada módulo también las suma lib/modulosERP.ts en el navegador; aquí quedan guardadas en
 // perfiles.modulos para que el perfil sea completo por sí solo.
-const MODULOS: Record<string, { rol: string; modulos: string[]; moduloAsignado: string }> = {
+// rolExtra: rol que se guarda en perfiles.roles_extra cuando el módulo es ADICIONAL (si falta, el mismo rol).
+const MODULOS: Record<string, { rol: string; modulos: string[]; moduloAsignado: string; rolExtra?: string }> = {
   ventas: { rol: "ventas", modulos: ["/ventas", "/dashboard/ventas"], moduloAsignado: "VENTAS" },
   logistica: { rol: "logistica", modulos: ["/logistica", "/almacen", "/dashboard/compras", "/dashboard/almacen"], moduloAsignado: "LOGISTICA" },
   produccion: { rol: "produccion", modulos: ["/produccion", "/dashboard/produccion"], moduloAsignado: "PRODUCCION" },
-  finanzas: { rol: "tesoreria", modulos: ["/finanzas", "/dashboard/compras", "/dashboard/planilla", "/dashboard/contable"], moduloAsignado: "FINANZAS" },
+  // Finanzas en tres áreas (Williams 2026-12-30). "finanzas" es Tesorería. Contabilidad usa el rol "tesoreria" en la base
+  // (mismas políticas) y se distingue por modulo_asignado; como adicional se guarda "contabilidad" (SQL 20270309).
+  finanzas: { rol: "tesoreria", modulos: ["/finanzas", "/dashboard/compras", "/dashboard/contable"], moduloAsignado: "FINANZAS" },
+  contabilidad: { rol: "tesoreria", modulos: ["/contabilidad", "/dashboard/contable"], moduloAsignado: "CONTABILIDAD", rolExtra: "contabilidad" },
   almacen: { rol: "almacen", modulos: ["/logistica", "/almacen", "/dashboard/almacen"], moduloAsignado: "LOGISTICA" },
-  planilla: { rol: "planilla", modulos: ["/finanzas", "/dashboard/planilla"], moduloAsignado: "FINANZAS" },
+  planilla: { rol: "planilla", modulos: ["/planilla", "/dashboard/planilla"], moduloAsignado: "FINANZAS" },
   // Secocha (2026-12-08): administrador de la sede, el ERP completo en modo Secocha (como sucsecocha). Con solo
   // "/secocha" la cuenta no tenía pantallas (la antigua /secocha ya no existe). SQL 20270129 corrige las ya creadas.
   secocha: { rol: "sucursal", modulos: ["*"], moduloAsignado: "SECOCHA" },
@@ -102,7 +106,7 @@ Deno.serve(async (req) => {
   };
   // Módulos adicionales (Williams 2026-12-07: un usuario puede entrar a más de un módulo). El principal (modulo) da su
   // INICIO; los adicionales suman sus rutas y su rol en perfiles.roles_extra (SQL 20270120_multi_modulo.sql).
-  const EXTRA_PERMITIDOS = ["ventas", "logistica", "produccion", "finanzas", "almacen", "planilla"];
+  const EXTRA_PERMITIDOS = ["ventas", "logistica", "produccion", "finanzas", "contabilidad", "almacen", "planilla"];
   const modulosExtra = [...new Set((Array.isArray(body.modulos_extra) ? body.modulos_extra : []).map((v) => String(v).trim()))]
     .filter((k) => EXTRA_PERMITIDOS.includes(k) && k !== datos.modulo);
   // Permisos por submódulo (Williams 2026-12-07): solo módulos que tiene el usuario, solo niveles válidos.
@@ -132,7 +136,7 @@ Deno.serve(async (req) => {
   if (mod && modulosExtra.length && !EXTRA_PERMITIDOS.includes(datos.modulo))
     errores.push("Secocha, Abancay y Gerencia no llevan módulos adicionales.");
   // Rutas y roles de todos los módulos del usuario (principal + adicionales)
-  const rolesExtra = mod ? [...new Set(modulosExtra.map((k) => MODULOS[k].rol))].filter((r) => r !== mod.rol) : [];
+  const rolesExtra = mod ? [...new Set(modulosExtra.map((k) => MODULOS[k].rolExtra ?? MODULOS[k].rol))] : [];
   const rutasTodas = mod ? [...new Set([...mod.modulos, ...modulosExtra.flatMap((k) => MODULOS[k].modulos)])] : [];
   // Solo se envían las columnas nuevas si hay módulos adicionales (así funciona aunque falte el SQL 20270120)
   const extraPerfil = (antes: unknown[] = []) => (modulosExtra.length || antes.length ? { roles_extra: rolesExtra } : {});

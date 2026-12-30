@@ -5,16 +5,20 @@ import { BarChart3, CheckCircle2, ChevronRight, Eye, ListTodo } from "lucide-rea
 import type { EquipoTerminado } from "@/lib/equipos";
 import { mantenimientosPendientes, normalizarActivo, type Activo } from "@/lib/activos";
 import { useExpedientes } from "@/lib/expedientes";
+import { useSesion } from "@/lib/auth";
+import { veExpedientes } from "@/lib/modulosERP";
 import type { ModuloInicio } from "@/lib/inicioModulos";
 import { useLogistica } from "@/lib/logistica";
 import { irA } from "@/lib/navegacion";
 import type { OrdenProduccion } from "@/lib/produccion";
 import { estiloSeccion } from "@/lib/seccionColor";
 import { iconoInicio } from "@/lib/iconosFunciones";
-import { KEYS, TIPOS_GASTO, getPendientes, hoy, r2, useStore } from "@/lib/storage";
+import { KEYS, TIPOS_GASTO, getPendientes, hoy, r2, useStore, useTrabajadores } from "@/lib/storage";
 import type { ComprobanteVenta, Factura, Guia, NotaPedido, OrdenCompra, OrdenDespacho, StockItem } from "@/lib/types";
 import { estadoOD, npPorCobrar, saldoNP, vencimientoNP } from "@/lib/ventas";
 import { montoCorto } from "@/components/logistica/planta";
+import { useAdelantosPendientes } from "@/components/planilla/useAdelantosPendientes";
+import { useHistorialPlanilla } from "@/components/planilla/useHistorialPlanilla";
 
 // Parte principal del INICIO (Williams 2026-11-16): con los accesos rápidos en la barra azul de la derecha, el INICIO
 // muestra gráficos de barras y el resumen de tareas pendientes de su módulo. Todo sale de las tablas del ERP (sin
@@ -155,20 +159,61 @@ function useResumenFinanzas(activo: boolean): Resumen {
           etiquetas,
           series: [{ nombre: "Ventas", valores: porMes(emitidos, (c) => c.fecha, (c) => c.total, claves), color: AZUL }],
           moneda: true,
-          href: "/dashboard/ventas?tab=comprobantes",
+          href: "/contabilidad/facturas-emitidas",
         },
       ],
       pendientes: [
         { texto: "REQ de Almacén por revisar", cantidad: reqs.length, href: "/dashboard/compras?tab=nuevos" },
         { texto: "Facturas por pagar", cantidad: porPagar.length, detalle: montoCorto(r2(porPagar.reduce((a, f) => a + (f.netoPagar ?? f.total), 0))), href: "/dashboard/compras?tab=facturas" },
         { texto: "Facturas por pagar vencidas", cantidad: vencidasPagar.length, href: "/dashboard/compras?tab=facturas", urgente: true },
-        { texto: "Notas de pedido por cobrar", cantidad: porCobrar.length, detalle: montoCorto(r2(porCobrar.reduce((a, n) => a + saldoNP(n), 0))), href: "/dashboard/ventas?tab=cobrar" },
-        { texto: "Cobranzas vencidas", cantidad: vencidasCobrar.length, href: "/dashboard/ventas?tab=cobrar", urgente: true },
+        { texto: "Notas de pedido por cobrar", cantidad: porCobrar.length, detalle: montoCorto(r2(porCobrar.reduce((a, n) => a + saldoNP(n), 0))), href: "/finanzas/cuentas-por-cobrar" },
+        { texto: "Cobranzas vencidas", cantidad: vencidasCobrar.length, href: "/finanzas/cuentas-por-cobrar", urgente: true },
         { texto: "Activos con mantenimiento vencido", cantidad: mant.filter((m) => m.estado === "VENCIDO").length, href: "/dashboard/contable?tab=activos", urgente: true },
         { texto: "Activos con mantenimiento próximo", cantidad: mant.filter((m) => m.estado === "PROXIMO").length, href: "/dashboard/contable?tab=activos" },
       ],
     };
   }, [facturas, notas, comprobantes, activos]);
+}
+
+/** ¿Este gráfico o tarea es de Contabilidad? (libros, impuestos, ventas emitidas y activos) */
+const esDeContabilidad = (x: { href: string }) => x.href.startsWith("/contabilidad/") || x.href.startsWith("/dashboard/contable");
+
+/** El resumen de Finanzas repartido entre Tesorería y Contabilidad (Williams 2026-12-30). Gerencia ve los dos juntos. */
+function useResumenTesoreria(activo: boolean): Resumen {
+  const r = useResumenFinanzas(activo);
+  return { graficos: r.graficos.filter((g) => !esDeContabilidad(g)), pendientes: r.pendientes.filter((p) => !esDeContabilidad(p)) };
+}
+function useResumenContabilidad(activo: boolean): Resumen {
+  const r = useResumenFinanzas(activo);
+  return { graficos: r.graficos.filter(esDeContabilidad), pendientes: r.pendientes.filter(esDeContabilidad) };
+}
+
+function useResumenPlanilla(): Resumen {
+  const maestro = useTrabajadores();
+  const { lista } = useHistorialPlanilla();
+  const { grupos } = useAdelantosPendientes();
+  const { claves, etiquetas } = ultimosMeses();
+  const personal = maestro.filter((t) => t.activo && !t.esContratista);
+  return {
+    graficos: [
+      {
+        titulo: "Planilla pagada",
+        detalle: "Total pagado por mes de cierre, últimos 6 meses",
+        etiquetas,
+        series: [{ nombre: "Planilla", valores: porMes(lista, (h) => h.fecha_cierre, (h) => h.total_pagar, claves), color: AZUL }],
+        moneda: true,
+        href: "/dashboard/compras?tab=planilla&sub=historial",
+      },
+      {
+        titulo: "Trabajadores por forma de pago",
+        detalle: "Personal activo, sin contratistas",
+        ...ranking(agrupar(personal, (t) => t.tipoSueldo ?? "Sin definir", () => 1), 6, "Trabajadores", CIAN),
+        horizontal: true,
+        href: "/dashboard/compras?tab=planilla&sub=trabajadores",
+      },
+    ],
+    pendientes: [{ texto: "Trabajadores con adelantos por descontar", cantidad: grupos.size, href: "/dashboard/planilla/adelantos" }],
+  };
 }
 
 function useResumenLogistica(activo: boolean): Resumen {
@@ -271,6 +316,8 @@ function useResumenProduccion(activo: boolean): Resumen {
   const ops = useStore<OrdenProduccion[]>(KEYS.PRODUCCION, [], activo);
   const equipos = useStore<EquipoTerminado[]>(KEYS.EQUIPOS, [], activo);
   const exp = useExpedientes(activo);
+  const { sesion } = useSesion();
+  const ve26W = veExpedientes(sesion);
   return useMemo(() => {
     const { claves, etiquetas } = ultimosMeses();
     const hoyStr = hoy();
@@ -317,11 +364,11 @@ function useResumenProduccion(activo: boolean): Resumen {
       pendientes: [
         { texto: "OT en fabricación", cantidad: enFab.length, href: "/dashboard/produccion" },
         { texto: "OT más lentas que el promedio", cantidad: atrasadas.length, href: "/dashboard/produccion", urgente: true },
-        { texto: "Equipos terminados por entregar", cantidad: equipos.filter((e) => e.estado === "DISPONIBLE").length, href: "/erp/lotes" },
-        { texto: "Expedientes 26W abiertos", cantidad: exp.expedientes.filter((x) => x.estado === "ABIERTO").length, href: "/erp/lotes" },
+        { texto: "Equipos terminados por entregar", cantidad: equipos.filter((e) => e.estado === "DISPONIBLE").length, href: ve26W ? "/erp/lotes" : "/dashboard/produccion" },
+        ...(ve26W ? [{ texto: "Expedientes 26W abiertos", cantidad: exp.expedientes.filter((x) => x.estado === "ABIERTO").length, href: "/erp/lotes" }] : []),
       ],
     };
-  }, [ops, equipos, exp]);
+  }, [ops, equipos, exp, ve26W]);
 }
 
 function useResumenVentas(activo: boolean): Resumen {
@@ -412,7 +459,9 @@ function useResumenSoporte(activo: boolean): Resumen {
 }
 
 const HOOK_RESUMEN: Record<ModuloInicio, (activo: boolean) => Resumen> = {
-  finanzas: useResumenFinanzas,
+  finanzas: useResumenTesoreria,
+  contabilidad: useResumenContabilidad,
+  planilla: useResumenPlanilla,
   logistica: useResumenLogistica,
   almacen: useResumenAlmacen,
   produccion: useResumenProduccion,
@@ -430,7 +479,9 @@ export function PanelResumen({ modulo, soloLectura = false }: { modulo: ModuloIn
   const ir = (href: string) => {
     if (!soloLectura) irA(href);
   };
-  const { graficos, pendientes } = HOOK_RESUMEN[modulo](true);
+  // Gerencia (solo lectura) ve Tesorería y Contabilidad juntas, como hasta hoy
+  const useResumen = soloLectura && modulo === "finanzas" ? useResumenFinanzas : HOOK_RESUMEN[modulo];
+  const { graficos, pendientes } = useResumen(true);
   const abiertas = pendientes.filter((p) => p.cantidad > 0);
   return (
     <div className="space-y-4">

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ID_BARRA_PESTANAS } from "@/components/ui";
 import type { Sesion } from "@/lib/auth";
 import { VERSION_LOGISTICA } from "@/lib/logistica";
-import { ETIQUETA_PERFIL, esSoporteReal, inicialesDe, perfilPlanta } from "@/lib/permisosPlanta";
+import { esSoporteReal, etiquetaDe, inicialesDe, perfilPlanta } from "@/lib/permisosPlanta";
 import { ChatGlobal, ANCHO_CHAT } from "@/components/chat/ChatGlobal";
 import { ErpHeader, NOMBRE_EMPRESA } from "./ErpHeader";
 import { TemaProvider } from "@/components/temas/TemaProvider";
@@ -72,7 +72,7 @@ export function ErpLayout({
   }, []);
   const conChat = chatAbierto ? ANCHO_CHAT : "";
   const perfil = perfilPlanta(sesion);
-  const etiqueta = perfil ? ETIQUETA_PERFIL[perfil] : undefined;
+  const etiqueta = etiquetaDe(sesion);
   // Usuario asignado: "JO - Jose Ortiz Arapa • ALMACEN" (perfiles.avatar_iniciales, nombre_completo, modulo_asignado)
   const nombreUsuario = sesion.nombreCompleto?.trim() || sesion.nombre || sesion.usuario;
   const iniciales = inicialesDe(nombreUsuario, sesion.iniciales);

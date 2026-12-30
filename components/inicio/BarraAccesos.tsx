@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Banknote,
   Activity,
   Bell,
   BarChart3,
@@ -38,7 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { esSoporteReal } from "@/lib/permisosPlanta";
-import { GRUPO_EXPEDIENTE, RUTA_INICIO, TITULO_INICIO, accionesPermitidas, urlBoton, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
+import { GRUPO_EXPEDIENTE, RUTA_INICIO, TITULO_INICIO, accionesPermitidas, claveAvisos, urlBoton, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
 import { puedeVer, type Sesion } from "@/lib/auth";
 import { enSucursal } from "@/lib/storage";
 import { irA } from "@/lib/navegacion";
@@ -82,6 +83,25 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   "Pedidos y despacho": ClipboardList,
   "Nuevos equipos y productos": Boxes,
   "Mano de obra de planta": Users,
+  // Categorías de Logística y de Almacén (Williams 2026-12-30)
+  "Requerimientos por atender": ClipboardList,
+  "Catálogo de productos": Tags,
+  "Transporte y flota": Truck,
+  "Personal y control": Users,
+  "Pedidos internos": ClipboardList,
+  "Salidas y traslados": PackageCheck,
+  "Control de almacén": BarChart3,
+  "Puente y documentos": FolderOpen,
+  // Tesorería, Contabilidad y Planilla (Williams 2026-12-30)
+  "Pagos y gastos": Banknote,
+  Cobranza: Receipt,
+  "Caja y bancos": Landmark,
+  "Libros y cierre": BookOpen,
+  "Estados financieros": BarChart3,
+  Impuestos: FileText,
+  "Activos y costos": Boxes,
+  Presupuesto: Target,
+  "Panel y documentos": FolderOpen,
   "Órdenes y expedientes": FolderKanban,
   "Tiempos y avance": Activity,
   Costos: Landmark,
@@ -114,7 +134,7 @@ interface Seccion {
   /** Módulo con el que se arma la URL de cada acción. */
   modulo: ModuloInicio;
   grupos: [string, AccionInicio[]][];
-  /** Sin panel: abre esta pantalla directo (Dashboard). */
+  /** Sin panel: abre esta pantalla directo (Dashboard, funciones de Planilla). */
   href?: string;
 }
 
@@ -124,23 +144,28 @@ const agrupar = (acciones: AccionInicio[]): [string, AccionInicio[]][] => {
   return [...m.entries()];
 };
 
+/** Grupo que es una sola función con su mismo nombre (Planilla, Williams 2026-12-30): se abre directo, sin panel. */
+const esFuncionSola = (g: string, acc: AccionInicio[]) => acc.length === 1 && acc[0].label === g;
+
 /**
  * Secocha (Williams 2026-11-17): la barra derecha es el menú. Un ícono por módulo (Ventas, Logística, ADM Secocha,
- * Planilla, Producción, Dashboard; Almacén va dentro de Logística); al tocarlo se abren sus funciones con los grupos como subtítulos.
+ * Planilla, Producción, Dashboard); al tocarlo se abren sus funciones con los grupos como subtítulos.
  */
 function seccionesSecocha(sesion: Sesion): Seccion[] {
   const de = (m: ModuloInicio) => agrupar(accionesPermitidas(sesion, m));
-  const finanzas = de("finanzas");
   const ventas = de("ventas");
   const lista: Seccion[] = [
     { id: "ventas", label: "Comercial", icono: Receipt, modulo: "ventas", grupos: ventas.filter(([g]) => g !== "Mantenimientos") },
     // Submódulo Mantenimientos de Secocha (Williams 2026-12-08): orden de mantenimiento, reparación o garantía
     { id: "mantenimientos", label: "Mantenimientos", icono: Wrench, modulo: "ventas", grupos: ventas.filter(([g]) => g === "Mantenimientos") },
-    // Logística y Almacén (2026-12-07): las funciones de Almacén ya están dentro de Logística, sin sección aparte
-    { id: "logistica", label: "Logística y Almacén", icono: Truck, modulo: "logistica", grupos: de("logistica") },
+    // Logística y Almacén separados (Williams 2026-12-30). Documentos ya sale en Logística: no se repite en Almacén
+    { id: "logistica", label: "Logística", icono: Truck, modulo: "logistica", grupos: de("logistica") },
+    { id: "almacen", label: "Almacén", icono: Boxes, modulo: "almacen", grupos: de("almacen").filter(([g]) => g !== "Puente y documentos") },
     // En Secocha la Tesorería se llama ADM Secocha (Williams 2026-11-22)
-    { id: "tesoreria", label: `ADM ${getSucursalActual().nombre}`, icono: Landmark, modulo: "finanzas", grupos: finanzas.filter(([g]) => g !== "Planilla y personal") },
-    { id: "planilla", label: "Planilla", icono: Users, modulo: "finanzas", grupos: finanzas.filter(([g]) => g === "Planilla y personal") },
+    { id: "tesoreria", label: `ADM ${getSucursalActual().nombre}`, icono: Landmark, modulo: "finanzas", grupos: de("finanzas") },
+    // Tesorería, Contabilidad y Planilla separadas (Williams 2026-12-30); panel y documentos ya salen en ADM
+    { id: "contabilidad", label: "Contabilidad", icono: BookOpen, modulo: "contabilidad", grupos: de("contabilidad").filter(([g]) => g !== "Panel y documentos") },
+    { id: "planilla", label: "Planilla", icono: Users, modulo: "planilla", grupos: de("planilla").filter(([g]) => g !== "Panel y documentos") },
   ];
   const secciones = lista.filter((x) => x.grupos.length > 0);
   // SOPORTE en modo Secocha conserva sus funciones (usuarios y accesos, creador, puente…)
@@ -174,13 +199,20 @@ export function BarraAccesos({
   onSalirTodos?: () => void;
 }) {
   const flujo = useNotifFlujo(true);
-  const avisos = calculados + flujo.items.filter((n) => !n.leida && (modulo === "soporte" || n.modulo === modulo.toUpperCase())).length;
+  const avisos = calculados + flujo.items.filter((n) => !n.leida && (modulo === "soporte" || n.modulo === claveAvisos(modulo))).length;
   const secocha = enSucursal();
   const secciones = useMemo<Seccion[]>(
     () =>
       secocha
         ? seccionesSecocha(sesion)
-        : agrupar(accionesPermitidas(sesion, modulo)).map(([g, acc]) => ({ id: g, label: corto(g), icono: ICONO_GRUPO[g] ?? LayoutGrid, modulo, grupos: [[g, acc]] })),
+        : agrupar(accionesPermitidas(sesion, modulo)).map(([g, acc]) => ({
+            id: g,
+            label: corto(g),
+            icono: esFuncionSola(g, acc) ? iconoAccion(acc[0].slug, acc[0].label) : ICONO_GRUPO[g] ?? LayoutGrid,
+            modulo,
+            grupos: [[g, acc]],
+            href: esFuncionSola(g, acc) ? urlBoton(modulo, acc[0]) : undefined,
+          })),
     [sesion, modulo, secocha]
   );
   // Sección marcada: la que tiene la acción abierta; en Secocha, si no hay acción, la del módulo actual
@@ -273,7 +305,7 @@ export function BarraAccesos({
             {panel.grupos.map(([g, acc]) => (
               <div key={g} className="flex flex-col gap-1">
                 {/* Secocha: cada grupo del módulo como subtítulo */}
-                {secocha && <p className="mt-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/55 first:mt-0">{corto(g)}</p>}
+                {secocha && !esFuncionSola(g, acc) && <p className="mt-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/55 first:mt-0">{corto(g)}</p>}
                 {acc.map((a) => {
                   const activa = a.slug === accionActiva && panel.modulo === modulo;
                   const I = iconoAccion(a.slug, a.label);

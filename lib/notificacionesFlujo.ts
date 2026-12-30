@@ -11,6 +11,7 @@ import { createClient } from "./supabase/client";
 import { getVistaSede } from "./storage";
 import { getSesion } from "./auth";
 import { puedeVer } from "./permisos";
+import { esRutaExpediente, veExpedientes } from "./modulosERP";
 
 export const MODULOS_NOTIF = ["LOGISTICA", "PRODUCCION", "ALMACEN", "FINANZAS", "VENTAS"] as const;
 export type ModuloNotif = (typeof MODULOS_NOTIF)[number];
@@ -102,6 +103,13 @@ function deLaSede(e: Estado): Estado {
   return items.length === e.items.length ? e : { ...e, items };
 }
 
+/** Expediente 26W oculto (Williams 2026-12-30): sus avisos solo los ve SOPORTE. Siguen guardados en la base. */
+function sinExpedientes(e: Estado): Estado {
+  if (veExpedientes(getSesion())) return e;
+  const items = e.items.filter((n) => !n.href || !esRutaExpediente(n.href));
+  return items.length === e.items.length ? e : { ...e, items };
+}
+
 /** Avisos del flujo que RLS deja ver a este usuario, en vivo. `activo = false`: no descarga nada. */
 export function useNotifFlujo(activo: boolean): Estado {
   const [e, setE] = useState<Estado>(estado);
@@ -118,7 +126,7 @@ export function useNotifFlujo(activo: boolean): Estado {
       window.removeEventListener("erp:vista-sede", onVista);
     };
   }, [activo]);
-  return deLaSede(e);
+  return sinExpedientes(deLaSede(e));
 }
 
 /** Ids de los REQ de Almacén que ya tienen aviso en la tabla (SQL 20261117): la campana no los repite. */

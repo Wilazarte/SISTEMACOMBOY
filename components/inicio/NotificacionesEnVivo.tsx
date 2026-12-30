@@ -2,7 +2,7 @@
 
 import { Bell } from "lucide-react";
 import type { Sesion } from "@/lib/auth";
-import type { ModuloInicio } from "@/lib/inicioModulos";
+import { claveAvisos, type ModuloInicio } from "@/lib/inicioModulos";
 import { irA } from "@/lib/navegacion";
 import { useNotificaciones } from "@/lib/notificaciones";
 import { NOMBRE_MODULO_NOTIF, abiertoPor, abrirAviso, abrirAvisoCalculado, useNotifFlujo, type NotifFlujo } from "@/lib/notificacionesFlujo";
@@ -39,7 +39,7 @@ const hace = (iso: string): string => {
 export function NotificacionesEnVivo({ sesion, modulo }: { sesion: Sesion | null; modulo: ModuloInicio }) {
   const flujo = useNotifFlujo(!!sesion);
   const calculadas = useNotificaciones(sesion);
-  const clave = modulo.toUpperCase();
+  const clave = claveAvisos(modulo);
 
   const deTabla: Aviso[] = flujo.disponible
     ? flujo.items
@@ -47,7 +47,7 @@ export function NotificacionesEnVivo({ sesion, modulo }: { sesion: Sesion | null
         .filter((n) => modulo === "soporte" || n.modulo === clave)
         // Los REQ de Almacén los revisa Logística desde el 2026-12-07 (arquitectura de 4 módulos): la base aún los avisa a
         // FINANZAS (SQL 20261117), pero en el INICIO de Finanzas ya no se muestran; Logística los ve calculados (abajo)
-        .filter((n) => !(modulo === "finanzas" && n.tipo === "REQ_ALMACEN"))
+        .filter((n) => !(clave === "FINANZAS" && n.tipo === "REQ_ALMACEN"))
         .map((n) => ({
           id: n.id,
           titulo: n.titulo,

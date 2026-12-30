@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from "react";
 import { getSesion } from "./auth";
-import { ETIQUETA_PERFIL, perfilPlanta } from "./permisosPlanta";
+import { etiquetaDe, perfilPlanta } from "./permisosPlanta";
 import { createClient } from "./supabase/client";
 import { idDispositivo } from "./offline/plataforma";
 import { esErrorDeRed } from "./offline/red";
@@ -34,7 +34,10 @@ function etiquetaMia(): string {
   const s = getSesion();
   if (!s) return "";
   const p = perfilPlanta(s);
-  if (p && p !== "soporte") return ETIQUETA_PERFIL[p].label.charAt(0) + ETIQUETA_PERFIL[p].label.slice(1).toLowerCase();
+  if (p && p !== "soporte") {
+    const label = etiquetaDe(s)?.label ?? p;
+    return label.charAt(0).toUpperCase() + label.slice(1).toLowerCase();
+  }
   return NOMBRE_ROL[s.rol] ?? s.nombre ?? s.rol;
 }
 

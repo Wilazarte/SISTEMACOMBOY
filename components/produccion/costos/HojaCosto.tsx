@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, FileDown, History, Lightbu
 import { Modal, cn, toast } from "@/components/ui";
 import { FirmaPad } from "@/components/FirmaPad";
 import { useSesion } from "@/lib/auth";
-import { perfilPlanta } from "@/lib/permisosPlanta";
+import { perfilPlanta, tieneArea } from "@/lib/permisosPlanta";
 import {
   EDITABLE,
   EQUIPOS_A_FABRICAR,
@@ -193,7 +193,7 @@ export function HojaCosto({ hoja, datos, onVolver }: { hoja: Hoja; datos: Estado
   const puedeAprobar =
     !!sesion &&
     ((hoja.estado === "EN_REVISION" && (perfil === "produccion" || perfil === "soporte")) ||
-      (hoja.estado === "REVISADO" && (perfil === "finanzas" || perfil === "soporte")) ||
+      (hoja.estado === "REVISADO" && tieneArea(sesion, "contabilidad")) ||
       (hoja.estado === "VALIDADO" && (perfil === "gerencia" || perfil === "soporte")));
   const puedeCerrar = hoja.estado === "APROBADO" && (perfil === "produccion" || perfil === "soporte" || perfil === "gerencia");
   const pasoActual = PASOS.findIndex((p) => p.estado.includes(hoja.estado));
