@@ -51,6 +51,7 @@ interface Accion {
 
 const ACCIONES: Record<ModuloPlanta, Accion[]> = {
   logistica: [
+    { label: "Ver Requerimientos", href: "/dashboard/almacen?tab=lista", icono: <ClipboardList size={26} /> },
     { label: "Crear OC", href: "/dashboard/compras?tab=ordenes", icono: <ShoppingCart size={26} /> },
     { label: "Cotizar Proveedor", href: "/dashboard/compras?tab=cotizaciones", icono: <FileSpreadsheet size={26} /> },
     { label: "Confirmar Guía", href: "/dashboard/almacen?tab=ingresos", icono: <PackageCheck size={26} /> },
