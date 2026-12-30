@@ -8,7 +8,7 @@
 // =====================================================================
 
 import type { Sesion } from "./permisos";
-import { perfilPlanta } from "./permisosPlanta";
+import { isAdmin, perfilPlanta } from "./permisosPlanta";
 
 export type ModuloERP = "comercial" | "logistica" | "produccion" | "finanzas";
 
@@ -41,6 +41,18 @@ const EXPEDIENTES = ["/erp/lotes", "/erp/expediente"];
  * Mientras sea true, ningún otro rol (ni Comercial) ve sus pantallas, su menú ni sus APIs.
  */
 export const CRM_SOLO_SOPORTE = true;
+
+/**
+ * Williams 2026-12-30: el Expediente 26W se oculta hasta nuevo aviso; solo SOPORTE lo ve (botones, tarjetas y avisos).
+ * No borra datos. Para volver a mostrarlo a todos: false.
+ */
+export const EXPEDIENTES_SOLO_SOPORTE = true;
+
+/** ¿Se le muestra el Expediente 26W a este usuario? */
+export const veExpedientes = (sesion: Sesion | null): boolean => !EXPEDIENTES_SOLO_SOPORTE || isAdmin(sesion);
+
+/** ¿Es una pantalla del Expediente 26W? */
+export const esRutaExpediente = (ruta: string): boolean => EXPEDIENTES.some((b) => dentro(ruta.split("?")[0], b));
 
 /** ERP Comercial (CRM, competencia, WhatsApp, cotizaciones, fichas): parte del módulo Comercial. */
 export const RUTAS_ERP_COMERCIAL = ["/erp/crm", "/erp/clientes", "/erp/comercial", "/erp/competencia", "/erp/cotizaciones", "/erp/precios", "/erp/equipos", "/erp/fichas", "/erp/whatsapp", "/erp/automatizaciones", "/erp/configuracion"];

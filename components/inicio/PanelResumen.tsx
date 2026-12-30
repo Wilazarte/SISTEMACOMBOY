@@ -5,6 +5,8 @@ import { BarChart3, CheckCircle2, ChevronRight, Eye, ListTodo } from "lucide-rea
 import type { EquipoTerminado } from "@/lib/equipos";
 import { mantenimientosPendientes, normalizarActivo, type Activo } from "@/lib/activos";
 import { useExpedientes } from "@/lib/expedientes";
+import { useSesion } from "@/lib/auth";
+import { veExpedientes } from "@/lib/modulosERP";
 import type { ModuloInicio } from "@/lib/inicioModulos";
 import { useLogistica } from "@/lib/logistica";
 import { irA } from "@/lib/navegacion";
@@ -271,6 +273,8 @@ function useResumenProduccion(activo: boolean): Resumen {
   const ops = useStore<OrdenProduccion[]>(KEYS.PRODUCCION, [], activo);
   const equipos = useStore<EquipoTerminado[]>(KEYS.EQUIPOS, [], activo);
   const exp = useExpedientes(activo);
+  const { sesion } = useSesion();
+  const ve26W = veExpedientes(sesion);
   return useMemo(() => {
     const { claves, etiquetas } = ultimosMeses();
     const hoyStr = hoy();
@@ -317,11 +321,11 @@ function useResumenProduccion(activo: boolean): Resumen {
       pendientes: [
         { texto: "OT en fabricación", cantidad: enFab.length, href: "/dashboard/produccion" },
         { texto: "OT más lentas que el promedio", cantidad: atrasadas.length, href: "/dashboard/produccion", urgente: true },
-        { texto: "Equipos terminados por entregar", cantidad: equipos.filter((e) => e.estado === "DISPONIBLE").length, href: "/erp/lotes" },
-        { texto: "Expedientes 26W abiertos", cantidad: exp.expedientes.filter((x) => x.estado === "ABIERTO").length, href: "/erp/lotes" },
+        { texto: "Equipos terminados por entregar", cantidad: equipos.filter((e) => e.estado === "DISPONIBLE").length, href: ve26W ? "/erp/lotes" : "/dashboard/produccion" },
+        ...(ve26W ? [{ texto: "Expedientes 26W abiertos", cantidad: exp.expedientes.filter((x) => x.estado === "ABIERTO").length, href: "/erp/lotes" }] : []),
       ],
     };
-  }, [ops, equipos, exp]);
+  }, [ops, equipos, exp, ve26W]);
 }
 
 function useResumenVentas(activo: boolean): Resumen {

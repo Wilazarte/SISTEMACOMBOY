@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, ClipboardList, Clock, Cog, Factory, Flame, Gauge, MapPin, PackageMinus, Plus, Truck, Wrench } from "lucide-react";
 import { useSesion } from "@/lib/auth";
+import { veExpedientes } from "@/lib/modulosERP";
 import type { EquipoTerminado } from "@/lib/equipos";
 import { consumosDeChasis } from "@/lib/inventario";
 import { abrirPestana } from "@/lib/logistica";
@@ -191,7 +192,7 @@ export function ProduccionHome() {
 
       <BarraAcciones
         acciones={[
-          { label: "Expedientes 26W", href: "/erp/lotes", tono: "lleno" },
+          ...(veExpedientes(sesion) ? [{ label: "Expedientes 26W", href: "/erp/lotes", tono: "lleno" as const }] : []),
           { label: "Reportar a Almacén", href: "/dashboard/produccion" },
           { label: "Entregar Semi a Almacén Intermedio", href: "/dashboard/almacen?tab=stock" },
           { label: "Entregar PT a Almacén", href: "/dashboard/produccion", tono: "lleno" },

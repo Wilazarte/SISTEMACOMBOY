@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { listarCajas, type Caja } from "@/lib/cajas";
 import type { EquipoTerminado } from "@/lib/equipos";
 import { useExpedientes } from "@/lib/expedientes";
+import { useSesion } from "@/lib/auth";
+import { veExpedientes } from "@/lib/modulosERP";
 import { useLogistica } from "@/lib/logistica";
 import type { OrdenProduccion } from "@/lib/produccion";
 import { KEYS, hoy, r2, soles, useStore } from "@/lib/storage";
@@ -28,6 +30,7 @@ const STOCK_CRITICO = 5;
 
 function useKpisLogistica(activo: boolean): KpiInicio[] {
   const d = useLogistica();
+  const { sesion } = useSesion();
   if (!activo) return [];
   const oc = d.ocActivas[0];
   const enTransito = d.odsTransito.length + d.trasladosCamino.length;
@@ -35,7 +38,7 @@ function useKpisLogistica(activo: boolean): KpiInicio[] {
     { titulo: "Compras activas", valor: montoCorto(d.totalOcActivas), detalle: oc ? `${d.ocActivas.length} OC · mayor ${oc.numero} ${soles(oc.total)}` : "Sin órdenes de compra en curso", href: "/dashboard/compras?tab=ordenes" },
     { titulo: "En tránsito", valor: `${enTransito} ${enTransito === 1 ? "envío" : "envíos"}`, detalle: `${d.odsTransito.length} OD en agencia · ${d.trasladosCamino.length} traslado(s)`, href: "/logistica/transferencias" },
     { titulo: "OT activas", valor: String(d.opsActivas.length), detalle: "Órdenes de producción en fabricación", href: "/dashboard/produccion" },
-    { titulo: "PT disponible", valor: `${d.ptDisponible.length} ${d.ptDisponible.length === 1 ? "equipo" : "equipos"}`, detalle: d.ptPorTipo.map(([t, n]) => `${n} ${t}`).join(" · ") || "Sin equipos listos para despacho", href: "/erp/lotes" },
+    { titulo: "PT disponible", valor: `${d.ptDisponible.length} ${d.ptDisponible.length === 1 ? "equipo" : "equipos"}`, detalle: d.ptPorTipo.map(([t, n]) => `${n} ${t}`).join(" · ") || "Sin equipos listos para despacho", href: veExpedientes(sesion) ? "/erp/lotes" : "/dashboard/almacen?tab=equipos" },
   ];
 }
 
@@ -93,6 +96,8 @@ function useKpisProduccion(activo: boolean): KpiInicio[] {
   const ops = useStore<OrdenProduccion[]>(KEYS.PRODUCCION, [], activo);
   const equipos = useStore<EquipoTerminado[]>(KEYS.EQUIPOS, [], activo);
   const exp = useExpedientes(activo);
+  const { sesion } = useSesion();
+  const ve26W = veExpedientes(sesion);
   return useMemo(() => {
     if (!activo) return [];
     const mes = hoy().slice(0, 7);
@@ -103,10 +108,10 @@ function useKpisProduccion(activo: boolean): KpiInicio[] {
     return [
       { titulo: "OT activas", valor: String(enFab.length), detalle: "Órdenes de producción en fabricación", href: "/dashboard/produccion" },
       { titulo: "QC aprobados (mes)", valor: String(qcMes), detalle: "Equipos con control de calidad firmado", href: "/dashboard/produccion" },
-      { titulo: "PT disponible", valor: String(disponibles), detalle: "Equipos terminados en almacén", href: "/erp/lotes" },
-      { titulo: "Expedientes 26W", valor: exp.faltaTabla ? "—" : String(abiertos.length), detalle: exp.faltaTabla ? "Falta correr el SQL de expedientes" : "Lotes abiertos en el flujo", href: "/erp/lotes" },
+      { titulo: "PT disponible", valor: String(disponibles), detalle: "Equipos terminados en almacén", href: ve26W ? "/erp/lotes" : "/dashboard/produccion" },
+      ...(ve26W ? [{ titulo: "Expedientes 26W", valor: exp.faltaTabla ? "—" : String(abiertos.length), detalle: exp.faltaTabla ? "Falta correr el SQL de expedientes" : "Lotes abiertos en el flujo", href: "/erp/lotes" }] : []),
     ];
-  }, [activo, ops, equipos, exp]);
+  }, [activo, ops, equipos, exp, ve26W]);
 }
 
 /** VENTAS (módulo propio desde 2026-11-16): ventas del mes, pedidos por atender, por cobrar y vencidas. */

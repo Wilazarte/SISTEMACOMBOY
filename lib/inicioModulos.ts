@@ -5,7 +5,7 @@
 // (lib/funcionesNuevas.ts, marcadas "en preparación").
 
 import { puedeVer, type Sesion } from "./auth";
-import { CRM_SOLO_SOPORTE, esRutaErpComercial } from "./modulosERP";
+import { CRM_SOLO_SOPORTE, esRutaErpComercial, esRutaExpediente, veExpedientes } from "./modulosERP";
 import { isAdmin } from "./permisosPlanta";
 import { permisosPlanta, type PermisosPlanta } from "./permisosPlanta";
 import { enSucursal } from "./storage";
@@ -307,7 +307,7 @@ const SLUG_LOGISTICA: Record<string, string> = {
   "inventario-fisico": "Almacén: ingresos y stock",
 };
 
-/** Aplica la agrupación aprobada a Logística (ordena por categoría, conserva el orden interno de cada una). */
+/** Aplica la agrupación aprobada a Logística y a Almacén (ordena por categoría, conserva el orden interno de cada una). */
 function agruparLogistica(lista: AccionInicio[]): AccionInicio[] {
   const nuevo = lista.map((a) => ({ ...a, grupo: SLUG_LOGISTICA[a.slug] ?? GRUPO_LOGISTICA[a.grupo] ?? a.grupo }));
   const pos = (g: string) => {
@@ -317,12 +317,9 @@ function agruparLogistica(lista: AccionInicio[]): AccionInicio[] {
   return nuevo.sort((x, y) => pos(x.grupo) - pos(y.grupo));
 }
 
-/** Almacén: mismo orden de categorías, sin Requerimientos de compras (su bloque se llama "Requerimientos"). */
-const ORDEN_ALMACEN = [EXP, "Requerimientos", "Ingresos y stock", "Despacho y traslados", "Seguimiento", "Puente entre módulos", "Documentos"];
-
 export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = {
   logistica: agruparLogistica(conNuevas("logistica", ACCIONES_BASE.logistica)),
-  almacen: [...ACCIONES_BASE.almacen].sort((x, y) => ORDEN_ALMACEN.indexOf(x.grupo) - ORDEN_ALMACEN.indexOf(y.grupo)),
+  almacen: agruparLogistica(ACCIONES_BASE.almacen),
   finanzas: conNuevas("finanzas", ACCIONES_BASE.finanzas),
   ventas: conNuevas("ventas", ACCIONES_BASE.ventas),
   produccion: conNuevas("produccion", ACCIONES_BASE.produccion),
@@ -414,8 +411,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
   const permisos = permisosPlanta(sesion);
   return accionesDe(modulo).filter((a) => {
     if (a.externo) return true;
-    // Expediente 26W oculto para todos los módulos excepto SOPORTE (Williams 2026-12-30), hasta nuevo aviso
-    if (modulo !== "soporte" && a.grupo === EXP) return false;
+    // Expediente 26W oculto hasta nuevo aviso (Williams 2026-12-30): solo SOPORTE lo ve
+    if ((a.grupo === EXP || esRutaExpediente(a.destino)) && !veExpedientes(sesion)) return false;
     // Submódulo sin acceso (Soporte › Accesos): no aparece en el INICIO
     if (nivelDeAccion(sesion, modulo, a.slug) === "ninguno") return false;
     // Lista de precios propia de Secocha: el acceso aparece solo dentro de Secocha

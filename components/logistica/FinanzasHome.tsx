@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Banknote, Calculator, CheckCircle2, CircleDollarSign, Download, FileText, HandCoins, Landmark, Receipt, TrendingUp, Upload, Wallet } from "lucide-react";
 import { puedeVer, useSesion } from "@/lib/auth";
+import { veExpedientes } from "@/lib/modulosERP";
 import { listarCajas, type Caja } from "@/lib/cajas";
 import { consumosDeChasis } from "@/lib/inventario";
 import { abrirPestana } from "@/lib/logistica";
@@ -274,7 +275,7 @@ export function FinanzasHome() {
 
       <BarraAcciones
         acciones={[
-          { label: "Expedientes 26W", href: "/erp/lotes", tono: "lleno" },
+          ...(veExpedientes(sesion) ? [{ label: "Expedientes 26W", href: "/erp/lotes", tono: "lleno" as const }] : []),
           { label: "Pagar Planilla", href: "/dashboard/compras?tab=planilla", tono: "lleno" },
           { label: "Pagar Proveedor", href: "/dashboard/compras?tab=facturas" },
           { label: "Liquidar Flete", href: "/logistica/cotizar-flete" },

@@ -12,6 +12,7 @@ import { Etiqueta, Panel } from "@/components/logistica/piezas";
 import { EncabezadoPlanta, MarcoPlanta, PanelLateral, horaActual, montoCorto } from "@/components/logistica/planta";
 import { useSesion } from "@/lib/auth";
 import { useExpedientes } from "@/lib/expedientes";
+import { veExpedientes } from "@/lib/modulosERP";
 import { useGerencia } from "@/lib/gerencia";
 import { useNotificaciones } from "@/lib/notificaciones";
 import type { OrdenProduccion } from "@/lib/produccion";
@@ -97,12 +98,14 @@ export function GerenciaDashboard() {
       {/* KPIs de todos los módulos (solo lectura, sin botones de acción) */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <ErpStatsCard icono={<ShoppingCart size={18} />} titulo="Compras activas" valor={montoCorto(g.ticker.comprasActivas)} detalle="Monto de órdenes de compra en curso" />
-        <ErpStatsCard
-          icono={<Layers size={18} />}
-          titulo="Lotes activos"
-          valor={`${lotesActivos.length} lote(s)`}
-          detalle={exp.faltaTabla ? "Expedientes 26W sin instalar" : `${avanceLotes}% de avance promedio`}
-        />
+        {veExpedientes(sesion) && (
+          <ErpStatsCard
+            icono={<Layers size={18} />}
+            titulo="Lotes activos"
+            valor={`${lotesActivos.length} lote(s)`}
+            detalle={exp.faltaTabla ? "Expedientes 26W sin instalar" : `${avanceLotes}% de avance promedio`}
+          />
+        )}
         <ErpStatsCard icono={<TrendingUp size={18} />} titulo="Ventas del mes" valor={montoCorto(d.ventasMes)} detalle={d.emitidosMes ? `${d.emitidosMes} comprobante(s) emitido(s)` : "Sin registro este mes"} />
         <ErpStatsCard icono={<Factory size={18} />} titulo="Producción" valor={`${d.enFabricacion} OT`} detalle={`En fabricación · ${d.qcMes} con QC aprobado este mes`} />
         <ErpStatsCard icono={<Package size={18} />} titulo="Stock valorizado" valor={montoCorto(d.valorStock)} detalle={`${d.conStock} producto(s) con stock`} />

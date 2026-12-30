@@ -17,6 +17,7 @@ import { puedeCrearProductos } from "./productos-modelos";
 import type { CierreCaja, Derivacion, ReqSucursal, StockLocal, Traslado, VentaSucursal } from "./sucursal-modelos";
 import { avisoOD, odsNuevas } from "./ventas";
 import { avisosExpedientes, useExpedientes } from "./expedientes";
+import { veExpedientes } from "./modulosERP";
 import { perfilPlanta } from "./permisosPlanta";
 import { reqsConAviso, useNotifFlujo } from "./notificacionesFlujo";
 
@@ -226,7 +227,7 @@ export function useNotificaciones(sesionCompleta: Sesion | null): Notificacion[]
         out.push({ clave: `solr:${s.id}:${s.estado}`, tipo: "producto", titulo: `Solicitud ${s.estado}: ${s.nombre}`, detalle: s.respuesta ?? (s.estado === "aprobada" ? "Ya está en el catálogo" : "Revise con el administrador"), modulo: "Catálogo de productos", href: puedeVer(sesion, "/dashboard/ventas") ? "/dashboard/ventas?tab=productos&sub=solicitudes" : "/dashboard", prioridad: 6 });
     }
 
-    out.push(...avisosExpedientes(perfil, exp).filter((a) => !flujo.disponible || a.clave.includes(":vencido:")));
+    if (veExpedientes(sesion)) out.push(...avisosExpedientes(perfil, exp).filter((a) => !flujo.disponible || a.clave.includes(":vencido:")));
 
     // Mantenimiento de activos: un aviso por activo (la clave cambia cuando se reprograma)
     if (ve("/dashboard/contable"))

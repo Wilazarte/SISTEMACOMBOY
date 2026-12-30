@@ -82,6 +82,13 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   "Pedidos y despacho": ClipboardList,
   "Nuevos equipos y productos": Boxes,
   "Mano de obra de planta": Users,
+  // Categorías de Logística y Almacén (Williams 2026-12-30)
+  "Requerimientos y compras": ShoppingCart,
+  "Almacén: ingresos y stock": Boxes,
+  "Transporte y flota": Truck,
+  "Personal de planta": Users,
+  "Control y reportes": BarChart3,
+  "Puente y documentos": FolderOpen,
   "Órdenes y expedientes": FolderKanban,
   "Tiempos y avance": Activity,
   Costos: Landmark,
