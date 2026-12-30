@@ -9,6 +9,8 @@
 import { useEffect, useState } from "react";
 import { createClient } from "./supabase/client";
 import { getVistaSede } from "./storage";
+import { getSesion } from "./auth";
+import { puedeVer } from "./permisos";
 
 export const MODULOS_NOTIF = ["LOGISTICA", "PRODUCCION", "ALMACEN", "FINANZAS", "VENTAS"] as const;
 export type ModuloNotif = (typeof MODULOS_NOTIF)[number];
@@ -67,7 +69,8 @@ async function recargar(): Promise<void> {
   }
   // REQ de Almacén: abren Tesorería > NUEVOS REQ (el SQL 20261117 guarda solo /dashboard/compras)
   const items = ((data ?? []) as unknown as NotifFlujo[]).map((n) => {
-    if (n.tipo === "REQ_ALMACEN") return { ...n, href: "/dashboard/compras?tab=nuevos" };
+    // Quien no ve Compras (p. ej. solo Almacén) abre sus REQ en Almacén › Requerimientos emitidos, no en un enlace cortado
+    if (n.tipo === "REQ_ALMACEN") return { ...n, href: puedeVer(getSesion(), "/dashboard/compras") ? "/dashboard/compras?tab=nuevos" : "/dashboard/almacen?tab=lista" };
     // OC por pagar: abre la OC directo en Compras › Órdenes, con el registro de bancarización (Williams 2026-12-15)
     const ocId = (n.datos as { oc_id?: string } | null)?.oc_id;
     if (n.tipo === "OC_POR_PAGAR" && ocId) return { ...n, href: `/dashboard/compras?tab=ordenes&pestana=finanzas&oc=${encodeURIComponent(ocId)}` };
