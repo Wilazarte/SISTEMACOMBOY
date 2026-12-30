@@ -10,7 +10,7 @@ import { ALMACEN_DEFECTO } from "./empresa";
 import { sedeNormalizada } from "./constantes";
 import { ingresarEquipoProduccion, getEquipos, nuevoCodigo, type EquipoTerminado } from "./equipos";
 import { getSesion } from "./auth";
-import { puedeEmitirOP } from "./permisosPlanta";
+import { AVISO_OP_SUSPENDIDA, OP_SUSPENDIDA, puedeEmitirOP } from "./permisosPlanta";
 import { ErpError, KEYS, escribir, hoy, leer } from "./storage";
 import type { ArchivoAdjunto } from "./types";
 
@@ -83,6 +83,7 @@ export const getOrdenesProduccion = () => leer<OrdenProduccion[]>(KEYS.PRODUCCIO
 const norm = (s?: string) => (s ?? "").replace(/\s+/g, "").toUpperCase();
 
 export async function crearOrdenProduccion(d: DatosOP, usuario: string): Promise<OrdenProduccion> {
+  if (OP_SUSPENDIDA) throw new ErpError(AVISO_OP_SUSPENDIDA);
   if (!puedeEmitirOP(getSesion())) throw new ErpError("Solo Logística puede emitir OP.");
   const codigo_chasis = d.codigo_chasis.trim().toUpperCase();
   if (!d.tipo_equipo.trim()) throw new ErpError("Seleccione el tipo de equipo.");

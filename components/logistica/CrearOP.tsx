@@ -8,6 +8,7 @@ import { useSesion } from "@/lib/auth";
 import { ALMACENES, ALMACEN_DEFECTO } from "@/lib/empresa";
 import { MARCAS_MOTOR, TIPOS_EQUIPO } from "@/lib/equipos";
 import { costoBomLote, crearOpLote, loteDeHoy, puedeActuar, useExpedientes, type DatosExpediente, type DetalleOP, type EquipoLote } from "@/lib/expedientes";
+import { AVISO_OP_SUSPENDIDA, OP_SUSPENDIDA } from "@/lib/permisosPlanta";
 import { hoy, soles } from "@/lib/storage";
 
 // =====================================================================
@@ -91,7 +92,7 @@ export function CrearOP() {
         </p>
       </header>
 
-      {!puede && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[13px] text-amber-200">Solo Logística crea la OP (Fase 1).</p>}
+      {!puede && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[13px] text-amber-200">{OP_SUSPENDIDA ? AVISO_OP_SUSPENDIDA : "Solo Logística crea la OP (Fase 1)."}</p>}
       {s.faltaTabla && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[13px] text-amber-200">Falta correr en Supabase el SQL de expedientes (20261105) y el de lote mixto (20261108).</p>}
 
       <section className={tarjeta}>

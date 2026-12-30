@@ -60,10 +60,17 @@ export function homeAsignado(sesion: Sesion | null): string | null {
   return p && p !== "soporte" ? HOME_PERFIL[p] : null;
 }
 
+/**
+ * Williams 2026-12-30: crear órdenes de producción queda SUSPENDIDO para todos (también SOPORTE) hasta reordenar el flujo
+ * de trabajo de la empresa. Las OP ya creadas se siguen viendo y trabajando. Para reactivar: false.
+ */
+export const OP_SUSPENDIDA = true;
+export const AVISO_OP_SUSPENDIDA = "La creación de órdenes de producción está suspendida hasta reordenar el flujo de trabajo.";
+
 /** Emitir Orden de Producción: solo LOGISTICA y SOPORTE (Williams, 2026-10-30). Producción ejecuta, no emite. */
 export const puedeEmitirOP = (sesion: Sesion | null): boolean => {
   const p = perfilPlanta(sesion);
-  return !!sesion && !sesion.soloLectura && (p === "soporte" || p === "logistica");
+  return !OP_SUSPENDIDA && !!sesion && !sesion.soloLectura && (p === "soporte" || p === "logistica");
 };
 
 /** Iniciales del avatar: perfiles.avatar_iniciales, o la primera letra de las dos primeras palabras del nombre. */

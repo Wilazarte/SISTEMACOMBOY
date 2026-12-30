@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { getSesion, type Sesion } from "./auth";
 import { getEquipos } from "./equipos";
 import { consumosDeChasis, retiroProduccion, type MotivoRetiro } from "./inventario";
-import { perfilPlanta, type PerfilPlanta } from "./permisosPlanta";
+import { AVISO_OP_SUSPENDIDA, OP_SUSPENDIDA, perfilPlanta, type PerfilPlanta } from "./permisosPlanta";
 import { getOrdenesProduccion, type OrdenProduccion } from "./produccion";
 import { ErpError, IGV, TOPE_BANCARIZACION, desglosarIgv, crearRequerimiento, getPendientes, getProcesados, getStock, getValesProduccion, hoy, r2, rucValido, siguienteNumero, uid } from "./storage";
 import { exigirRucSunat, validarRuc } from "./ruc";
@@ -632,10 +632,11 @@ export function recibe(perfil: PerfilPlanta | null, destino: string): boolean {
   return perfil === "almacen" && (destino === "logistica" || destino === "produccion");
 }
 
-export const puedeActuar = (sesion: Sesion | null, fase: Fase): boolean => !!sesion && !sesion.soloLectura && recibe(perfilPlanta(sesion), RESPONSABLE[fase]);
+export const puedeActuar = (sesion: Sesion | null, fase: Fase): boolean => !(fase === 1 && OP_SUSPENDIDA) && !!sesion && !sesion.soloLectura && recibe(perfilPlanta(sesion), RESPONSABLE[fase]);
 
 function exigir(fase: Fase): { usuario: string; perfil: string } {
   const s = getSesion();
+  if (fase === 1 && OP_SUSPENDIDA) throw new ErpError(AVISO_OP_SUSPENDIDA);
   if (!puedeActuar(s, fase)) throw new ErpError(`Solo ${NOMBRE_PERFIL[RESPONSABLE[fase]]} registra la fase ${fase} (${TITULO_FASE[fase]}).`);
   return { usuario: s!.usuario, perfil: perfilPlanta(s) ?? "" };
 }

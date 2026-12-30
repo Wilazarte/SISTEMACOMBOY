@@ -6,7 +6,7 @@
 
 import { puedeVer, type Sesion } from "./auth";
 import { CRM_SOLO_SOPORTE, esRutaErpComercial, esRutaExpediente, veExpedientes } from "./modulosERP";
-import { isAdmin } from "./permisosPlanta";
+import { OP_SUSPENDIDA, isAdmin } from "./permisosPlanta";
 import { permisosPlanta, type PermisosPlanta } from "./permisosPlanta";
 import { enSucursal } from "./storage";
 import { FASES, NOMBRE_PERFIL, RESPONSABLE, TITULO_FASE, type Fase } from "./expedientes";
@@ -411,6 +411,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
   const permisos = permisosPlanta(sesion);
   return accionesDe(modulo).filter((a) => {
     if (a.externo) return true;
+    // Crear OP suspendido para todos (Williams 2026-12-30)
+    if (OP_SUSPENDIDA && a.slug === "crear-op") return false;
     // Expediente 26W oculto hasta nuevo aviso (Williams 2026-12-30): solo SOPORTE lo ve
     if ((a.grupo === EXP || esRutaExpediente(a.destino)) && !veExpedientes(sesion)) return false;
     // Submódulo sin acceso (Soporte › Accesos): no aparece en el INICIO
