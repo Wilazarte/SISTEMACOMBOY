@@ -273,9 +273,56 @@ function conNuevas(modulo: Exclude<ModuloInicio, "soporte">, base: AccionInicio[
   return [...grupos.flatMap(enGrupo), ...base.filter((a) => a.grupo === "Documentos")];
 }
 
+/**
+ * Agrupación aprobada por Williams (2026-12-30) para Logística y Almacén: 8 categorías en este orden. Solo cambia el
+ * nombre del grupo y el orden de los botones; ninguna pantalla se quita ni se mueve de ruta.
+ */
+const ORDEN_LOGISTICA = [
+  EXP,
+  "Requerimientos y compras",
+  "Almacén: ingresos y stock",
+  "Despacho y traslados",
+  "Transporte y flota",
+  "Personal de planta",
+  "Control y reportes",
+  "Puente y documentos",
+];
+
+const GRUPO_LOGISTICA: Record<string, string> = {
+  Requerimientos: "Requerimientos y compras",
+  "Proveedores y compras": "Requerimientos y compras",
+  "Ingresos y stock": "Almacén: ingresos y stock",
+  "Despacho y traslados": "Despacho y traslados",
+  "Transporte y flete": "Transporte y flota",
+  "Mano de obra de planta": "Personal de planta",
+  Seguimiento: "Control y reportes",
+  "Puente entre módulos": "Puente y documentos",
+  Documentos: "Puente y documentos",
+};
+
+const SLUG_LOGISTICA: Record<string, string> = {
+  "evaluacion-proveedores": "Control y reportes",
+  "tiempos-proveedor": "Control y reportes",
+  "guias-transporte": "Transporte y flota",
+  "inventario-fisico": "Almacén: ingresos y stock",
+};
+
+/** Aplica la agrupación aprobada a Logística (ordena por categoría, conserva el orden interno de cada una). */
+function agruparLogistica(lista: AccionInicio[]): AccionInicio[] {
+  const nuevo = lista.map((a) => ({ ...a, grupo: SLUG_LOGISTICA[a.slug] ?? GRUPO_LOGISTICA[a.grupo] ?? a.grupo }));
+  const pos = (g: string) => {
+    const i = ORDEN_LOGISTICA.indexOf(g);
+    return i === -1 ? ORDEN_LOGISTICA.length : i;
+  };
+  return nuevo.sort((x, y) => pos(x.grupo) - pos(y.grupo));
+}
+
+/** Almacén: mismo orden de categorías, sin Requerimientos de compras (su bloque se llama "Requerimientos"). */
+const ORDEN_ALMACEN = [EXP, "Requerimientos", "Ingresos y stock", "Despacho y traslados", "Seguimiento", "Puente entre módulos", "Documentos"];
+
 export const ACCIONES_INICIO: Record<Exclude<ModuloInicio, "soporte">, AccionInicio[]> = {
-  logistica: conNuevas("logistica", ACCIONES_BASE.logistica),
-  almacen: ACCIONES_BASE.almacen,
+  logistica: agruparLogistica(conNuevas("logistica", ACCIONES_BASE.logistica)),
+  almacen: [...ACCIONES_BASE.almacen].sort((x, y) => ORDEN_ALMACEN.indexOf(x.grupo) - ORDEN_ALMACEN.indexOf(y.grupo)),
   finanzas: conNuevas("finanzas", ACCIONES_BASE.finanzas),
   ventas: conNuevas("ventas", ACCIONES_BASE.ventas),
   produccion: conNuevas("produccion", ACCIONES_BASE.produccion),
