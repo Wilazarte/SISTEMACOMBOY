@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 import { useSesion } from "@/lib/auth";
-import { ETIQUETA_PERFIL, HOME_PERFIL, perfilPlanta } from "@/lib/permisosPlanta";
+import { etiquetaDe, homeAsignado, perfilPlanta } from "@/lib/permisosPlanta";
 
 /** Destino del RBAC de la planta: el perfil intentó abrir la home de otro módulo. */
 export default function NoAutorizadoPage() {
   const { sesion } = useSesion();
   const perfil = perfilPlanta(sesion);
-  const home = perfil && perfil !== "soporte" ? HOME_PERFIL[perfil] : "/logistica";
+  const home = homeAsignado(sesion) ?? "/logistica";
   // ?motivo=op: intentó emitir una Orden de Producción (solo Logística)
   const [motivo, setMotivo] = useState("");
   useEffect(() => setMotivo(new URLSearchParams(window.location.search).get("motivo") ?? ""), []);
@@ -21,7 +21,7 @@ export default function NoAutorizadoPage() {
       </span>
       <h1 className="mt-4 text-2xl font-bold text-white">No autorizado - acceso denegado</h1>
       <p className="mt-2 text-[15px] text-[#d4d4d8]">
-        {motivo === "op" ? "Solo Logística puede emitir OP." : perfil && perfil !== "soporte" ? `Perfil ${ETIQUETA_PERFIL[perfil].label} - Acceso restringido solo a tu módulo.` : "Su usuario no tiene permiso para abrir esta página."}
+        {motivo === "op" ? "Solo Logística puede emitir OP." : perfil && perfil !== "soporte" ? `Perfil ${etiquetaDe(sesion)?.label} - Acceso restringido solo a tu módulo.` : "Su usuario no tiene permiso para abrir esta página."}
       </p>
       <Link href={home} className="mt-6 inline-flex rounded-lg grad-azul px-5 py-2 text-[14px] font-semibold text-white">
         Ir a mi módulo

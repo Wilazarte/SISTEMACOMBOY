@@ -5,7 +5,7 @@ import { AlertTriangle, BarChart3, Factory, Loader2, Plus, Search, Settings2, Sh
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
 import { Modal, cn, toast } from "@/components/ui";
 import { useSesion } from "@/lib/auth";
-import { perfilPlanta } from "@/lib/permisosPlanta";
+import { perfilPlanta, tieneArea } from "@/lib/permisosPlanta";
 import {
   ESTADOS_HOJA,
   S,
@@ -235,8 +235,8 @@ export function CostoProduccion({ modo }: { modo: ModoCostos }) {
       )}
 
       {vista === "dashboard" && <DashboardCostos datos={datos} onAbrir={setAbierta} />}
-      {vista === "gastos" && <GastosOperativos config={datos.config} edita={!!sesion && !sesion.soloLectura && (perfil === "soporte" || perfil === "finanzas")} />}
-      {vista === "parametros" && <Parametros config={datos.config} edita={!!sesion && !sesion.soloLectura && (perfil === "soporte" || perfil === "finanzas")} />}
+      {vista === "gastos" && <GastosOperativos config={datos.config} edita={!!sesion && !sesion.soloLectura && tieneArea(sesion, "contabilidad")} />}
+      {vista === "parametros" && <Parametros config={datos.config} edita={!!sesion && !sesion.soloLectura && tieneArea(sesion, "contabilidad")} />}
 
       {piezaNueva && (
         <NuevaPieza

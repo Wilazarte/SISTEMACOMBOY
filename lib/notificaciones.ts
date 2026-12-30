@@ -18,7 +18,7 @@ import type { CierreCaja, Derivacion, ReqSucursal, StockLocal, Traslado, VentaSu
 import { avisoOD, odsNuevas } from "./ventas";
 import { avisosExpedientes, useExpedientes } from "./expedientes";
 import { veExpedientes } from "./modulosERP";
-import { perfilPlanta } from "./permisosPlanta";
+import { perfilPlanta, rutaDeSuArea } from "./permisosPlanta";
 import { reqsConAviso, useNotifFlujo } from "./notificacionesFlujo";
 
 /**
@@ -230,14 +230,14 @@ export function useNotificaciones(sesionCompleta: Sesion | null): Notificacion[]
     if (veExpedientes(sesion)) out.push(...avisosExpedientes(perfil, exp).filter((a) => !flujo.disponible || a.clave.includes(":vencido:")));
 
     // Mantenimiento de activos: un aviso por activo (la clave cambia cuando se reprograma)
-    if (ve("/dashboard/contable"))
+    if (ve("/dashboard/contable") && rutaDeSuArea(sesion, "/dashboard/contable?tab=activos"))
       for (const { activo: a, estado, dias } of mantenimientosPendientes(activos.map(normalizarActivo)))
         out.push({
           clave: `act:${a.id}:${a.proximoMantenimiento}`,
           tipo: "activo",
           titulo: `Mantenimiento de ${a.codigo} ${estado === "VENCIDO" ? `vencido hace ${-dias} día(s)` : dias === 0 ? "toca hoy" : `en ${dias} día(s)`}`,
           detalle: `${a.nombre} · ${a.sede}${a.responsable ? ` · ${a.responsable}` : ""}`,
-          modulo: "Finanzas · Activos",
+          modulo: "Contabilidad · Activos",
           href: "/dashboard/contable?tab=activos",
           prioridad: estado === "VENCIDO" ? 2 : 4,
         });

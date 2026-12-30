@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Banknote,
   Activity,
   Bell,
   BarChart3,
@@ -38,7 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { esSoporteReal } from "@/lib/permisosPlanta";
-import { GRUPO_EXPEDIENTE, RUTA_INICIO, TITULO_INICIO, accionesPermitidas, urlBoton, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
+import { GRUPO_EXPEDIENTE, RUTA_INICIO, TITULO_INICIO, accionesPermitidas, claveAvisos, urlBoton, type AccionInicio, type ModuloInicio } from "@/lib/inicioModulos";
 import { puedeVer, type Sesion } from "@/lib/auth";
 import { enSucursal } from "@/lib/storage";
 import { irA } from "@/lib/navegacion";
@@ -91,6 +92,16 @@ const ICONO_GRUPO: Record<string, LucideIcon> = {
   "Salidas y traslados": PackageCheck,
   "Control de almacén": BarChart3,
   "Puente y documentos": FolderOpen,
+  // Tesorería, Contabilidad y Planilla (Williams 2026-12-30)
+  "Pagos y gastos": Banknote,
+  Cobranza: Receipt,
+  "Caja y bancos": Landmark,
+  "Libros y cierre": BookOpen,
+  "Estados financieros": BarChart3,
+  Impuestos: FileText,
+  "Activos y costos": Boxes,
+  Presupuesto: Target,
+  "Panel y documentos": FolderOpen,
   "Órdenes y expedientes": FolderKanban,
   "Tiempos y avance": Activity,
   Costos: Landmark,
@@ -139,7 +150,6 @@ const agrupar = (acciones: AccionInicio[]): [string, AccionInicio[]][] => {
  */
 function seccionesSecocha(sesion: Sesion): Seccion[] {
   const de = (m: ModuloInicio) => agrupar(accionesPermitidas(sesion, m));
-  const finanzas = de("finanzas");
   const ventas = de("ventas");
   const lista: Seccion[] = [
     { id: "ventas", label: "Comercial", icono: Receipt, modulo: "ventas", grupos: ventas.filter(([g]) => g !== "Mantenimientos") },
@@ -149,8 +159,10 @@ function seccionesSecocha(sesion: Sesion): Seccion[] {
     { id: "logistica", label: "Logística", icono: Truck, modulo: "logistica", grupos: de("logistica") },
     { id: "almacen", label: "Almacén", icono: Boxes, modulo: "almacen", grupos: de("almacen").filter(([g]) => g !== "Puente y documentos") },
     // En Secocha la Tesorería se llama ADM Secocha (Williams 2026-11-22)
-    { id: "tesoreria", label: `ADM ${getSucursalActual().nombre}`, icono: Landmark, modulo: "finanzas", grupos: finanzas.filter(([g]) => g !== "Planilla y personal") },
-    { id: "planilla", label: "Planilla", icono: Users, modulo: "finanzas", grupos: finanzas.filter(([g]) => g === "Planilla y personal") },
+    { id: "tesoreria", label: `ADM ${getSucursalActual().nombre}`, icono: Landmark, modulo: "finanzas", grupos: de("finanzas") },
+    // Tesorería, Contabilidad y Planilla separadas (Williams 2026-12-30); panel y documentos ya salen en ADM
+    { id: "contabilidad", label: "Contabilidad", icono: BookOpen, modulo: "contabilidad", grupos: de("contabilidad").filter(([g]) => g !== "Panel y documentos") },
+    { id: "planilla", label: "Planilla", icono: Users, modulo: "planilla", grupos: de("planilla").filter(([g]) => g !== "Panel y documentos") },
   ];
   const secciones = lista.filter((x) => x.grupos.length > 0);
   // SOPORTE en modo Secocha conserva sus funciones (usuarios y accesos, creador, puente…)
@@ -184,7 +196,7 @@ export function BarraAccesos({
   onSalirTodos?: () => void;
 }) {
   const flujo = useNotifFlujo(true);
-  const avisos = calculados + flujo.items.filter((n) => !n.leida && (modulo === "soporte" || n.modulo === modulo.toUpperCase())).length;
+  const avisos = calculados + flujo.items.filter((n) => !n.leida && (modulo === "soporte" || n.modulo === claveAvisos(modulo))).length;
   const secocha = enSucursal();
   const secciones = useMemo<Seccion[]>(
     () =>

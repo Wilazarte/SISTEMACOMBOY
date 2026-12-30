@@ -3,14 +3,15 @@
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { notFound, useRouter } from "next/navigation";
-import { buscarAccion, destinoDe, type ModuloInicio } from "@/lib/inicioModulos";
+import { buscarAccion, destinoDe, moduloDeAccion, type ModuloInicio } from "@/lib/inicioModulos";
 
 /**
  * /{modulo}/{accion}?doc=26W-XXX: lo que abre un botón del INICIO (en la misma ventana). Lleva a la pantalla real de
  * esa función con la barra NavegacionERP (atrás / adelante / INICIO > MÓDULO > pantalla) y el pie Cancelar / Guardar y Cerrar.
  * Usa replace: Atrás desde la pantalla vuelve directo al INICIO.
  */
-export function IrAccion({ modulo, accion }: { modulo: ModuloInicio; accion: string }) {
+export function IrAccion({ modulo: pedido, accion }: { modulo: ModuloInicio; accion: string }) {
+  const modulo = moduloDeAccion(pedido, accion);
   const router = useRouter();
   const a = buscarAccion(modulo, accion);
   useEffect(() => {

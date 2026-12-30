@@ -2,7 +2,7 @@
 
 import { estiloSeccion } from "@/lib/seccionColor";
 import { useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Bell, CircleDollarSign, Clock, Cog, Lock, Package, Plus, Receipt, Timer, Truck, Users, Video, Warehouse } from "lucide-react";
+import { AlertTriangle, Bell, BookOpen, CircleDollarSign, Clock, Cog, Lock, Package, Plus, Receipt, Timer, Truck, Users, Video, Warehouse } from "lucide-react";
 import { consumosDeChasis } from "@/lib/inventario";
 import type { OrdenProduccion } from "@/lib/produccion";
 import { KEYS, enSucursal, r2, soles, useStore } from "@/lib/storage";
@@ -19,7 +19,7 @@ import { Panel } from "./piezas";
 // Piezas comunes de las 4 homes de la planta (Logística, Almacén, Finanzas, Producción).
 // Mismo diseño que Logística: fondo #0e1219, tarjetas #1a212e, naranja #2a7bff.
 
-export type ModuloPlanta = "logistica" | "almacen" | "finanzas" | "produccion" | "ventas";
+export type ModuloPlanta = "logistica" | "almacen" | "finanzas" | "contabilidad" | "planilla" | "produccion" | "ventas";
 
 /** `home`: página de inicio del módulo. `trabajo`: el módulo de siempre (se abre desde la tarjeta del módulo actual). */
 export const MODULOS_PLANTA: { id: ModuloPlanta; titulo: string; home: string; trabajo: string; icono: (grande: boolean) => ReactNode }[] = [
@@ -28,7 +28,10 @@ export const MODULOS_PLANTA: { id: ModuloPlanta; titulo: string; home: string; t
   { id: "logistica", titulo: "Logística", home: "/logistica", trabajo: "/logistica/detalle", icono: (g) => <Truck size={g ? 40 : 56} strokeWidth={1.8} /> },
   { id: "almacen", titulo: "Almacén", home: "/almacen", trabajo: "/almacen/panel", icono: (g) => <Warehouse size={g ? 40 : 56} strokeWidth={1.6} /> },
   { id: "produccion", titulo: "Producción", home: "/produccion", trabajo: "/dashboard/produccion", icono: (g) => <Cog size={g ? 40 : 56} strokeWidth={1.6} /> },
-  { id: "finanzas", titulo: "Finanzas", home: "/finanzas", trabajo: "/dashboard/compras", icono: (g) => <CircleDollarSign size={g ? 40 : 56} strokeWidth={1.6} /> },
+  { id: "finanzas", titulo: "Tesorería", home: "/finanzas", trabajo: "/dashboard/compras", icono: (g) => <CircleDollarSign size={g ? 40 : 56} strokeWidth={1.6} /> },
+  // Finanzas en tres áreas (Williams 2026-12-30)
+  { id: "contabilidad", titulo: "Contabilidad", home: "/contabilidad", trabajo: "/dashboard/contable", icono: (g) => <BookOpen size={g ? 40 : 56} strokeWidth={1.6} /> },
+  { id: "planilla", titulo: "Planilla", home: "/planilla", trabajo: "/dashboard/compras?tab=planilla", icono: (g) => <Users size={g ? 40 : 56} strokeWidth={1.6} /> },
 ];
 
 /** Grilla de la home: contenido a la izquierda y panel derecho fijo en escritorio (fondo y pie: ErpLayout). */

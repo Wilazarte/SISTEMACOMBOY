@@ -8,6 +8,7 @@ import { EstadosFinancierosTab, FlujoCajaTab, RatiosTab } from "@/components/con
 import { BookOpen, Coins, Gauge, HandCoins, Laptop, FilePlus2, History, Search, ChevronDown, ChevronRight, FileBarChart2, Landmark, Lock, LockOpen, Scale, Sparkles, Wallet } from "lucide-react";
 import { Button, Card, CardHeader, Empty, Field, Select, Table, Tabs, Td, cn, ejecutar, ejecutarAsync, toast } from "@/components/ui";
 import { getSesion } from "@/lib/auth";
+import { puedeAbrir } from "@/lib/permisos";
 import {
   CLASES,
   balanceComprobacion,
@@ -49,12 +50,16 @@ export default function ContablePage() {
   useStore(KEYS.CONTABLE_PLAN, []);
   const cierres = useStore<CierreMensual[]>(KEYS.CONTABLE_CIERRES, []);
   const hoy = new Date();
-  const [tab, setTab] = useState<Tab>("diario");
   const [filtro, setFiltro] = useState<Filtro>({ anio: hoy.getFullYear(), mes: hoy.getMonth() + 1 });
   const [generando, setGenerando] = useState(false);
   // Filtros de periodo (Año / Mes) ocultos por defecto: se abren con "Buscar Documento" de la isla
   const { showFiltros, setShowFiltros } = useTogglePanel();
   const sesion = getSesion();
+  // Tesorería solo abre flujo de caja, estados de cuenta e ingresos (Williams 2026-12-30: no ve libros, EEFF ni ratios)
+  const permitida = (t: Tab) => puedeAbrir(sesion, `/dashboard/contable?tab=${t}`);
+  const verLibros = permitida("diario");
+  const [pedida, setTab] = useState<Tab>(verLibros ? "diario" : "flujo");
+  const tab: Tab = permitida(pedida) ? pedida : "flujo";
   const puedeGenerar = rol === "GERENCIA" && !sesion?.soloLectura;
 
   const todos = libroDiario();
@@ -150,7 +155,7 @@ export default function ContablePage() {
         acciones={[
           { label: "Buscar Documento", icon: <Search size={14} />, onClick: () => setShowFiltros(!showFiltros) },
           ...(puedeGenerar ? [{ label: "Emitir Nuevo", icon: <FilePlus2 size={14} />, onClick: () => void (generando || generar()) }] : []),
-          { label: "Ver Historial", icon: <History size={14} />, onClick: () => setTab("diario") },
+          ...(verLibros ? [{ label: "Ver Historial", icon: <History size={14} />, onClick: () => setTab("diario") }] : []),
         ]}
         tabs={[
           { id: "diario", label: "Libro Diario", icon: <BookOpen size={16} />, count: delPeriodo.length },
@@ -162,12 +167,12 @@ export default function ContablePage() {
           { id: "estados", label: "Estados de cuenta", icon: <Wallet size={16} /> },
           { id: "ingresos", label: "Ingresos y cobros", icon: <Coins size={16} /> },
           { id: "activos", label: "Activos", icon: <Laptop size={16} /> },
-        ]}
+        ].filter((t): t is typeof t & { id: Tab } => permitida(t.id as Tab))}
       />
 
       {tab === "activos" && <ActivosEmpresa />}
       {tab === "ingresos" && <RegistroIngresos anio={filtro.anio} mes={filtro.mes} />}
-      {tab === "estados" && <EstadosCuenta anio={filtro.anio} mes={filtro.mes} onVerDiario={() => setTab("diario")} />}
+      {tab === "estados" && <EstadosCuenta anio={filtro.anio} mes={filtro.mes} onVerDiario={verLibros ? () => setTab("diario") : undefined} />}
       {tab === "diario" && <LibroDiario asientos={delPeriodo} titulo={nombrePeriodo} />}
       {tab === "mayor" && <Mayor asientos={delPeriodo} titulo={nombrePeriodo} />}
       {tab === "balance" && (

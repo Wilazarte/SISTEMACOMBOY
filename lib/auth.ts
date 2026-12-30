@@ -26,6 +26,7 @@ export * from "./permisos";
 const ROL_NEGOCIO: Record<RolAuth, Rol> = {
   creador: "GERENCIA",
   tesoreria: "TESORERIA",
+  contabilidad: "TESORERIA", // Contabilidad (2026-12-30): sus pantallas las limita su área, no este rol
   almacen: "ALMACEN",
   planilla: "CONTADOR",
   gerencia: "CONTADOR",
@@ -433,6 +434,7 @@ export function moduloGuardado(): ModuloLogin | null {
 const CARGOS: Record<RolAuth, string> = {
   creador: "Soporte Unificado Dueño del sistema",
   tesoreria: "Tesorera - Módulo de Compras",
+  contabilidad: "Contabilidad",
   almacen: "Jefe de Almacén",
   planilla: "Jefe de RRHH",
   gerencia: "Gerente General",

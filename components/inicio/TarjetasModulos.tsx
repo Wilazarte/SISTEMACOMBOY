@@ -4,13 +4,14 @@
 // Petróleo y cobre; colores lisos, sin degradados ni diseño abstracto. Solo SOPORTE (InicioModulo lo decide).
 
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, CircleDollarSign, Cog, Receipt, ShieldAlert, Store, Truck, Users, Warehouse, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, CircleDollarSign, Cog, Receipt, ShieldAlert, Store, Truck, Users, Warehouse, type LucideIcon } from "lucide-react";
 import { listarAccesos, type AccesoSistema } from "@/lib/accesos";
 import { calcularTarjetas, resumenAccesos, type NivelRiesgo, type TarjetaModulo } from "@/lib/soporteModulos";
 import { irA } from "@/lib/navegacion";
 
 const ICONO: Record<string, LucideIcon> = {
   finanzas: CircleDollarSign,
+  contabilidad: BookOpen,
   planilla: Users,
   logistica: Truck,
   almacen: Warehouse,
@@ -24,6 +25,7 @@ const ICONO: Record<string, LucideIcon> = {
 /** Colores de cabecera por módulo (paleta Pizarra + acentos Petróleo y cobre). */
 const CABECERA: Record<string, { fondo: string; texto: string }> = {
   finanzas: { fondo: "#0F3D3E", texto: "#FFFFFF" },
+  contabilidad: { fondo: "#5D6B6B", texto: "#FFFFFF" },
   planilla: { fondo: "#253745", texto: "#FFFFFF" },
   logistica: { fondo: "#11212D", texto: "#FFFFFF" },
   almacen: { fondo: "#5D6B6B", texto: "#FFFFFF" },

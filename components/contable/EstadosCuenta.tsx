@@ -20,7 +20,7 @@ const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "
  * Los egresos salen solos de los gastos / facturas pagados, compras y adelantos con esa caja (lib/estadoCuenta.ts);
  * aquí solo se registran a mano los ingresos (saldo inicial, reposición) y ajustes.
  */
-export function EstadosCuenta({ anio, mes, onVerDiario }: { anio: number; mes: number | null; onVerDiario: () => void }) {
+export function EstadosCuenta({ anio, mes, onVerDiario }: { anio: number; mes: number | null; /** Sin él (Tesorería, que no ve los libros) no sale el botón. */ onVerDiario?: () => void }) {
   const facturas = useStore<Factura[]>(KEYS.FACTURAS, []);
   const compras = useStore<Compra[]>(KEYS.COMPRAS, []);
   const manuales = useStore<MovimientoCajaManual[]>(KEYS.MOV_CAJA, []);
@@ -119,9 +119,11 @@ export function EstadosCuenta({ anio, mes, onVerDiario }: { anio: number; mes: n
               <Button variant="secondary" onClick={exportarExcel}>
                 <FileSpreadsheet size={15} /> Exportar Excel
               </Button>
-              <Button variant="ghost" onClick={onVerDiario}>
-                <BookOpen size={15} /> Ver Libro Diario
-              </Button>
+              {onVerDiario && (
+                <Button variant="ghost" onClick={onVerDiario}>
+                  <BookOpen size={15} /> Ver Libro Diario
+                </Button>
+              )}
               {puedeRegistrar && (
                 <Button onClick={() => setNuevo(true)}>
                   <Plus size={15} /> Ingreso / ajuste

@@ -29,8 +29,9 @@ export interface DefinicionTarjeta {
 }
 
 export const TARJETAS_MODULOS: DefinicionTarjeta[] = [
-  { id: "finanzas", nombre: "Finanzas", resumen: "Pagos, contabilidad, cuentas por cobrar, impuestos y estados financieros. Paga lo que Logística pide por OC.", home: "/finanzas", peso: 2 },
-  { id: "planilla", nombre: "Planilla", resumen: "Cierre y pago de planilla (AFP/ONP y RH). Área estrecha dentro de Finanzas.", home: "/dashboard/planilla", peso: 2 },
+  { id: "finanzas", nombre: "Tesorería", resumen: "Pagos y gastos, cobranza, caja y bancos. Paga lo que Logística pide por OC. No ve libros ni estados financieros.", home: "/finanzas", peso: 2 },
+  { id: "contabilidad", nombre: "Contabilidad", resumen: "Libros, cierre mensual, estados financieros, ratios, impuestos, activos, costos y presupuesto.", home: "/contabilidad", peso: 2 },
+  { id: "planilla", nombre: "Planilla", resumen: "Trabajadores, contratistas, adelantos, cierre y pago de planilla (AFP/ONP y RH).", home: "/planilla", peso: 2 },
   { id: "logistica", nombre: "Logística", resumen: "Requerimientos por atender, cotizaciones, órdenes de compra, proveedores, transporte y catálogo de productos.", home: "/logistica", peso: 1 },
   { id: "almacen", nombre: "Almacén", resumen: "Pedidos internos, ingresos, stock, inventario, despachos y transferencias.", home: "/almacen", peso: 1 },
   { id: "produccion", nombre: "Producción", resumen: "Órdenes de producción, expedientes 26W, costos de fabricación y tiempos por etapa.", home: "/produccion", peso: 1 },

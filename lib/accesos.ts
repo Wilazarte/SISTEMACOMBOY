@@ -24,16 +24,17 @@ export const ESTADOS_ACCESO: Record<EstadoAcceso, { nombre: string; clase: strin
  * Área de trabajo asignable (arquitectura de 4 módulos, Williams 2026-12-07). La persona solo entra a ese módulo.
  * Debe coincidir con MODULOS en supabase/functions/gestionar-acceso/index.ts.
  * "almacen" tiene su propio menú, separado de Logística (Williams 2026-12-30); quien trabaja en las dos lleva una como
- * módulo adicional. "planilla" es un área más estrecha dentro de Finanzas (no abre pagos).
+ * módulo adicional. Finanzas son tres áreas separadas: "finanzas" (Tesorería), "contabilidad" y "planilla".
  * Los valores no cambian (ventas = Comercial) para no tocar las cuentas ya creadas.
  */
 export const MODULOS_ACCESO: { value: string; label: string }[] = [
   { value: "ventas", label: "Comercial" },
   { value: "logistica", label: "Logística" },
   { value: "produccion", label: "Producción" },
-  { value: "finanzas", label: "Finanzas" },
+  { value: "finanzas", label: "Tesorería" },
+  { value: "contabilidad", label: "Contabilidad" },
+  { value: "planilla", label: "Planilla" },
   { value: "almacen", label: "Almacén" },
-  { value: "planilla", label: "Finanzas › solo Planilla" },
   { value: "secocha", label: "Secocha (administrador de sede)" },
   { value: "abancay", label: "Abancay (administrador de sede)" },
   { value: "gerencia", label: "Gerencia (solo lectura)" },
@@ -65,7 +66,8 @@ const CATALOGO_DE_ACCESO: Record<string, Exclude<ModuloInicio, "soporte">> = {
   logistica: "logistica",
   almacen: "almacen",
   finanzas: "finanzas",
-  planilla: "finanzas",
+  contabilidad: "contabilidad",
+  planilla: "planilla",
   produccion: "produccion",
   ventas: "ventas",
 };

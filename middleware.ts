@@ -22,7 +22,7 @@ const esPublica = (ruta: string) => PUBLICAS_ERP_COMERCIAL.some((r) => ruta === 
 const esApi = (ruta: string) => ruta.startsWith("/api/") || ruta.startsWith("/erp/api/");
 
 /** Rutas de módulos cuyo permiso se revisa en el servidor (el resto solo exige sesión). */
-const MODULOS = ["/dashboard", RUTA_SUCURSAL, "/erp", "/gerencia", "/logistica", "/almacen", "/finanzas", "/produccion", "/ventas", "/soporte"];
+const MODULOS = ["/dashboard", RUTA_SUCURSAL, "/erp", "/gerencia", "/logistica", "/almacen", "/finanzas", "/contabilidad", "/planilla", "/produccion", "/ventas", "/soporte"];
 const enModulo = (ruta: string) => MODULOS.some((m) => ruta === m || ruta.startsWith(`${m}/`));
 
 export async function middleware(req: NextRequest) {
