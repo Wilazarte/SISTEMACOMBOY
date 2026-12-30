@@ -1841,7 +1841,7 @@ export type EdicionOC = Pick<OrdenCompra, "fecha" | "proveedor" | "ruc" | "forma
  * Además de data, sincroniza la columna fecha de la fila (puede venir desfasada de registros antiguos).
  */
 export async function editarOrdenCompra(id: string, d: EdicionOC, rol: Rol): Promise<OrdenCompra> {
-  if (!puede(rol, "oc.crear")) throw new ErpError("Solo Tesorería puede editar órdenes de compra.");
+  if (!puedeEmitirCompras(rol)) throw new ErpError("Solo Logística o Tesorería puede editar órdenes de compra.");
   const actual = getOrdenes().find((o) => o.id === id);
   if (!actual) throw new ErpError("Orden de compra no encontrada.");
   const motivo = motivoNoEditableOC(actual);
@@ -2134,7 +2134,7 @@ export const guiaTransporteCompleta = (t?: TransporteCompra): boolean =>
  * De fuera: exige guía (código o archivo), peso, n° de paquetes, empresa, fecha de envío y costo. No toca pagos ni stock.
  */
 export function registrarTransporteOC(ocId: string, t: TransporteCompra, rol: Rol): OrdenCompra {
-  if (!puede(rol, "oc.crear")) throw new ErpError("Solo Logística registra la guía de transporte de una compra.");
+  if (!puedeEmitirCompras(rol)) throw new ErpError("Solo Logística registra la guía de transporte de una compra.");
   const oc = getOrdenes().find((o) => o.id === ocId);
   if (!oc) throw new ErpError("OC no encontrada.");
   const sesion = getSesion();

@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { TrendingDown, AlertTriangle, ArrowRightLeft, Check, ChevronDown, ChevronUp, FileSpreadsheet, Lock, Mail, MessageCircle, MessageSquareWarning, Pencil, Send, Trash2, X } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Textarea, cn, ejecutar, toast } from "@/components/ui";
-import { KEYS, fechaPE, hoy, puede, r2, soles, useStore } from "@/lib/storage";
+import { KEYS, fechaPE, hoy, r2, soles, useStore } from "@/lib/storage";
+import { usePuedeEn } from "@/components/compras/usePuedeEn";
 import { etiquetaOpcion } from "@/lib/proveedores";
 import { EstadoRuc } from "@/components/EstadoRuc";
 import { AnalisisPrecios, useResumenPrecios } from "@/components/compras/AnalisisPrecios";
@@ -62,14 +63,15 @@ export function ListasProveedor({ rol, onIrCotizaciones }: { rol: Rol; onIrCotiz
   const [motivo, setMotivo] = useState("");
   const [enviar, setEnviar] = useState<ListaProveedor | null>(null);
   const [cotizar, setCotizar] = useState<ListaProveedor | null>(null);
-  const revisa = puede(rol, "req.revisar");
+  const puedeEn = usePuedeEn(rol);
+  const revisa = puedeEn("req.revisar");
   const { sesion } = useSesion();
   const { resumen } = useResumenPrecios();
   const [verPrecios, setVerPrecios] = useState(false);
   // La sugerencia de proveedor se muestra recién con el REQ aceptado (Williams 2026-11-27)
   const procesados = useStore<Requerimiento[]>(KEYS.REQS_PROCESADOS, []);
   const aceptados = new Set(procesados.filter((r) => r.estado !== "OBSERVADO").map((r) => r.id));
-  const cotiza = puede(rol, "coti.crear");
+  const cotiza = puedeEn("coti.crear");
 
   const orden: Record<string, number> = { ABIERTA: 0, ACEPTADA: 1, SOLICITADA: 2, COTIZADA: 3, RECHAZADA: 4 };
   const visibles = useMemo(
