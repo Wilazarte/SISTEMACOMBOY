@@ -278,7 +278,7 @@ export const DEF_REGISTROS: DefRegistro[] = [
     cerrados: ["AJUSTADO", "SIN DIFERENCIA"],
     campos: [
       { clave: "fecha", etiqueta: "Fecha del conteo", tipo: "fecha", requerido: true, enTabla: true },
-      { clave: "almacen", etiqueta: "Almacén", tipo: "select", opciones: ["TALLER PRINCIPAL", "SUCURSAL SECOCHA"], requerido: true, enTabla: true },
+      { clave: "almacen", etiqueta: "Almacén", tipo: "select", opciones: ["TALLER PRINCIPAL", "SUCURSAL SECOCHA", "SUCURSAL ABANCAY"], requerido: true, enTabla: true },
       { clave: "producto", etiqueta: "Producto", tipo: "texto", requerido: true, enTabla: true },
       { clave: "ubicacion", etiqueta: "Ubicación", tipo: "texto", enTabla: true },
       { clave: "contado", etiqueta: "Cantidad contada", tipo: "numero", requerido: true, enTabla: true },
