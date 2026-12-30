@@ -366,7 +366,15 @@ const MENUS_FINANZAS: Record<AreaFinanzas, [string, string[]][]> = {
     ["Presupuesto", ["presupuesto-area", "real-vs-presupuesto"]],
     PARA_LAS_TRES,
   ],
-  planilla: [["Planilla y personal", ["planilla", "trabajadores", "contratistas", "historial-planilla", "adelantos"]], PARA_LAS_TRES],
+  // Cada función de Planilla es un botón principal, sin submenú (Williams 2026-12-30)
+  planilla: [
+    ["Planilla periodo", ["planilla"]],
+    ["Trabajadores", ["trabajadores"]],
+    ["Contratistas", ["contratistas"]],
+    ["Historial de planilla (boletas)", ["historial-planilla"]],
+    ["Adelantos", ["adelantos"]],
+    PARA_LAS_TRES,
+  ],
 };
 
 function menuFinanzas(area: AreaFinanzas): AccionInicio[] {

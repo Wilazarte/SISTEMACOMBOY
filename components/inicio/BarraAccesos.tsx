@@ -134,7 +134,7 @@ interface Seccion {
   /** Módulo con el que se arma la URL de cada acción. */
   modulo: ModuloInicio;
   grupos: [string, AccionInicio[]][];
-  /** Sin panel: abre esta pantalla directo (Dashboard). */
+  /** Sin panel: abre esta pantalla directo (Dashboard, funciones de Planilla). */
   href?: string;
 }
 
@@ -143,6 +143,9 @@ const agrupar = (acciones: AccionInicio[]): [string, AccionInicio[]][] => {
   acciones.forEach((a) => m.set(a.grupo, [...(m.get(a.grupo) ?? []), a]));
   return [...m.entries()];
 };
+
+/** Grupo que es una sola función con su mismo nombre (Planilla, Williams 2026-12-30): se abre directo, sin panel. */
+const esFuncionSola = (g: string, acc: AccionInicio[]) => acc.length === 1 && acc[0].label === g;
 
 /**
  * Secocha (Williams 2026-11-17): la barra derecha es el menú. Un ícono por módulo (Ventas, Logística, ADM Secocha,
@@ -202,7 +205,14 @@ export function BarraAccesos({
     () =>
       secocha
         ? seccionesSecocha(sesion)
-        : agrupar(accionesPermitidas(sesion, modulo)).map(([g, acc]) => ({ id: g, label: corto(g), icono: ICONO_GRUPO[g] ?? LayoutGrid, modulo, grupos: [[g, acc]] })),
+        : agrupar(accionesPermitidas(sesion, modulo)).map(([g, acc]) => ({
+            id: g,
+            label: corto(g),
+            icono: esFuncionSola(g, acc) ? iconoAccion(acc[0].slug, acc[0].label) : ICONO_GRUPO[g] ?? LayoutGrid,
+            modulo,
+            grupos: [[g, acc]],
+            href: esFuncionSola(g, acc) ? urlBoton(modulo, acc[0]) : undefined,
+          })),
     [sesion, modulo, secocha]
   );
   // Sección marcada: la que tiene la acción abierta; en Secocha, si no hay acción, la del módulo actual
@@ -295,7 +305,7 @@ export function BarraAccesos({
             {panel.grupos.map(([g, acc]) => (
               <div key={g} className="flex flex-col gap-1">
                 {/* Secocha: cada grupo del módulo como subtítulo */}
-                {secocha && <p className="mt-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/55 first:mt-0">{corto(g)}</p>}
+                {secocha && !esFuncionSola(g, acc) && <p className="mt-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/55 first:mt-0">{corto(g)}</p>}
                 {acc.map((a) => {
                   const activa = a.slug === accionActiva && panel.modulo === modulo;
                   const I = iconoAccion(a.slug, a.label);
