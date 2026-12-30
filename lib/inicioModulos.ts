@@ -367,6 +367,8 @@ export function accionesPermitidas(sesion: Sesion | null, modulo: ModuloInicio):
   const permisos = permisosPlanta(sesion);
   return accionesDe(modulo).filter((a) => {
     if (a.externo) return true;
+    // Expediente 26W oculto para todos los módulos excepto SOPORTE (Williams 2026-12-30), hasta nuevo aviso
+    if (modulo !== "soporte" && a.grupo === EXP) return false;
     // Submódulo sin acceso (Soporte › Accesos): no aparece en el INICIO
     if (nivelDeAccion(sesion, modulo, a.slug) === "ninguno") return false;
     // Lista de precios propia de Secocha: el acceso aparece solo dentro de Secocha
