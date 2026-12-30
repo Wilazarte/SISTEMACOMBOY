@@ -11,23 +11,18 @@
 // =====================================================================
 
 import { useCallback, useEffect, useState } from "react";
+import { AREAS_ERP, nombreArea, type AreaERP } from "./areas";
 import { createClient } from "./supabase/client";
 
-export type ModuloPuente = "COMERCIAL" | "LOGISTICA" | "PRODUCCION" | "FINANZAS" | "GERENCIA";
+/** Cada área con su propio buzón (Williams 2026-12-30): Almacén aparte de Logística; Tesorería, Contabilidad y Planilla. */
+export type ModuloPuente = AreaERP;
 export type MiModuloPuente = ModuloPuente | "SOPORTE";
 export type EstadoPuente = "ENVIADA" | "RECIBIDA" | "ATENDIDA" | "RECHAZADA";
 
-export const NOMBRE_MODULO_PUENTE: Record<MiModuloPuente, string> = {
-  COMERCIAL: "Comercial",
-  LOGISTICA: "Logística y Almacén",
-  PRODUCCION: "Producción",
-  FINANZAS: "Finanzas",
-  GERENCIA: "Gerencia",
-  SOPORTE: "Soporte",
-};
+export const NOMBRE_MODULO_PUENTE = Object.fromEntries([...AREAS_ERP, "SOPORTE"].map((a) => [a, nombreArea(a)])) as Record<MiModuloPuente, string>;
 
-/** Módulos que envían (Gerencia solo recibe de Finanzas y mira). */
-export const MODULOS_ORIGEN: ModuloPuente[] = ["COMERCIAL", "LOGISTICA", "PRODUCCION", "FINANZAS"];
+/** Áreas que envían (Gerencia solo recibe y mira). */
+export const MODULOS_ORIGEN: ModuloPuente[] = AREAS_ERP.filter((a) => a !== "GERENCIA");
 
 export interface ReglaPuente {
   origen: ModuloPuente;
@@ -42,36 +37,45 @@ export interface ReglaPuente {
 
 const r = (origen: ModuloPuente, destino: ModuloPuente, tipo: string, etiqueta: string, exigeReferencia = false): ReglaPuente => ({ origen, destino, tipo, etiqueta, exigeReferencia });
 
-/** Matriz de límites. Mantener igual a puente_reglas (SQL 20270115). */
+/** Matriz de límites. Mantener igual a puente_reglas (SQL 20270115 y 20270310). */
 export const REGLAS: ReglaPuente[] = [
-  r("COMERCIAL", "LOGISTICA", "ORDEN_DESPACHO", "Orden de despacho", true),
+  r("COMERCIAL", "ALMACEN", "ORDEN_DESPACHO", "Orden de despacho", true),
+  r("COMERCIAL", "ALMACEN", "CONSULTA_STOCK", "Consulta de stock y plazo de entrega"),
   r("COMERCIAL", "LOGISTICA", "SOLICITUD_PRODUCTO", "Solicitud de producto o equipo nuevo"),
-  r("COMERCIAL", "LOGISTICA", "CONSULTA_STOCK", "Consulta de stock y plazo de entrega"),
   r("COMERCIAL", "LOGISTICA", "CONSULTA_PRECIO_COMPRA", "Consulta de precio de compra con flete"),
   r("COMERCIAL", "PRODUCCION", "PEDIDO_FABRICACION", "Pedido de fabricación (nota de pedido aprobada)", true),
   r("COMERCIAL", "PRODUCCION", "CONSULTA_PLAZO", "Consulta de plazo de fabricación"),
   r("COMERCIAL", "FINANZAS", "AVISO_VENTA_CREDITO", "Aviso de venta al crédito", true),
-  r("COMERCIAL", "FINANZAS", "SOLICITUD_NOTA_CREDITO", "Solicitud de nota de crédito o devolución", true),
+  r("COMERCIAL", "CONTABILIDAD", "SOLICITUD_NOTA_CREDITO", "Solicitud de nota de crédito o devolución", true),
   r("LOGISTICA", "FINANZAS", "SOLICITUD_PAGO_OC", "Solicitud de pago (orden de compra)", true),
   r("LOGISTICA", "FINANZAS", "SOLICITUD_PAGO_FLETE", "Solicitud de pago de flete / transporte", true),
   r("LOGISTICA", "FINANZAS", "RENDICION_CAJA_CHICA", "Rendición de caja chica"),
-  r("LOGISTICA", "COMERCIAL", "AVISO_STOCK", "Aviso de stock disponible"),
-  r("LOGISTICA", "COMERCIAL", "AVISO_DESPACHO", "Aviso de despacho listo / entregado", true),
+  r("LOGISTICA", "ALMACEN", "AVISO_LLEGADA", "Aviso de llegada de mercadería (OC o guía)", true),
   r("LOGISTICA", "COMERCIAL", "RESPUESTA_PRECIO_COMPRA", "Precio de compra con flete"),
-  r("LOGISTICA", "PRODUCCION", "AVISO_MATERIAL", "Aviso de material entregado a producción"),
-  r("PRODUCCION", "LOGISTICA", "REQUERIMIENTO_MATERIAL", "Requerimiento de materiales"),
-  r("PRODUCCION", "LOGISTICA", "AVISO_PT_TERMINADO", "Aviso de producto terminado para almacén", true),
+  r("ALMACEN", "LOGISTICA", "SOLICITUD_REPOSICION", "Solicitud de reposición de stock"),
+  r("ALMACEN", "LOGISTICA", "DIFERENCIA_RECEPCION", "Faltante o daño en la recepción", true),
+  r("ALMACEN", "COMERCIAL", "AVISO_STOCK", "Aviso de stock disponible"),
+  r("ALMACEN", "COMERCIAL", "AVISO_DESPACHO", "Aviso de despacho listo / entregado", true),
+  r("ALMACEN", "PRODUCCION", "AVISO_MATERIAL", "Aviso de material entregado a producción"),
+  r("PRODUCCION", "ALMACEN", "REQUERIMIENTO_MATERIAL", "Requerimiento de materiales"),
+  r("PRODUCCION", "ALMACEN", "AVISO_PT_TERMINADO", "Aviso de producto terminado para almacén", true),
   r("PRODUCCION", "COMERCIAL", "AVISO_PT_TERMINADO", "Aviso de producto terminado", true),
   r("PRODUCCION", "COMERCIAL", "FICHA_TECNICA", "Ficha técnica del equipo"),
-  r("PRODUCCION", "FINANZAS", "COSTO_PRODUCCION", "Costo de producción para validar", true),
+  r("PRODUCCION", "CONTABILIDAD", "COSTO_PRODUCCION", "Costo de producción para validar", true),
   r("FINANZAS", "LOGISTICA", "AVISO_PAGO", "Aviso de pago realizado", true),
   r("FINANZAS", "LOGISTICA", "OBSERVACION_OC", "Observación a una orden de compra", true),
   r("FINANZAS", "COMERCIAL", "AVISO_COBRO", "Aviso de cobro registrado", true),
   r("FINANZAS", "COMERCIAL", "ALERTA_CLIENTE_DEUDA", "Alerta de cliente con deuda vencida"),
-  r("FINANZAS", "PRODUCCION", "OBSERVACION_COSTO", "Costo validado u observado", true),
+  r("FINANZAS", "CONTABILIDAD", "SUSTENTO_PAGO", "Sustento de pago o cobro para registrar", true),
+  r("FINANZAS", "PLANILLA", "AVISO_PAGO_PLANILLA", "Aviso de planilla pagada", true),
   r("FINANZAS", "GERENCIA", "ESTADO_CUENTA", "Estado de cuenta"),
-  r("FINANZAS", "GERENCIA", "BALANCE", "Balance general"),
-  r("FINANZAS", "GERENCIA", "EEFF", "Estados financieros"),
+  r("CONTABILIDAD", "FINANZAS", "OBSERVACION_SUSTENTO", "Observación a un sustento de pago", true),
+  r("CONTABILIDAD", "FINANZAS", "SOLICITUD_PAGO_IMPUESTO", "Solicitud de pago de impuestos", true),
+  r("CONTABILIDAD", "PRODUCCION", "OBSERVACION_COSTO", "Costo validado u observado", true),
+  r("CONTABILIDAD", "GERENCIA", "BALANCE", "Balance general"),
+  r("CONTABILIDAD", "GERENCIA", "EEFF", "Estados financieros"),
+  r("PLANILLA", "FINANZAS", "SOLICITUD_PAGO_PLANILLA", "Solicitud de pago de planilla (solo el total del periodo)", true),
+  r("PLANILLA", "CONTABILIDAD", "RESUMEN_PLANILLA", "Resumen de planilla para registrar (solo totales)", true),
   // Entre sedes (SQL 20270127): Logística Arequipa <-> Logística Secocha. Es lo único que cruza de una sede a otra.
   { ...r("LOGISTICA", "LOGISTICA", "REQ_ENTRE_SEDES", "Requerimiento de mercadería a la otra sede"), entreSedes: true },
   { ...r("LOGISTICA", "LOGISTICA", "ENVIO_MERCADERIA", "Envío / traslado de mercadería (guía)", true), entreSedes: true },
@@ -85,11 +89,11 @@ export const reglasPara = (enSede: boolean): ReglaPuente[] => (enSede ? [] : REG
 
 /** Límites explícitos que se muestran en pantalla (lo que NO pasa por el puente). */
 export const LIMITES: string[] = [
-  "Finanzas no envía estados de cuenta, balances ni estados financieros a Producción, Logística ni Comercial: solo a Gerencia.",
-  "Ningún módulo envía a otro planilla, sueldos ni datos personales de trabajadores.",
-  "Comercial ve el precio de compra con flete, pero no el proveedor, los pagos ni las cuentas de Finanzas.",
-  "Cada usuario envía solo desde su módulo; Soporte puede enviar a nombre de cualquiera y ve todo. Gerencia solo mira.",
-  "Una solicitud de pago a Finanzas exige el N° de la orden de compra: sin OC no hay pago.",
+  "Tesorería (estados de cuenta) y Contabilidad (balances y estados financieros) los envían solo a Gerencia, a ninguna otra área.",
+  "Planilla envía solo totales del periodo, a Tesorería para el pago y a Contabilidad para el registro. Nunca sueldos ni datos personales de trabajadores.",
+  "Comercial ve el precio de compra con flete, pero no el proveedor, los pagos ni las cuentas de Tesorería.",
+  "Cada usuario envía solo desde sus áreas; Soporte puede enviar a nombre de cualquiera y ve todo. Gerencia solo mira.",
+  "Una solicitud de pago de Logística a Tesorería exige el N° de la orden de compra: sin OC no hay pago.",
   "Arequipa y Secocha tienen sus datos separados. Entre sedes solo se comunican por el chat, que queda registrado en Gestión documental.",
 ];
 
@@ -98,7 +102,7 @@ export const tiposDe = (origen: ModuloPuente, destino: ModuloPuente, enSede = fa
 /** Nombre del destino en el formulario: Logística → Logística es la otra sede. */
 export const nombreDestino = (origen: ModuloPuente, destino: ModuloPuente, enSede: boolean): string =>
   origen === "LOGISTICA" && destino === "LOGISTICA" ? (enSede ? "Logística Arequipa" : "Logística Secocha") : NOMBRE_MODULO_PUENTE[destino];
-/** "Logística y Almacén · Secocha" cuando el envío cruza de sede. */
+/** "Logística · Secocha" cuando el envío cruza de sede. */
 export const ladoEnvio = (e: EnvioPuente, lado: "origen" | "destino"): string => {
   const base = NOMBRE_MODULO_PUENTE[e[lado]];
   const entre = e.sede_origen && e.sede_destino && e.sede_origen !== e.sede_destino;
@@ -134,6 +138,8 @@ export interface EnvioPuente {
   atendido_por_nombre: string | null;
   atendido_en: string | null;
   historial: EventoPuente[];
+  /** true = enviado por áreas (SQL 20270310); los anteriores se reparten por el módulo de antes. */
+  area_nueva?: boolean | null;
   /** SQL 20270127: sede que envía y que recibe (distintas = Logística entre sedes). */
   sede_origen?: string | null;
   sede_destino?: string | null;
@@ -153,6 +159,7 @@ export interface NuevoEnvio {
   prioridad?: "NORMAL" | "URGENTE";
 }
 
+const FALTA_SQL_AREAS = "Falta correr en Supabase el SQL 20270310_areas_puente_avisos_chat.sql: hasta entonces el puente no reconoce Almacén, Contabilidad ni Planilla.";
 const FALTA_SQL = "El puente entre módulos aún no está activo: falta correr en Supabase el SQL 20270115_puente_modulos.sql.";
 const sinFuncion = (code?: string) => code === "42883" || code === "PGRST202" || code === "42P01" || code === "PGRST205";
 
@@ -191,6 +198,8 @@ export async function atenderEnvio(id: string, estado: Exclude<EstadoPuente, "EN
 
 interface EstadoPuenteHook {
   modulo: MiModuloPuente | null;
+  /** Todas las áreas del usuario: principal (primera) y adicionales. */
+  areas: MiModuloPuente[];
   envios: EnvioPuente[];
   cargando: boolean;
   error: string | null;
@@ -199,24 +208,25 @@ interface EstadoPuenteHook {
 
 /** Módulo del usuario y los envíos que RLS le deja ver (los suyos y los que recibe; Soporte y Gerencia, todos). */
 export function usePuente(): EstadoPuenteHook {
-  const [modulo, setModulo] = useState<MiModuloPuente | null>(null);
+  const [areas, setAreas] = useState<MiModuloPuente[]>([]);
   const [envios, setEnvios] = useState<EnvioPuente[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     const sb = createClient();
-    // puente_mi_modulo_sede (SQL 20270127): en Secocha solo Logística; si aún no existe, la de siempre
-    const modSede = await sb.rpc("puente_mi_modulo_sede");
+    // puente_mis_areas_sede (SQL 20270310): en otra sede solo Logística; si aún no existe, el módulo de antes
+    const porArea = await sb.rpc("puente_mis_areas_sede");
+    const faltaAreas = sinFuncion(porArea.error?.code);
     const [m, l] = await Promise.all([
-      sinFuncion(modSede.error?.code) ? sb.rpc("puente_mi_modulo") : Promise.resolve(modSede),
+      faltaAreas ? sb.rpc("puente_mi_modulo_sede") : Promise.resolve(porArea),
       sb.from("puente_solicitudes").select("*").order("creado_en", { ascending: false }).limit(300),
     ]);
     const e = m.error ?? l.error;
     if (e) setError(sinFuncion(e.code) ? FALTA_SQL : e.message);
     else {
-      setError(null);
-      setModulo((m.data as MiModuloPuente | null) ?? null);
+      setError(faltaAreas ? FALTA_SQL_AREAS : null);
+      setAreas([...new Set(([] as (MiModuloPuente | null)[]).concat(m.data as MiModuloPuente | MiModuloPuente[] | null).filter((a): a is MiModuloPuente => !!a))]);
       setEnvios((l.data ?? []) as EnvioPuente[]);
     }
     setCargando(false);
@@ -226,7 +236,7 @@ export function usePuente(): EstadoPuenteHook {
     void recargar();
     const sb = createClient();
     const canal = sb
-      .channel("erp-puente")
+      .channel(`erp-puente-${Math.random().toString(36).slice(2)}`) // único: lo usan el Puente y las tarjetas de Soporte
       .on("postgres_changes", { event: "*", schema: "public", table: "puente_solicitudes" }, () => void recargar())
       .subscribe();
     return () => {
@@ -234,5 +244,5 @@ export function usePuente(): EstadoPuenteHook {
     };
   }, [recargar]);
 
-  return { modulo, envios, cargando, error, recargar: () => void recargar() };
+  return { modulo: areas[0] ?? null, areas, envios, cargando, error, recargar: () => void recargar() };
 }

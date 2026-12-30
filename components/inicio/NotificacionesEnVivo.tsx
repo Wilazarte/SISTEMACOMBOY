@@ -1,11 +1,12 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import { nombreArea } from "@/lib/areas";
 import type { Sesion } from "@/lib/auth";
 import { claveAvisos, type ModuloInicio } from "@/lib/inicioModulos";
 import { irA } from "@/lib/navegacion";
 import { useNotificaciones } from "@/lib/notificaciones";
-import { NOMBRE_MODULO_NOTIF, abiertoPor, abrirAviso, abrirAvisoCalculado, useNotifFlujo, type NotifFlujo } from "@/lib/notificacionesFlujo";
+import { abiertoPor, abrirAviso, abrirAvisoCalculado, useNotifFlujo, type NotifFlujo } from "@/lib/notificacionesFlujo";
 
 // Notificaciones en vivo del INICIO (rediseño de Williams, 2026-10-30): siempre visibles, no detrás de la campana.
 // Fuente: tabla notificaciones (avisos del flujo 26W, en vivo por Realtime; RLS: su módulo o asignadas a él).
@@ -53,7 +54,7 @@ export function NotificacionesEnVivo({ sesion, modulo }: { sesion: Sesion | null
           titulo: n.titulo,
           detalle: (n.tipo === "REQ_ALMACEN"
             ? ["Almacén → Logística", n.mensaje, hace(n.created_at)]
-            : [NOMBRE_MODULO_NOTIF[n.modulo] ?? n.modulo, n.codigo_expediente, hace(n.created_at)]
+            : [nombreArea(n.modulo), n.codigo_expediente, hace(n.created_at)]
           ).concat(abiertoPor(n)).filter(Boolean).join(" · "),
           href: n.href ?? "",
           nueva: !n.leida,

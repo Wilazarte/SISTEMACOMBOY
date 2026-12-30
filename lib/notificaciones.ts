@@ -7,7 +7,7 @@
 // =====================================================================
 
 import { useMemo } from "react";
-import { RUTA_SUCURSAL, puedeVer, type Sesion } from "./auth";
+import { RUTA_SUCURSAL, puedeAbrir, puedeVer, rolesDe, type Sesion } from "./auth";
 import { getEquipos } from "./equipos";
 import { mantenimientosPendientes, normalizarActivo, type Activo } from "./activos";
 import { KEYS, bajoMinimo, enSucursal, fechaPE, hoy, soles, useStore } from "./storage";
@@ -151,10 +151,12 @@ export function useNotificaciones(sesionCompleta: Sesion | null): Notificacion[]
     if (ve("/dashboard/compras")) {
       // Requerimientos de Almacén por revisar (los que ya avisó la base, SQL 20261117, no se repiten)
       const conAviso = reqsConAviso(flujo.items);
-      for (const r of reqs.filter((x) => x.origen !== "SUCURSAL" && !conAviso.has(x.id)))
+      // Los revisa Logística: Tesorería y Planilla ya no los reciben (Williams 2026-12-30)
+      const deLogistica = rolesDe(sesion).includes("logistica") || perfilPlanta(sesion) === "soporte";
+      for (const r of reqs.filter((x) => deLogistica && x.origen !== "SUCURSAL" && !conAviso.has(x.id)))
         out.push({ clave: `req:${r.id}`, tipo: "requerimiento", titulo: `${r.numero} de Almacén por revisar`, detalle: `${r.sede} · ${r.solicitante} · ${r.items.length} producto(s)`, modulo: "Almacén → Logística", href: "/dashboard/compras?tab=nuevos", prioridad: 2 });
       // Facturas por pagar que vencen en los próximos días
-      for (const f of facturas) {
+      for (const f of puedeAbrir(sesion, "/dashboard/compras?tab=facturas") ? facturas : []) {
         if (f.estadoPago !== "POR_PAGAR" || !f.fechaVencimiento) continue;
         const d = diasHasta(f.fechaVencimiento.slice(0, 10), hoyStr);
         if (d < 0 || d > DIAS_AVISO_FACTURA) continue;
@@ -163,7 +165,7 @@ export function useNotificaciones(sesionCompleta: Sesion | null): Notificacion[]
           tipo: "factura",
           titulo: `Factura ${f.numero} ${d === 0 ? "vence hoy" : d === 1 ? "vence mañana" : `vence en ${d} días`}`,
           detalle: `${f.proveedor} · ${soles(f.total)}`,
-          modulo: "Tesorería / Compras",
+          modulo: "Tesorería",
           href: "/dashboard/compras?tab=facturas",
           prioridad: d === 0 ? 0 : 3,
         });

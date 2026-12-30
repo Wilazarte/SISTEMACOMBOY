@@ -24,7 +24,7 @@ export const MODULOS_ERP: Record<ModuloERP, DefModuloERP> = {
   comercial: { titulo: "Comercial", inicio: "ventas", home: "/ventas", descripcion: "Ventas, precios, clientes, cotizaciones, facturas, guías y orden de despacho" },
   logistica: { titulo: "Logística y Almacén", inicio: "logistica", home: "/logistica", descripcion: "Requerimientos, proveedores, compras, transporte, stock y despacho" },
   produccion: { titulo: "Producción", inicio: "produccion", home: "/produccion", descripcion: "Órdenes de producción, tiempos, costos y control de calidad" },
-  finanzas: { titulo: "Finanzas", inicio: "finanzas", home: "/finanzas", descripcion: "Pagos, contabilidad, cuentas por cobrar, planilla e impuestos" },
+  finanzas: { titulo: "Tesorería, Contabilidad y Planilla", inicio: "finanzas", home: "/finanzas", descripcion: "Pagos, contabilidad, cuentas por cobrar, planilla e impuestos" },
 };
 
 /** Orden en que se muestran los 4 módulos (fila de módulos de SOPORTE, Accesos). */

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, ChevronDown, ChevronLeft, ClipboardList, Download, FileText, Lock, MessageSquare, Paperclip, Pin, PinOff, Search, Send, Users, Video, X } from "lucide-react";
+import { nombreArea } from "@/lib/areas";
 import type { Sesion } from "@/lib/auth";
 import { estiloSeccion } from "@/lib/seccionColor";
 import { MAX_ADJUNTO, esAudio, esImagen, esVideo, puedeChatLogisticaSedes, sonarAlerta, tamanoLegible, useChatGlobal, type CanalChat, type Contacto, type MensajeChat } from "@/lib/chat";
@@ -14,10 +15,7 @@ import { getSucursalActual } from "@/lib/sucursalActual";
 
 /** Pestañas del chat: conversación, contactos (alias), solicitudes entre módulos y avisos del sistema. */
 type Vista = "chat" | "contactos" | "solicitudes" | "avisos";
-/** Módulos a los que se puede pedir algo (puente entre módulos). */
-const NOMBRE_DESTINO: Record<string, string> = { LOGISTICA: "Logística", FINANZAS: "Finanzas", PRODUCCION: "Producción", COMERCIAL: "Comercial", GERENCIA: "Gerencia", ALMACEN: "Almacén" };
-const nombreModulo = (c?: string | null) => (c ? (NOMBRE_DESTINO[c] ?? c) : "");
-const MODULOS_DESTINO = ["LOGISTICA", "FINANZAS", "PRODUCCION", "COMERCIAL", "GERENCIA"] as const;
+const nombreModulo = nombreArea;
 
 /** Evento para abrir la barra del chat desde cualquier pantalla: window.dispatchEvent(new Event(EV_ABRIR_CHAT)). */
 export const EV_ABRIR_CHAT = "erp:abrir-chat";
@@ -60,7 +58,9 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
     pendientesMios,
     ultimoVisible,
     marcarSolicitudesVistas,
-    miModulo,
+    miArea,
+    paraMi,
+    areasDestino,
     enviar,
     llamar,
     solicitar,
@@ -257,7 +257,7 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
             <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" aria-hidden />
             {contacto ? (
               <>
-                <Lock size={10} /> Privado · {contacto.modulo ?? "sin módulo"}
+                <Lock size={10} /> Privado · {nombreModulo(contacto.modulo) || "sin módulo"}
               </>
             ) : (
               <>
@@ -352,7 +352,9 @@ export function ChatGlobal({ sesion, modulo, abierto, setAbierto }: { sesion: Se
           sinLeerPorContacto={sinLeerPorContacto}
           solicitudes={solicitudes}
           miUsuario={sesion.usuario}
-          miModulo={miModulo}
+          miArea={miArea}
+          paraMi={paraMi}
+          areasDestino={areasDestino}
           avisos={avisos}
           onContacto={(c) => {
             setContacto(c);
@@ -577,7 +579,9 @@ function PanelExtra({
   sinLeerPorContacto,
   solicitudes,
   miUsuario,
-  miModulo,
+  miArea,
+  paraMi,
+  areasDestino,
   avisos,
   onContacto,
   onSolicitar,
@@ -589,7 +593,9 @@ function PanelExtra({
   sinLeerPorContacto: (id: string) => number;
   solicitudes: MensajeChat[];
   miUsuario: string;
-  miModulo: string | null;
+  miArea: string | null;
+  paraMi: (m: MensajeChat) => boolean;
+  areasDestino: string[];
   avisos: NotifFlujo[];
   onContacto: (c: Contacto) => void;
   onSolicitar: (destino: string, texto: string) => Promise<string | null>;
@@ -598,14 +604,15 @@ function PanelExtra({
 }) {
   const router = useRouter();
   const [buscar, setBuscar] = useState("");
-  const [destino, setDestino] = useState<string>(miModulo === "FINANZAS" ? "LOGISTICA" : "FINANZAS");
+  const [elegido, setDestino] = useState<string>("");
   const [detalle, setDetalle] = useState("");
   const [err, setErr] = useState("");
   const [enviando, setEnviando] = useState(false);
 
   const q = buscar.trim().toLowerCase();
   const filtrados = contactos.filter((c) => !q || `${c.alias} ${c.nombre ?? ""}`.toLowerCase().includes(q));
-  const destinos = MODULOS_DESTINO.filter((m) => m !== miModulo);
+  const destinos = areasDestino.filter((m) => m !== miArea);
+  const destino = destinos.includes(elegido) ? elegido : destinos.includes("FINANZAS") ? "FINANZAS" : destinos[0];
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     if (enviando) return;
@@ -666,7 +673,7 @@ function PanelExtra({
         <p className="pt-1 text-[12px] font-bold uppercase tracking-wide text-[#4b5563]">Solicitudes ({solicitudes.length})</p>
         {solicitudes.length === 0 && <p className="text-[12px] text-[#4b5563]">No hay solicitudes.</p>}
         {[...solicitudes].reverse().map((m) => {
-          const para = m.destino_modulo === miModulo;
+          const para = paraMi(m);
           return (
             <div key={m.id} className={`rounded-lg border bg-white p-2.5 shadow-sm ${!m.atendida && para ? "border-[#f59e0b]" : "border-[#d1d5db]"}`}>
               <span className="block text-[11px] font-semibold text-[#6b7280]">

@@ -23,10 +23,11 @@ import {
   type ModuloPuente,
   type NuevoEnvio,
 } from "@/lib/puente";
+import { esDeMisAreas } from "@/lib/areas";
 import { getSucursalActual } from "@/lib/sucursalActual";
 
-// Puente entre módulos (Williams, 2026-12-07): bandeja única de solicitudes, órdenes y avisos entre Comercial,
-// Logística y Almacén, Producción y Finanzas, con los límites de lib/puente.ts (la base los vuelve a validar).
+// Puente entre módulos (Williams, 2026-12-07; por área desde 2026-12-30): bandeja única de solicitudes, órdenes y
+// avisos entre Comercial, Logística, Almacén, Producción, Tesorería, Contabilidad y Planilla, con los límites de lib/puente.ts (la base los vuelve a validar).
 // Cada envío guarda quién lo envió y quién lo atendió por su nombre. Nada se borra.
 
 type Vista = "recibidas" | "enviadas" | "nuevo" | "limites";
@@ -43,29 +44,31 @@ const fechaHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("e
 const COLOR_ESTADO: Record<string, string> = { ENVIADA: "text-[#fbbf24]", RECIBIDA: "text-[#60a5fa]", ATENDIDA: "text-[#34d399]", RECHAZADA: "text-[#ff6a5f]" };
 
 export function PuenteModulos() {
-  const { modulo, envios, cargando, error, recargar } = usePuente();
+  const { modulo, areas, envios, cargando, error, recargar } = usePuente();
   const params = useSearchParams();
   const [vista, setVista] = useState<Vista>("recibidas");
   const [abierto, setAbierto] = useState<EnvioPuente | null>(null);
   const [respuesta, setRespuesta] = useState("");
   const esSoporte = modulo === "SOPORTE";
   const soloMira = modulo === "GERENCIA";
-  const miOrigen: ModuloPuente | null = modulo && modulo !== "SOPORTE" && modulo !== "GERENCIA" ? modulo : null;
+  // Quien trabaja en más de un área elige desde cuál envía
+  const misOrigenes = MODULOS_ORIGEN.filter((m) => esSoporte || areas.includes(m));
   // Secocha (Williams 2026-12-08): solo Logística Secocha <-> Logística Arequipa; nada más cruza de sede
   const enSede = enSucursal() && !esSoporte;
   const reglas = reglasPara(enSede);
 
   // Formulario
-  const [origen, setOrigen] = useState<ModuloPuente>("COMERCIAL");
+  const [origen, setOrigen] = useState<ModuloPuente | null>(null);
   const [f, setF] = useState<Omit<NuevoEnvio, "origen">>({ destino: "LOGISTICA", tipo: "", asunto: "" });
   const [subiendo, setSubiendo] = useState(false);
-  const origenEfectivo: ModuloPuente = miOrigen ?? origen;
+  const principal = misOrigenes.find((m) => m === modulo) ?? misOrigenes[0];
+  const origenEfectivo: ModuloPuente = origen && misOrigenes.includes(origen) ? origen : (principal ?? "COMERCIAL");
   const destinos = destinosDe(origenEfectivo, enSede);
   const tipos = tiposDe(origenEfectivo, f.destino, enSede);
   const regla = reglas.find((x) => x.origen === origenEfectivo && x.destino === f.destino && x.tipo === f.tipo);
 
   useEffect(() => {
-    if (!destinos.includes(f.destino)) setF((x) => ({ ...x, destino: destinos[0], tipo: "" }));
+    if (destinos.length && !destinos.includes(f.destino)) setF((x) => ({ ...x, destino: destinos[0], tipo: "" }));
     else if (f.tipo && !tipos.some((t) => t.tipo === f.tipo)) setF((x) => ({ ...x, tipo: "" }));
   }, [origenEfectivo, f.destino, f.tipo, destinos, tipos]);
 
@@ -80,12 +83,12 @@ export function PuenteModulos() {
 
   // Logística entre sedes (origen y destino son LOGISTICA): recibida si la sede destino es la mía
   const recibidas = useMemo(
-    () => envios.filter((e) => esSoporte || soloMira || (esEntreSedes(e) ? recibeMiSede(e) : e.destino === modulo)),
-    [envios, modulo, esSoporte, soloMira]
+    () => envios.filter((e) => esSoporte || soloMira || (esEntreSedes(e) ? recibeMiSede(e) : esDeMisAreas(e.destino, e.area_nueva, areas))),
+    [envios, areas, esSoporte, soloMira]
   );
   const enviadas = useMemo(
-    () => envios.filter((e) => esSoporte || soloMira || (esEntreSedes(e) ? !recibeMiSede(e) : e.origen === modulo)),
-    [envios, modulo, esSoporte, soloMira]
+    () => envios.filter((e) => esSoporte || soloMira || (esEntreSedes(e) ? !recibeMiSede(e) : esDeMisAreas(e.origen, e.area_nueva, areas))),
+    [envios, areas, esSoporte, soloMira]
   );
   const porAtender = recibidas.filter((e) => e.estado === "ENVIADA" || e.estado === "RECIBIDA");
   const lista = vista === "enviadas" ? enviadas : recibidas;
@@ -124,7 +127,7 @@ export function PuenteModulos() {
       recargar();
     }
   };
-  const puedeAtender = !!abierto && (esSoporte || (abierto.destino === modulo && (!esEntreSedes(abierto) || recibeMiSede(abierto)))) && (abierto.estado === "ENVIADA" || abierto.estado === "RECIBIDA");
+  const puedeAtender = !!abierto && (esSoporte || (esEntreSedes(abierto) ? abierto.destino === modulo && recibeMiSede(abierto) : esDeMisAreas(abierto.destino, abierto.area_nueva, areas))) && (abierto.estado === "ENVIADA" || abierto.estado === "RECIBIDA");
 
   return (
     <div className="w-full space-y-4 text-white">
@@ -133,8 +136,8 @@ export function PuenteModulos() {
         <p className="text-[13px] text-[#9CA3AF]">
           {enSede
             ? "Secocha tiene sus datos separados de Arequipa. Por aquí solo se comunican Logística Secocha y Logística Arequipa (requerimientos, envíos de mercadería, recepción y consultas)."
-            : "Solicitudes, órdenes y avisos entre Comercial, Logística y Almacén, Producción y Finanzas. Cada módulo solo envía lo que tiene permitido y queda registrado quién envió y quién atendió. Con Secocha solo se comunica Logística."}
-          {modulo && ` Usted entra como: ${NOMBRE_MODULO_PUENTE[modulo]}.`}
+            : "Solicitudes, órdenes y avisos entre Comercial, Logística, Almacén, Producción, Tesorería, Contabilidad y Planilla. Cada área solo envía lo que tiene permitido y queda registrado quién envió y quién atendió. Con Secocha solo se comunica Logística."}
+          {modulo && ` Usted entra como: ${areas.map((a) => NOMBRE_MODULO_PUENTE[a]).join(", ")}.`}
         </p>
       </header>
 
@@ -143,7 +146,7 @@ export function PuenteModulos() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <ErpStatsCard icono={<Inbox size={18} />} titulo="Por atender" valor={String(porAtender.length)} alerta={porAtender.length > 0} />
         <ErpStatsCard icono={<Send size={18} />} titulo="Enviados" valor={String(enviadas.length)} />
-        <ErpStatsCard icono={<ShieldAlert size={18} />} titulo="Tipos permitidos" valor={String(miOrigen ? reglas.filter((x) => x.origen === miOrigen).length : reglas.length)} />
+        <ErpStatsCard icono={<ShieldAlert size={18} />} titulo="Tipos permitidos" valor={String(esSoporte || soloMira ? reglas.length : reglas.filter((x) => misOrigenes.includes(x.origen)).length)} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -195,11 +198,11 @@ export function PuenteModulos() {
       {vista === "nuevo" && !soloMira && (
         <div className="space-y-3 rounded-xl border border-white/[0.08] glass-card p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field label="De (módulo que envía)">
-              {esSoporte ? (
-                <Select value={origen} onChange={(e) => setOrigen(e.target.value as ModuloPuente)} options={MODULOS_ORIGEN.map((m) => ({ value: m, label: NOMBRE_MODULO_PUENTE[m] }))} />
+            <Field label="De (área que envía)">
+              {misOrigenes.length > 1 ? (
+                <Select value={origenEfectivo} onChange={(e) => setOrigen(e.target.value as ModuloPuente)} options={misOrigenes.map((m) => ({ value: m, label: NOMBRE_MODULO_PUENTE[m] }))} />
               ) : (
-                <Input value={miOrigen ? `${NOMBRE_MODULO_PUENTE[miOrigen]}${enSede ? ` · ${getSucursalActual().nombre}` : ""}` : "Sin módulo asignado"} disabled />
+                <Input value={misOrigenes.length ? `${NOMBRE_MODULO_PUENTE[origenEfectivo]}${enSede ? ` · ${getSucursalActual().nombre}` : ""}` : "Sin módulo asignado"} disabled />
               )}
             </Field>
             <Field label="Para">
@@ -234,7 +237,7 @@ export function PuenteModulos() {
             </label>
           </div>
           <div className="flex justify-end">
-            <Button onClick={() => void enviar()} disabled={subiendo || !f.tipo || (!miOrigen && !esSoporte)}>
+            <Button onClick={() => void enviar()} disabled={subiendo || !f.tipo || !misOrigenes.length}>
               <Send size={14} /> Enviar
             </Button>
           </div>
