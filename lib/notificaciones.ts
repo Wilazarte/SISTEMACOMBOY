@@ -19,16 +19,13 @@ import { avisoOD, odsNuevas } from "./ventas";
 import { avisosExpedientes, useExpedientes } from "./expedientes";
 import { perfilPlanta } from "./permisosPlanta";
 import { reqsConAviso, useNotifFlujo } from "./notificacionesFlujo";
-import { rutasDelModulo } from "./modulosERP";
 
 /**
- * Avisos solo del MÓDULO PRINCIPAL (Williams 2026-12-07): quien tiene módulos adicionales (perfiles.roles_extra)
- * puede ENTRAR a ellos, pero la campana y el INICIO le avisan solo de su módulo principal. SOPORTE ve todo.
+ * Avisos de TODOS los módulos del usuario (decisión de Williams 2026-12-30): la campana y el INICIO muestran los avisos
+ * de su módulo principal y de sus módulos adicionales (perfiles.roles_extra). Espejo SQL: 20270308.
  */
 export function sesionModuloPrincipal(sesion: Sesion | null): Sesion | null {
-  if (!sesion || !(sesion.rolesExtra ?? []).length) return sesion;
-  const principal: Sesion = { ...sesion, rolesExtra: [] };
-  return { ...principal, modulos: rutasDelModulo(principal) };
+  return sesion;
 }
 
 export type TipoNotif = "despacho" | "requerimiento" | "factura" | "qc" | "stock" | "sucursal" | "producto" | "expediente" | "activo";
