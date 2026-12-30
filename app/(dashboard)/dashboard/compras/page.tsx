@@ -184,7 +184,7 @@ export default function ComprasPage() {
   const sesion = getSesion();
   const veCompras = puedeVer(sesion, "/dashboard/compras");
   const vePlanilla = puedeVer(sesion, "/dashboard/planilla");
-  const [tab, setTab] = useState<Tab>(!veCompras ? "planilla" : puede(rol, "compra.crear") ? "registrar" : "antecedentes");
+  const [tab, setTab] = useState<Tab>(!veCompras ? "planilla" : puedeEn("compra.crear") ? "registrar" : "antecedentes");
   // Contador de la pestaña Planilla (solo se descarga si el usuario ve planilla)
   const trabajadores = useStore<Trabajador[]>(KEYS.TRABAJADORES, [], vePlanilla);
   const activos = trabajadores.filter((t) => t.activo && !esContratista(t)).length;
