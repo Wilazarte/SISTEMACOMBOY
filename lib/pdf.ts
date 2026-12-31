@@ -2589,19 +2589,31 @@ export function pdfRegistroPagos(d: {
 }): void {
   const hoyIso = new Date().toISOString().slice(0, 10);
   const head = ["Periodo", "N°", "Trabajador", "DNI", "Puesto", "Días", "Bruto S/", "AFP/ONP S/", "Bonos S/", "Adelantos S/", "Total pagado S/"];
-  const body = d.filas.map((f) => [
-    f.periodo,
-    f.trabajador_id,
-    f.nombre,
-    f.dni || "-",
-    f.cargo || "-",
-    String(f.dias),
-    soles(f.bruto).replace(/^S\/\s*/, ""),
-    soles(f.descuento_afp).replace(/^S\/\s*/, ""),
-    soles(f.conceptos).replace(/^S\/\s*/, ""),
-    soles(f.adelantos).replace(/^S\/\s*/, ""),
-    soles(f.total_pagar).replace(/^S\/\s*/, ""),
-  ]);
+  const sinS = (x: number) => soles(Math.round(x * 100) / 100).replace(/^S\/\s*/, "");
+  // Agrupa por periodo (en el orden de la lista) y cierra cada grupo con una fila de suma: adelantos y total pagado
+  const grupos = new Map<string, typeof d.filas>();
+  d.filas.forEach((f) => grupos.set(f.periodo, [...(grupos.get(f.periodo) ?? []), f]));
+  const body: (string | number)[][] = [];
+  grupos.forEach((filas, periodo) => {
+    filas.forEach((f) =>
+      body.push([
+        f.periodo,
+        f.trabajador_id,
+        f.nombre,
+        f.dni || "-",
+        f.cargo || "-",
+        String(f.dias),
+        sinS(f.bruto),
+        sinS(f.descuento_afp),
+        sinS(f.conceptos),
+        sinS(f.adelantos),
+        sinS(f.total_pagar),
+      ])
+    );
+    const sumAd = filas.reduce((a, f) => a + f.adelantos, 0);
+    const sumTot = filas.reduce((a, f) => a + f.total_pagar, 0);
+    body.push([`SUMA ${periodo}`, "", "", "", "", "", "", "", "", sinS(sumAd), sinS(sumTot)]);
+  });
   const total = d.filas.reduce((a, f) => a + f.total_pagar, 0);
   guardar(
     construir({
