@@ -434,6 +434,18 @@ export default function PlanillaTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [periodosVista, trabajadores, liquidaciones, excel, asistencia, conceptos.lista, adelantos.grupos, regimen, pagosPeriodo]
   );
+  // Ver días: todos los días de la ventana (periodo, Excel importado y marcas guardadas), también los sin marcas,
+  // para poder justificar faltas. Sin esto, un periodo semanal solo mostraba su semana y los días sin marcas no salían.
+  const ventanaDias = (t: TrabajadorCalc, excelVentana: { desde: string; hasta: string } | null) => {
+    const fechasMarcadas = t.fechasReloj ? [...t.fechasReloj.keys()].sort() : [];
+    const cand = [
+      rangoPeriodo(t.periodoFila || normalizarPeriodo(periodo)),
+      excelVentana,
+      fechasMarcadas.length ? { desde: fechasMarcadas[0], hasta: fechasMarcadas[fechasMarcadas.length - 1] } : null,
+    ].filter((x): x is { desde: string; hasta: string } => !!x && !!x.desde && !!x.hasta);
+    if (!cand.length) return null;
+    return { desde: cand.map((x) => x.desde).sort()[0], hasta: cand.map((x) => x.hasta).sort().slice(-1)[0] };
+  };
   const liqDe = (p: string) => liquidacionDe(liquidaciones, p);
   const claveDe = (p: string) => {
     const b = baseDe(p);
@@ -1445,7 +1457,7 @@ export default function PlanillaTab() {
             fechas={t.fechasReloj ?? (t.reloj.dias === 0 ? new Map() : null)}
             diasReloj={t.reloj.dias}
             justificados={t.justificadosLista}
-            rango={rangoPeriodo(t.periodoFila || periodo) ?? (excel ? { desde: excel.desde, hasta: excel.hasta } : null)}
+            rango={ventanaDias(t, excel ? { desde: excel.desde, hasta: excel.hasta } : null)}
             editable={!motivo}
             motivoNoEditable={motivo}
             onClose={() => setDiasDe(null)}
