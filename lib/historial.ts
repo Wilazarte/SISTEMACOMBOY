@@ -5,7 +5,7 @@
 
 import { getSesion } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/client";
-import { ErpError, normalizarPeriodo, r2 } from "@/lib/storage";
+import { ErpError, getTrabajadores, normalizarPeriodo, r2 } from "@/lib/storage";
 import { marcarConceptosPagados } from "@/lib/conceptos";
 
 export interface HistorialPlanilla {
@@ -344,7 +344,17 @@ export interface FilaRegistroPago {
  * Registro de pagos de planilla: todos los cierres guardados, filtrados por nombre o DNI y por periodo
  * (el periodo se busca como texto: "ABRIL 2026", "SEMANA 14", "MENSUAL - DICIEMBRE 2026"...).
  */
-export async function registroPagos(f: { nombre?: string; periodo?: string }): Promise<FilaRegistroPago[]> {
+export interface FiltroRegistroPagos {
+  nombre?: string; // nombre o DNI
+  periodo?: string; // texto dentro del periodo ("ABRIL 2026", "SEMANA 14")
+  desde?: string; // fecha de cierre desde (YYYY-MM-DD)
+  hasta?: string; // fecha de cierre hasta (YYYY-MM-DD)
+  trabajadorId?: string; // N° del trabajador
+  regimen?: "PLANILLA" | "RH" | ""; // tipo de contrato: planilla (AFP/ONP) o RH (sin AFP/ONP)
+  area?: string; // área de trabajo (de la ficha del trabajador)
+}
+
+export async function registroPagos(f: FiltroRegistroPagos): Promise<FilaRegistroPago[]> {
   const sb = createClient();
   const [cab, det] = await Promise.all([sb.from("planilla_historial").select("id, periodo, fecha_cierre"), sb.from("planilla_historial_detalle").select("*")]);
   if (cab.error) throw errorHistorial(cab.error);
@@ -352,10 +362,25 @@ export async function registroPagos(f: { nombre?: string; periodo?: string }): P
   const porId = new Map((cab.data ?? []).map((h) => [String(h.id), h as { periodo: string; fecha_cierre: string }]));
   const texto = f.nombre?.trim().toLowerCase() ?? "";
   const periodo = f.periodo?.trim().toUpperCase() ?? "";
+  const areaPorId = new Map(getTrabajadores().map((t) => [t.id, (t.areaTrabajo ?? "").trim()]));
   return (det.data ?? [])
     .map((r) => aDetalle(r as Record<string, unknown>))
     .map((d) => ({ d, c: porId.get(d.historial_id) }))
-    .filter(({ d, c }) => c && (!periodo || c.periodo.toUpperCase().includes(periodo)) && (!texto || `${d.nombre} ${d.dni ?? ""}`.toLowerCase().includes(texto)))
+    .filter(({ d, c }) => {
+      if (!c) return false;
+      const fecha = (c.fecha_cierre ?? "").slice(0, 10);
+      // Pagos RH llevan "· RH" en la clave del periodo ("ABRIL 2026 · RH · DIARIO"); lo demás es planilla
+      const esRH = /(^|\s·\s)RH(\s·|$)/.test(c.periodo);
+      return (
+        (!periodo || c.periodo.toUpperCase().includes(periodo)) &&
+        (!f.desde || fecha >= f.desde) &&
+        (!f.hasta || fecha <= f.hasta) &&
+        (!texto || `${d.nombre} ${d.dni ?? ""}`.toLowerCase().includes(texto)) &&
+        (!f.trabajadorId || d.trabajador_id === f.trabajadorId) &&
+        (!f.regimen || (f.regimen === "RH") === esRH) &&
+        (!f.area || areaPorId.get(d.trabajador_id) === f.area)
+      );
+    })
     .map(({ d, c }) => ({
       periodo: c!.periodo,
       fecha_cierre: c!.fecha_cierre ?? "",
