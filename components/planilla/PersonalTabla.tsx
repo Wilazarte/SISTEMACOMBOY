@@ -1,17 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileDown, FileSpreadsheet, Search, Users, X } from "lucide-react";
+import { FileDown, FileSpreadsheet, FileText, Search, Users, X } from "lucide-react";
 import { Button, Card, CardHeader, Empty, Input, Select, Table, Td, cn, toast } from "@/components/ui";
 import { BotonFiltros } from "@/components/ui/BotonFiltros";
 import { useTogglePanel } from "@/hooks/useTogglePanel";
-import { TIPOS_SUELDO, soles } from "@/lib/storage";
+import { AFP_OPTIONS, TIPOS_SUELDO, fechaPE, frecuenciaPagoDe, soles } from "@/lib/storage";
 import { guardarExcel } from "@/lib/guardarArchivo";
-import { pdfPersonal, type FilaPersonalReporte } from "@/lib/pdf";
+import { pdfFichaTrabajador, pdfPersonal, type FilaPersonalReporte } from "@/lib/pdf";
 import type { TipoSueldo, Trabajador } from "@/lib/types";
 
 const tipoSueldoTxt = (t: Trabajador) => TIPOS_SUELDO[t.tipoSueldo as TipoSueldo]?.label ?? String(t.tipoSueldo ?? "");
 const hoyIso = () => new Date().toISOString().slice(0, 10);
+// Mismo criterio que la planilla: afpTipo SIN = RH (sin AFP/ONP); el resto va en planilla con AFP/ONP
+const regimenTxt = (t: Trabajador) => (t.afpTipo === "SIN" ? "RH" : "Planilla (AFP/ONP)");
+const periodoPagoTxt = (t: Trabajador) => (frecuenciaPagoDe(t) === "MENSUAL" ? "Mensual" : "Semanal");
+const pensionTxt = (t: Trabajador) => AFP_OPTIONS[t.afpTipo]?.label ?? String(t.afpTipo ?? "-");
 
 /**
  * Tabla de personal (estilo Excel) para Planilla: N° · Trabajador · DNI · Sueldo · Área de trabajo · Cargo.
@@ -50,7 +54,27 @@ export function PersonalTabla({ trabajadores }: { trabajadores: Trabajador[] }) 
       areaTrabajo: t.areaTrabajo ?? "",
       cargo: t.cargo ?? "",
       activo: t.activo,
+      regimen: regimenTxt(t),
+      periodoPago: periodoPagoTxt(t),
+      fechaIngreso: t.fechaIngreso ?? "",
     }));
+
+  const fichaPDF = (t: Trabajador) =>
+    pdfFichaTrabajador({
+      id: t.id,
+      nombre: t.nombre,
+      dni: t.dni ?? "",
+      cargo: t.cargo ?? "",
+      areaTrabajo: t.areaTrabajo ?? "",
+      sede: t.sede ?? "",
+      fechaIngreso: t.fechaIngreso ?? "",
+      regimen: regimenTxt(t),
+      pension: pensionTxt(t),
+      sueldo: t.sueldo,
+      tipoSueldo: tipoSueldoTxt(t),
+      periodoPago: periodoPagoTxt(t),
+      activo: t.activo,
+    });
 
   const exportarExcel = async () => {
     if (!filas.length) return toast("No hay trabajadores para exportar con estos filtros", "error");
@@ -61,14 +85,17 @@ export function PersonalTabla({ trabajadores }: { trabajadores: Trabajador[] }) 
         "N°": i + 1,
         Trabajador: f.nombre,
         DNI: f.dni,
+        Régimen: f.regimen,
         "Sueldo (S/)": f.sueldo,
         "Tipo de sueldo": f.tipoSueldo,
+        "Periodo de pago": f.periodoPago,
+        Puesto: f.cargo,
+        "Fecha de inicio": f.fechaIngreso,
         "Área de trabajo": f.areaTrabajo,
-        Cargo: f.cargo,
         Estado: f.activo ? "Activo" : "Inactivo",
       }))
     );
-    hoja["!cols"] = [{ wch: 5 }, { wch: 36 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 10 }];
+    hoja["!cols"] = [{ wch: 5 }, { wch: 36 }, { wch: 12 }, { wch: 18 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 22 }, { wch: 14 }, { wch: 22 }, { wch: 10 }];
     XLSX.utils.book_append_sheet(libro, hoja, "Personal");
     await guardarExcel(libro, `Personal-planilla-${hoyIso()}.xlsx`);
   };
@@ -127,7 +154,7 @@ export function PersonalTabla({ trabajadores }: { trabajadores: Trabajador[] }) 
       ) : (
         <Table
           tarjetas
-          head={["N°", "Trabajador", "DNI", "Sueldo", "Área de trabajo", "Cargo"]}
+          head={["N°", "Trabajador", "DNI", "Régimen", "Sueldo", "Pago", "Área de trabajo", "Puesto", "Inicio", "Ficha"]}
         >
           {filas.map((t, i) => (
             <tr key={t.id} className={cn(!t.activo && "text-slate-400")}>
@@ -137,12 +164,26 @@ export function PersonalTabla({ trabajadores }: { trabajadores: Trabajador[] }) 
                 {!t.activo && <span className="ml-2 text-xs font-semibold text-red-600">INACTIVO</span>}
               </Td>
               <Td className="font-mono">{t.dni || "-"}</Td>
+              <Td className="whitespace-nowrap">{regimenTxt(t)}</Td>
               <Td className="whitespace-nowrap">
                 {soles(t.sueldo)}
                 <span className="ml-1 text-xs text-plomo-500">{tipoSueldoTxt(t)}</span>
               </Td>
+              <Td className="whitespace-nowrap">{periodoPagoTxt(t)}</Td>
               <Td>{t.areaTrabajo || <span className="text-plomo-400">Sin área</span>}</Td>
               <Td>{t.cargo || "-"}</Td>
+              <Td className="whitespace-nowrap">{t.fechaIngreso ? fechaPE(t.fechaIngreso) : "-"}</Td>
+              <Td>
+                <button
+                  type="button"
+                  onClick={() => fichaPDF(t)}
+                  className="flex items-center gap-1 rounded border border-plomo-200 px-2 py-1 text-xs font-semibold text-azul-900 hover:border-corp hover:bg-red-50"
+                  title="Descargar la ficha de este trabajador en PDF"
+                  data-ficha-pdf={t.id}
+                >
+                  <FileText size={12} /> PDF
+                </button>
+              </Td>
             </tr>
           ))}
         </Table>

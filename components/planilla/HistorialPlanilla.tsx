@@ -6,6 +6,7 @@ import { ChevronRight, FileText, Folder, FolderOpen, Search, Users } from "lucid
 import { Empty, Input, cn } from "@/components/ui";
 import { soles } from "@/lib/storage";
 import type { HistorialPlanilla as Periodo } from "@/lib/historial";
+import { RegistroPagos } from "@/components/planilla/RegistroPagos";
 
 const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SETIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
 
@@ -69,6 +70,7 @@ export function HistorialPlanilla({ lista, cargando, error }: { lista: Periodo[]
 
       {abierta && (
         <div className="space-y-3 p-4">
+          <RegistroPagos />
           <div className="relative">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar periodo (ej: ABRIL 2026, SEMANA 14)…" className="pl-9" />

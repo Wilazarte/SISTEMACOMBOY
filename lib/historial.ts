@@ -319,3 +319,60 @@ export async function trabajadoresPagadosPeriodo(periodo: string): Promise<Set<s
   if (det.error) throw errorHistorial(det.error);
   return new Set((det.data ?? []).map((d) => String(d.trabajador_id)));
 }
+
+/** Una línea del registro de pagos (un trabajador en un cierre), para Excel y PDF. */
+export interface FilaRegistroPago {
+  periodo: string;
+  fecha_cierre: string;
+  trabajador_id: string;
+  nombre: string;
+  dni: string;
+  cargo: string;
+  pension: string;
+  tipo_sueldo: string;
+  dias: number;
+  horas: number;
+  bruto: number;
+  descuento_afp: number;
+  neto: number;
+  conceptos: number;
+  adelantos: number;
+  total_pagar: number;
+}
+
+/**
+ * Registro de pagos de planilla: todos los cierres guardados, filtrados por nombre o DNI y por periodo
+ * (el periodo se busca como texto: "ABRIL 2026", "SEMANA 14", "MENSUAL - DICIEMBRE 2026"...).
+ */
+export async function registroPagos(f: { nombre?: string; periodo?: string }): Promise<FilaRegistroPago[]> {
+  const sb = createClient();
+  const [cab, det] = await Promise.all([sb.from("planilla_historial").select("id, periodo, fecha_cierre"), sb.from("planilla_historial_detalle").select("*")]);
+  if (cab.error) throw errorHistorial(cab.error);
+  if (det.error) throw errorHistorial(det.error);
+  const porId = new Map((cab.data ?? []).map((h) => [String(h.id), h as { periodo: string; fecha_cierre: string }]));
+  const texto = f.nombre?.trim().toLowerCase() ?? "";
+  const periodo = f.periodo?.trim().toUpperCase() ?? "";
+  return (det.data ?? [])
+    .map((r) => aDetalle(r as Record<string, unknown>))
+    .map((d) => ({ d, c: porId.get(d.historial_id) }))
+    .filter(({ d, c }) => c && (!periodo || c.periodo.toUpperCase().includes(periodo)) && (!texto || `${d.nombre} ${d.dni ?? ""}`.toLowerCase().includes(texto)))
+    .map(({ d, c }) => ({
+      periodo: c!.periodo,
+      fecha_cierre: c!.fecha_cierre ?? "",
+      trabajador_id: d.trabajador_id,
+      nombre: d.nombre,
+      dni: d.dni ?? "",
+      cargo: d.cargo ?? "",
+      pension: d.pension ?? "",
+      tipo_sueldo: d.tipo_sueldo ?? "",
+      dias: d.dias,
+      horas: d.horas,
+      bruto: d.bruto,
+      descuento_afp: d.descuento_afp || r2(d.bruto - d.neto),
+      neto: d.neto,
+      conceptos: d.conceptos ?? 0,
+      adelantos: d.adelantos,
+      total_pagar: d.total_pagar,
+    }))
+    .sort((a, b) => a.periodo.localeCompare(b.periodo) || a.nombre.localeCompare(b.nombre, "es"));
+}
