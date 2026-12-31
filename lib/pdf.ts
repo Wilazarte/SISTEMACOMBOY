@@ -1014,20 +1014,26 @@ export interface FilaPersonalReporte {
   areaTrabajo: string;
   cargo: string;
   activo: boolean;
+  regimen?: string; // "Planilla (AFP/ONP)" o "RH"
+  periodoPago?: string; // "Mensual" o "Semanal"
+  fechaIngreso?: string; // YYYY-MM-DD
 }
 
 /** Listado de personal en PDF A4 horizontal, con pie de página. Sigue los filtros de la pantalla. */
 export function pdfPersonal(d: { filas: FilaPersonalReporte[]; filtros: string }): void {
   const hoyIso = new Date().toISOString().slice(0, 10);
-  const head = ["N°", "Trabajador", "DNI", "Sueldo S/", "Tipo de sueldo", "Área de trabajo", "Cargo", "Estado"];
+  const head = ["N°", "Trabajador", "DNI", "Régimen", "Sueldo S/", "Tipo de sueldo", "Pago", "Puesto", "Fecha inicio", "Área de trabajo", "Estado"];
   const body = d.filas.map((f, i) => [
     String(i + 1),
     f.nombre,
     f.dni || "-",
+    f.regimen || "-",
     soles(f.sueldo).replace(/^S\/\s*/, ""),
     f.tipoSueldo || "-",
-    f.areaTrabajo || "-",
+    f.periodoPago || "-",
     f.cargo || "-",
+    f.fechaIngreso ? fechaPE(f.fechaIngreso) : "-",
+    f.areaTrabajo || "-",
     f.activo ? "Activo" : "Inactivo",
   ]);
   const activos = d.filas.filter((f) => f.activo).length;
@@ -1047,7 +1053,7 @@ export function pdfPersonal(d: { filas: FilaPersonalReporte[]; filtros: string }
       columnas: 2,
       head,
       body,
-      alinearDerecha: [3],
+      alinearDerecha: [4],
       totales: [
         ["Trabajadores", String(d.filas.length)],
         ["Suma de sueldos activos", soles(planillaMensual)],
@@ -2526,5 +2532,98 @@ export function pdfActaServicioTecnico(s: import("./servicioTecnico").ServicioTe
       huellaEn: 1,
     }),
     s.numero
+  );
+}
+
+
+/** Ficha del trabajador en PDF A4 (datos generales, sueldo, pago y estado). */
+export function pdfFichaTrabajador(t: {
+  id: string;
+  nombre: string;
+  dni: string;
+  cargo: string;
+  areaTrabajo: string;
+  sede: string;
+  fechaIngreso: string;
+  regimen: string;
+  pension: string;
+  sueldo: number;
+  tipoSueldo: string;
+  periodoPago: string;
+  activo: boolean;
+}): void {
+  const hoyIso = new Date().toISOString().slice(0, 10);
+  guardar(
+    construir({
+      titulo: "FICHA DEL TRABAJADOR",
+      numero: `N° ${t.id}`,
+      estado: t.activo ? "ACTIVO" : "INACTIVO",
+      datos: [
+        ["Trabajador", t.nombre || "-"],
+        ["DNI", t.dni || "-"],
+        ["Puesto", t.cargo || "-"],
+        ["Área de trabajo", t.areaTrabajo || "-"],
+        ["Sede", t.sede || "-"],
+        ["Fecha de inicio", t.fechaIngreso ? fechaPE(t.fechaIngreso) : "-"],
+        ["Régimen", t.regimen || "-"],
+        ["Pensión", t.pension || "-"],
+      ],
+      columnas: 2,
+      head: ["Concepto", "Detalle"],
+      body: [
+        ["Sueldo", soles(t.sueldo)],
+        ["Tipo de sueldo", t.tipoSueldo || "-"],
+        ["Periodo de pago", t.periodoPago || "-"],
+      ],
+      notas: ["Documento generado desde el registro de trabajadores. Los pagos se consultan en Planilla › Historial."],
+      firmas: ["Trabajador", "Recursos humanos"],
+    }),
+    `FICHA-${t.dni || t.id}-${hoyIso}`
+  );
+}
+
+/** Registro de pagos de planilla en PDF A4 horizontal (con los filtros de la pantalla). */
+export function pdfRegistroPagos(d: {
+  filas: { periodo: string; fecha_cierre: string; trabajador_id: string; nombre: string; dni: string; cargo: string; dias: number; bruto: number; descuento_afp: number; adelantos: number; conceptos: number; total_pagar: number }[];
+  filtros: string;
+}): void {
+  const hoyIso = new Date().toISOString().slice(0, 10);
+  const head = ["Periodo", "N°", "Trabajador", "DNI", "Puesto", "Días", "Bruto S/", "AFP/ONP S/", "Bonos S/", "Adelantos S/", "Total pagado S/"];
+  const body = d.filas.map((f) => [
+    f.periodo,
+    f.trabajador_id,
+    f.nombre,
+    f.dni || "-",
+    f.cargo || "-",
+    String(f.dias),
+    soles(f.bruto).replace(/^S\/\s*/, ""),
+    soles(f.descuento_afp).replace(/^S\/\s*/, ""),
+    soles(f.conceptos).replace(/^S\/\s*/, ""),
+    soles(f.adelantos).replace(/^S\/\s*/, ""),
+    soles(f.total_pagar).replace(/^S\/\s*/, ""),
+  ]);
+  const total = d.filas.reduce((a, f) => a + f.total_pagar, 0);
+  guardar(
+    construir({
+      titulo: "REGISTRO DE PAGOS - PLANILLA",
+      numero: fechaPE(hoyIso),
+      estado: "REPORTE",
+      horizontal: true,
+      datos: [
+        ["Emitido", new Date().toLocaleString("es-PE")],
+        ["Pagos", String(d.filas.length)],
+        ["Filtros", d.filtros || "Ninguno"],
+      ],
+      columnas: 2,
+      head,
+      body,
+      alinearDerecha: [5, 6, 7, 8, 9, 10],
+      totales: [
+        ["Pagos", String(d.filas.length)],
+        ["Total pagado", soles(Math.round(total * 100) / 100)],
+      ],
+      firmas: ["Planilla", "Gerencia"],
+    }),
+    `REGISTRO-PAGOS-${hoyIso}`
   );
 }
